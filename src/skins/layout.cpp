@@ -353,9 +353,8 @@ private:
         y += rows * lh + 28;
         Font& hf = g.font(P.mono, 18);
         const std::string zr = std::string(btnLabel(ZR)) + " + ";
-        std::string hint = v.multiline ? "+  send      " + zr + btnLabel(kConfirm) + "  new line      "
-                                       : "+ or " + zr + btnLabel(kConfirm) + "  send      ";
-        hint += zr + btnLabel(kBack) + " on empty  cancel";
+        std::string hint = "+  send      " + zr + "+  cancel";
+        if (v.multiline) hint += std::string("      ") + zr + btnLabel(kConfirm) + "  new line";
         g.draw(hf, r.x, y, hint, P.muted);
         if (v.requestBytes >= 0) {  // the request's size against the protocol limit
             const std::string n = std::to_string(v.requestBytes) + " / " + std::to_string(v.maxRequestBytes) + " bytes";

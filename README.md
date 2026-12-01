@@ -180,8 +180,9 @@ labels on desktop).
   preformatted blocks (not wrapped). Other text types are shown as plain
   text.
 * **Input** (status 10/11), the address bar and bookmark names use the
-  same multi-tap as notes. + or ZR + A (newline) sends; ZR + B (backspace)
-  on an empty field cancels. Input for status 10 can span several lines:
+  same multi-tap as notes. + sends and ZR + + cancels, whatever the field
+  holds; in a single-line field ZR + A (newline) also sends, and ZR + B
+  (backspace) on an empty field also cancels. Input for status 10 can span several lines:
   there ZR + A starts a new line (sent as `%0A`), ZR + D-pad moves between
   lines, and only + sends. The field shows the request's size against the
   protocol's 1024-byte limit, and a longer request is not sent. Sensitive

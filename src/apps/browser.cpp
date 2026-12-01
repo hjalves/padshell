@@ -121,8 +121,7 @@ std::string BrowserApp::homePage() const {
     s += "* Sticks: scroll. D-pad left/right: page up/down. L/R: back/forward\n";
     s += std::string("* ") + btnLabel(West) + ": go to an address. " + btnLabel(North) + ": home (this page)\n";
     s += "* +: menu (bookmark, reload, address). -: switch apps\n";
-    s += std::string("* When typing: multi-tap as in notes; + or ") + btnLabel(ZR) + " + " + btnLabel(kConfirm) +
-         " sends, " + btnLabel(ZR) + " + " + btnLabel(kBack) + " on an empty field cancels\n";
+    s += std::string("* When typing: multi-tap as in notes; + sends, ") + btnLabel(ZR) + " + + cancels\n";
     return s;
 }
 
@@ -498,8 +497,11 @@ void BrowserApp::update(const Gamepad& pad, Shell& shell) {
     }
 
     if (mode_ != Mode::Page) {
-        // + or ZR + newline sends; ZR + backspace on an empty field cancels.
-        TextInput::Result r = pad.hit(Plus) ? TextInput::Result::Submit : input_.update(pad);
+        // + (or ZR + newline in a single-line field) sends; ZR + + cancels, as
+        // does ZR + backspace on an empty field.
+        TextInput::Result r = !pad.hit(Plus) ? input_.update(pad)
+                              : pad.down(ZR) ? TextInput::Result::Cancel
+                                             : TextInput::Result::Submit;
         if (r == TextInput::Result::Submit) submitInput(shell);
         else if (r == TextInput::Result::Cancel) mode_ = Mode::Page;
         return;
