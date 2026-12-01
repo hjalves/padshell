@@ -96,7 +96,7 @@ LT/RT/LB are ZL/ZR/L.)
 |---|---|
 | B / A / Y / X, D-pad | character groups |
 | ZL (hold) | numbers and symbols (green cursor) |
-| ZR (hold) | newline, space, backspace, delete line; D-pad moves the cursor (red cursor) |
+| ZR (hold) | newline, backspace, delete word, delete line; D-pad moves the cursor (red cursor) |
 | L | toggle uppercase |
 | R | space (auto-repeats while held) |
 | + | editor menu (save, quit). In menus: A select, B cancel, D-pad up/down move |
@@ -132,8 +132,12 @@ committed character. If L is held while characters are committed, it stays on
 while held, and after release it stays on until the next commit (or another
 press of L).
 
-**Commands (hold ZR):** B newline, Y space, A backspace, X delete the
-current line, and the D-pad moves the cursor (it auto-repeats while held).
+**Commands (hold ZR):** A newline, B backspace, Y delete the word before
+the cursor, X delete the current line, and the D-pad moves the cursor (it
+auto-repeats while held). Newline and backspace follow each controller's
+confirm and back buttons, so on desktop with an Xbox pad they are A (bottom)
+and B (right). Deletion grows around the face buttons: B a character, Y a
+word (with the spaces after it), X a line.
 Deleting on the last line is the spec's "delete the last segment"
 (`first\nsecond` → `first`, `first\n` → `first`, a single line is
 cleared); on another line it removes that line. Pressing ZR, or any
@@ -175,9 +179,9 @@ labels on desktop).
   other protocols, which can't be opened), list items, quotes and
   preformatted blocks (not wrapped). Other text types are shown as plain
   text.
-* **Input** (status 10/11) and the address bar use the same multi-tap as
-  notes; ZR + B (newline) sends, or + → send / cancel. Sensitive input
-  (11) is masked.
+* **Input** (status 10/11), the address bar and bookmark names use the
+  same multi-tap as notes. + or ZR + A (newline) sends; ZR + B (backspace)
+  on an empty field cancels. Sensitive input (11) is masked.
 * **Bookmarks** are stored as gemtext in `bookmarks.gmi` next to the notes
   and listed on the home page, named after the page's first heading. In
   the + menu (on the page, or with the bookmark selected on the home page),

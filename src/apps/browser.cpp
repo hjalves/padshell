@@ -118,7 +118,8 @@ std::string BrowserApp::homePage() const {
     s += "* Sticks: scroll. D-pad left/right: page up/down. L/R: back/forward\n";
     s += std::string("* ") + btnLabel(West) + ": go to an address. " + btnLabel(North) + ": home (this page)\n";
     s += "* +: menu (bookmark, reload, address). -: switch apps\n";
-    s += std::string("* When typing: multi-tap as in notes; ") + btnLabel(ZR) + " + " + btnLabel(South) + " sends\n";
+    s += std::string("* When typing: multi-tap as in notes; + or ") + btnLabel(ZR) + " + " + btnLabel(kConfirm) +
+         " sends, " + btnLabel(ZR) + " + " + btnLabel(kBack) + " on an empty field cancels\n";
     return s;
 }
 
@@ -341,7 +342,6 @@ void BrowserApp::moveSelection(int dir) {
 // --- menus --------------------------------------------------------------------------
 
 std::vector<std::string> BrowserApp::menuItems() const {
-    if (menu_ == Menu::Input) return {"send", "cancel"};
     std::vector<std::string> items;
     if (page_.url == "about:home") {
         if (!bookmarkTarget().empty()) {
@@ -363,6 +363,36 @@ std::vector<std::string> BrowserApp::menuItems() const {
     return items;
 }
 
+// Sends the text field: the address, the Gemini input or the bookmark name.
+void BrowserApp::submitInput(Shell& shell) {
+    input_.flush();
+    if (mode_ == Mode::Rename) {
+        mode_ = Mode::Page;
+        auto it = std::find_if(bookmarks_.begin(), bookmarks_.end(), [&](auto& b) { return b.first == renameUrl_; });
+        if (it == bookmarks_.end()) return;
+        std::string name = input_.text();
+        while (!name.empty() && name.back() == ' ') name.pop_back();
+        while (!name.empty() && name.front() == ' ') name.erase(0, 1);
+        it->second = name.empty() ? renameUrl_ : name;
+        saveBookmarks();
+        refreshHome();
+        shell.toast("bookmark renamed");
+        return;
+    }
+    if (mode_ == Mode::Address) {
+        std::string text = input_.text();
+        if (text.find("://") == std::string::npos && text.rfind("about:", 0) != 0) text = "gemini://" + text;
+        mode_ = Mode::Page;
+        navigate(text);
+    } else {
+        gem::Url u = gem::Url::parse(inputUrl_);
+        u.hasQuery = true;
+        u.query = gem::percentEncode(input_.text());
+        mode_ = Mode::Page;
+        startFetch(u);
+    }
+}
+
 void BrowserApp::openMenu(Menu m) {
     menu_ = m;
     menuSel_ = 0;
@@ -379,42 +409,7 @@ void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
     if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
     if (!pad.hit(kConfirm)) return;
     const std::string choice = items[menuSel_];
-    const Menu which = menu_;
     menu_ = Menu::None;
-    if (which == Menu::Input) {
-        if (choice == "cancel") {
-            mode_ = Mode::Page;
-            return;
-        }
-        // "send": the same as ZR + newline.
-        input_.flush();
-        if (mode_ == Mode::Rename) {
-            mode_ = Mode::Page;
-            auto it = std::find_if(bookmarks_.begin(), bookmarks_.end(), [&](auto& b) { return b.first == renameUrl_; });
-            if (it == bookmarks_.end()) return;
-            std::string name = input_.text();
-            while (!name.empty() && name.back() == ' ') name.pop_back();
-            while (!name.empty() && name.front() == ' ') name.erase(0, 1);
-            it->second = name.empty() ? renameUrl_ : name;
-            saveBookmarks();
-            refreshHome();
-            shell.toast("bookmark renamed");
-            return;
-        }
-        if (mode_ == Mode::Address) {
-            std::string text = input_.text();
-            if (text.find("://") == std::string::npos && text.rfind("about:", 0) != 0) text = "gemini://" + text;
-            mode_ = Mode::Page;
-            navigate(text);
-        } else {
-            gem::Url u = gem::Url::parse(inputUrl_);
-            u.hasQuery = true;
-            u.query = gem::percentEncode(input_.text());
-            mode_ = Mode::Page;
-            startFetch(u);
-        }
-        return;
-    }
     if (choice == "bookmark this page" || choice == "remove bookmark" || choice == "remove this bookmark")
         toggleBookmark(shell);
     else if (choice == "rename bookmark" || choice == "rename this bookmark") startRename();
@@ -457,18 +452,10 @@ void BrowserApp::update(const Gamepad& pad, Shell& shell) {
     }
 
     if (mode_ != Mode::Page) {
-        if (pad.hit(Plus)) {
-            openMenu(Menu::Input);
-            return;
-        }
-        if (input_.update(pad)) {
-            // Submitted with ZR + newline: reuse the menu's "send" path.
-            menu_ = Menu::Input;
-            menuSel_ = 0;
-            Gamepad confirm;
-            confirm.pressed = confirm.held = kConfirm;
-            updateMenu(confirm, shell);
-        }
+        // + or ZR + newline sends; ZR + backspace on an empty field cancels.
+        TextInput::Result r = pad.hit(Plus) ? TextInput::Result::Submit : input_.update(pad);
+        if (r == TextInput::Result::Submit) submitInput(shell);
+        else if (r == TextInput::Result::Cancel) mode_ = Mode::Page;
         return;
     }
 

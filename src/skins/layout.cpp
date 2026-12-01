@@ -333,7 +333,8 @@ private:
         fam::document(g, {r.x, y, r.w, lh}, field, P, {&f, lh, 6}, fieldTop);
         y += lh + 28;
         Font& hf = g.font(P.mono, 18);
-        std::string hint = std::string(btnLabel(ZR)) + " + " + btnLabel(South) + "  send      + menu (send, cancel)";
+        std::string hint = std::string("+ or ") + btnLabel(ZR) + " + " + btnLabel(kConfirm) + "  send      " +
+                           btnLabel(ZR) + " + " + btnLabel(kBack) + " on empty  cancel";
         g.draw(hf, r.x, y, hint, P.muted);
     }
 

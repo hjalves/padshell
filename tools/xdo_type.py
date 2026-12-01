@@ -28,9 +28,13 @@ def find(ch):
 
 prev_group = None
 for ch in sys.argv[1]:
-    if ch in " \n":
+    if ch == " ":  # R (E key) types a space
+        tap("e")
+        prev_group = None
+        continue
+    if ch == "\n":  # ZR (C key) + confirm (K key, Xbox A) is newline
         xdo("keydown", "c"); time.sleep(0.05)
-        tap("j" if ch == " " else "k")
+        tap("k")
         xdo("keyup", "c"); time.sleep(0.05)
         prev_group = None
         continue

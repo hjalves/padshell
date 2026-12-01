@@ -31,7 +31,7 @@ private:
         int selected = -1;
     };
     enum class Mode { Page, Input, Address, Rename };
-    enum class Menu { None, Page, Input };
+    enum class Menu { None, Page };
 
     // Navigation.
     void navigate(const std::string& target, bool push = true);
@@ -60,6 +60,7 @@ private:
     std::string homePage() const;
     void refreshHome();  // regenerate about:home if it is the current page
 
+    void submitInput(Shell& shell);
     void openMenu(Menu m);
     void updateMenu(const Gamepad& pad, Shell& shell);
     std::vector<std::string> menuItems() const;

@@ -1,7 +1,7 @@
 // A single-line text field typed with the multi-tap input method, for the
-// browser's address bar and Gemini input prompts. ZR + newline submits; the
-// D-pad (with ZR) moves the cursor, up/down jump to the start/end, and
-// delete-line clears the field.
+// browser's address bar and Gemini input prompts. ZR + newline submits and
+// ZR + backspace on an empty field cancels; the D-pad (with ZR) moves the
+// cursor, up/down jump to the start/end, and delete-line clears the field.
 #pragma once
 #include <string>
 #include <string_view>
@@ -20,17 +20,24 @@ public:
     }
     std::string text() const { return buf_.text(); }
 
-    // Feeds one frame of input; returns true when the user submits.
-    bool update(const Gamepad& pad) {
+    enum class Result { None, Submit, Cancel };
+
+    // Feeds one frame of input.
+    Result update(const Gamepad& pad) {
         held_ = pad.held;
         std::vector<TextEvent> ev;
         tap_.update(pad, ev);
-        bool submit = false;
+        Result result = Result::None;
         for (const TextEvent& e : ev) {
             switch (e.kind) {
                 case TextEvent::Insert: buf_.insert(e.text); break;
-                case TextEvent::Newline: submit = true; break;
-                case TextEvent::Backspace: buf_.backspace(); break;
+                case TextEvent::Newline: result = Result::Submit; break;
+                case TextEvent::Backspace:
+                    // Backspace on an empty field backs out of it.
+                    if (buf_.lines().size() == 1 && buf_.lines()[0].empty()) result = Result::Cancel;
+                    else buf_.backspace();
+                    break;
+                case TextEvent::DeleteWord: buf_.deleteWord(); break;
                 case TextEvent::DeleteLine: buf_.setText(""); break;
                 case TextEvent::Left: buf_.left(); break;
                 case TextEvent::Right: buf_.right(); break;
@@ -38,7 +45,7 @@ public:
                 case TextEvent::Down: buf_.end(); break;
             }
         }
-        return submit;
+        return result;
     }
 
     // Commits a character still being picked (e.g. before sending).

@@ -48,6 +48,21 @@ void TextBuffer::backspace() {
     }
 }
 
+void TextBuffer::deleteWord() {
+    if (col_ == 0) {
+        backspace();
+        return;
+    }
+    goalColumn_ = -1;
+    std::string& l = lines_[line_];
+    size_t p = col_;
+    while (p > 0 && l[p - 1] == ' ') --p;
+    while (p > 0 && l[p - 1] != ' ') --p;  // UTF-8 safe: ' ' never appears inside a sequence
+    l.erase(p, col_ - p);
+    col_ = p;
+    modified_ = true;
+}
+
 void TextBuffer::deleteForward() {
     goalColumn_ = -1;
     std::string& l = lines_[line_];

@@ -14,6 +14,9 @@ public:
     void newline();
     void backspace();
     void deleteForward();
+    // Deletes the word before the cursor and the spaces after it, like
+    // Ctrl+Backspace; at the start of a line it joins it to the previous one.
+    void deleteWord();
     // Removes the last newline-separated segment: "a\nb" -> "a", "a\n" -> "a",
     // "a" -> "". Leaves the cursor at the end.
     void deleteLastLine();

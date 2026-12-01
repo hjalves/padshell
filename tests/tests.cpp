@@ -10,6 +10,7 @@
 #include "../src/skin.h"
 #include "../src/pad.h"
 #include "../src/textbuffer.h"
+#include "../src/textinput.h"
 #include "../src/utf8.h"
 
 static int g_failed = 0;
@@ -100,6 +101,7 @@ struct Sim {
                 case TextEvent::Insert: out += e.text; break;
                 case TextEvent::Newline: out += "\n"; break;
                 case TextEvent::Backspace: out += "<BS>"; break;
+                case TextEvent::DeleteWord: out += "<DW>"; break;
                 case TextEvent::DeleteLine: out += "<DL>"; break;
                 case TextEvent::Left: out += "<L>"; break;
                 case TextEvent::Right: out += "<R>"; break;
@@ -206,15 +208,15 @@ static void testMultiTap() {
         s.press(South);
         s.hold(ZR);
         CHECK(s.out == "a" && s.tap.mode() == MultiTap::Mode::Commands);
-        s.press(South);  // newline
-        s.press(West);   // space
-        s.press(East);   // backspace
-        s.press(North);  // delete line
-        s.press(DUp);    // D-pad moves the cursor while ZR is held
-        CHECK(s.out == "a\n <BS><DL><U>");
-        s.hold(ZL);      // both triggers: commands win
-        s.press(South);
-        CHECK(s.out == "a\n <BS><DL><U>\n");
+        s.press(kConfirm);  // newline
+        s.press(kBack);     // backspace
+        s.press(West);      // delete word
+        s.press(North);     // delete line
+        s.press(DUp);       // D-pad moves the cursor while ZR is held
+        CHECK(s.out == "a\n<BS><DW><DL><U>");
+        s.hold(ZL);         // both triggers: commands win
+        s.press(kConfirm);
+        CHECK(s.out == "a\n<BS><DW><DL><U>\n");
     }
     {   // R: space in one press; it commits the pending character first, so
         // the same group can be typed twice in a row without waiting.
@@ -230,6 +232,52 @@ static void testMultiTap() {
         s.press(R);
         CHECK(s.out == "b a a ");
     }
+}
+
+static void testDeleteWord() {
+    TextBuffer b;
+    b.setText("one two  three");
+    b.moveToEnd();
+    b.deleteWord();
+    CHECK(b.text() == "one two  ");
+    b.deleteWord();  // trailing spaces go with the word before them
+    CHECK(b.text() == "one ");
+    b.setText("caf\xC3\xA9 na\xC3\xAFve");  // UTF-8 words
+    b.moveToEnd();
+    b.deleteWord();
+    CHECK(b.text() == "caf\xC3\xA9 ");
+    b.setText("ab\ncd");  // at the start of a line: join with the previous one
+    b.moveToEnd();
+    b.home();
+    b.deleteWord();
+    CHECK(b.text() == "abcd" && b.line() == 0 && b.col() == 2);
+    b.setText("x y");  // in the middle of a line
+    b.moveToEnd();
+    b.left();
+    b.deleteWord();
+    CHECK(b.text() == "y");
+}
+
+static void testTextInput() {
+    // ZR + backspace edits a non-empty field and cancels an empty one;
+    // ZR + newline submits.
+    TextInput in;
+    PadTracker tr;
+    uint32_t now = 0;
+    auto frame = [&](uint32_t held) { return in.update(tr.update(held, 0, 0, 0, 0, now += 16)); };
+    auto chord = [&](Btn b) {
+        frame(ZR);
+        TextInput::Result r = frame(ZR | b);
+        frame(ZR);
+        frame(0);
+        return r;
+    };
+    in.set("ab");
+    CHECK(chord(kBack) == TextInput::Result::None && in.text() == "a");
+    CHECK(chord(kBack) == TextInput::Result::None && in.text() == "");
+    CHECK(chord(kBack) == TextInput::Result::Cancel);
+    in.set("go");
+    CHECK(chord(kConfirm) == TextInput::Result::Submit && in.text() == "go");
 }
 
 static void testDeleteLastLine() {
@@ -376,6 +424,8 @@ int main() {
     testBuffer();
     testTracker();
     testMultiTap();
+    testDeleteWord();
+    testTextInput();
     testDeleteLastLine();
     testCursorMoves();
     testEditingAtCursor();

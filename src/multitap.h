@@ -6,8 +6,9 @@
 //   * The pending character is committed after 1 s without input, or when a
 //     character from another group is selected.
 //   * Hold ZL (left trigger) for numbers and symbols; hold ZR (right trigger)
-//     for newline / space / backspace / delete-line on the face buttons and
-//     cursor movement on the D-pad (auto-repeats). ZR wins over ZL.
+//     for newline (confirm button), backspace (back button), delete word and
+//     delete line on the face buttons, and cursor movement on the D-pad
+//     (auto-repeats). ZR wins over ZL.
 //   * L (left shoulder) toggles uppercase for the next committed character.
 //   * R (right shoulder) types a space, committing the pending character.
 //
@@ -20,7 +21,7 @@
 #include "pad.h"
 
 struct TextEvent {
-    enum Kind { Insert, Newline, Backspace, DeleteLine, Left, Right, Up, Down };
+    enum Kind { Insert, Newline, Backspace, DeleteWord, DeleteLine, Left, Right, Up, Down };
     Kind kind;
     std::string text;  // for Insert
 };

@@ -24,9 +24,13 @@ const MultiTap::Groups& MultiTap::symbols() {
 
 const MultiTap::Commands& MultiTap::commands() {
     static const Commands c{{
-        {South, TextEvent::Newline, "", "newline"},
-        {West, TextEvent::Insert, " ", "space"},
-        {East, TextEvent::Backspace, "", "backspace"},
+        // Newline on the confirm button and backspace on the back button, so
+        // they keep their usual meaning on each controller (Xbox A/B at the
+        // bottom/right, Switch A/B at the right/bottom). Deletion grows
+        // around the face buttons: back = character, left = word, top = line.
+        {kConfirm, TextEvent::Newline, "", "newline"},
+        {kBack, TextEvent::Backspace, "", "backspace"},
+        {West, TextEvent::DeleteWord, "", "delete word"},
         {North, TextEvent::DeleteLine, "", "delete line"},
     }};
     return c;
