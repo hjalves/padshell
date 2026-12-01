@@ -30,7 +30,7 @@ private:
         float scroll = 0;
         int selected = -1;
     };
-    enum class Mode { Page, Input, Address };
+    enum class Mode { Page, Input, Address, Rename };
     enum class Menu { None, Page, Input };
 
     // Navigation.
@@ -55,6 +55,8 @@ private:
     void saveBookmarks();
     bool bookmarked(const std::string& url) const;
     void toggleBookmark(Shell& shell);
+    std::string bookmarkTarget() const;  // the bookmark the menu acts on, or ""
+    void startRename();
     std::string homePage() const;
     void refreshHome();  // regenerate about:home if it is the current page
 
@@ -78,7 +80,7 @@ private:
 
     Mode mode_ = Mode::Page;
     TextInput input_;
-    std::string prompt_, inputUrl_;
+    std::string prompt_, inputUrl_, renameUrl_;
     bool sensitive_ = false;
 
     Menu menu_ = Menu::None;

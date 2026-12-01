@@ -88,6 +88,27 @@ void BrowserApp::refreshHome() {
     page_.selected = n > 0 ? std::clamp(page_.selected, 0, n - 1) : -1;
 }
 
+std::string BrowserApp::bookmarkTarget() const {
+    // On the home page, the selected bookmark; elsewhere, the page if bookmarked.
+    std::string url = page_.url;
+    if (page_.url == "about:home") {
+        const gem::Line* l = selectedLink();
+        if (!l) return "";
+        url = l->url;
+    }
+    return bookmarked(url) ? url : "";
+}
+
+void BrowserApp::startRename() {
+    renameUrl_ = bookmarkTarget();
+    if (renameUrl_.empty()) return;
+    auto it = std::find_if(bookmarks_.begin(), bookmarks_.end(), [&](auto& b) { return b.first == renameUrl_; });
+    mode_ = Mode::Rename;
+    prompt_ = "Bookmark name:";
+    sensitive_ = false;
+    input_.set(it->second);
+}
+
 std::string BrowserApp::homePage() const {
     std::string s = "# padshell gemini\n\n## Bookmarks\n";
     if (bookmarks_.empty()) s += "No bookmarks yet. Press + on a page to add one.\n";
@@ -323,9 +344,17 @@ std::vector<std::string> BrowserApp::menuItems() const {
     if (menu_ == Menu::Input) return {"send", "cancel"};
     std::vector<std::string> items;
     if (page_.url == "about:home") {
-        if (const gem::Line* l = selectedLink(); l && bookmarked(l->url)) items.push_back("remove this bookmark");
+        if (!bookmarkTarget().empty()) {
+            items.push_back("rename this bookmark");
+            items.push_back("remove this bookmark");
+        }
     } else if (page_.url.rfind("gemini://", 0) == 0) {
-        items.push_back(bookmarked(page_.url) ? "remove bookmark" : "bookmark this page");
+        if (bookmarked(page_.url)) {
+            items.push_back("rename bookmark");
+            items.push_back("remove bookmark");
+        } else {
+            items.push_back("bookmark this page");
+        }
     }
     items.push_back("bookmarks");
     items.push_back("go to address");
@@ -359,6 +388,19 @@ void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
         }
         // "send": the same as ZR + newline.
         input_.flush();
+        if (mode_ == Mode::Rename) {
+            mode_ = Mode::Page;
+            auto it = std::find_if(bookmarks_.begin(), bookmarks_.end(), [&](auto& b) { return b.first == renameUrl_; });
+            if (it == bookmarks_.end()) return;
+            std::string name = input_.text();
+            while (!name.empty() && name.back() == ' ') name.pop_back();
+            while (!name.empty() && name.front() == ' ') name.erase(0, 1);
+            it->second = name.empty() ? renameUrl_ : name;
+            saveBookmarks();
+            refreshHome();
+            shell.toast("bookmark renamed");
+            return;
+        }
         if (mode_ == Mode::Address) {
             std::string text = input_.text();
             if (text.find("://") == std::string::npos && text.rfind("about:", 0) != 0) text = "gemini://" + text;
@@ -375,6 +417,7 @@ void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
     }
     if (choice == "bookmark this page" || choice == "remove bookmark" || choice == "remove this bookmark")
         toggleBookmark(shell);
+    else if (choice == "rename bookmark" || choice == "rename this bookmark") startRename();
     else if (choice == "bookmarks") navigate("about:home");
     else if (choice == "go to address") {
         mode_ = Mode::Address;
@@ -472,6 +515,8 @@ void BrowserApp::render(Gfx& g, Rect area) {
         v.status = sensitive_ ? "11 sensitive input" : "10 input";
     } else if (mode_ == Mode::Address) {
         v.status = "address";
+    } else if (mode_ == Mode::Rename) {
+        v.status = "rename bookmark";
     } else {
         v.status = page_.status;
     }
