@@ -106,8 +106,14 @@ public:
     void drawRotated(Font& f, int cx, int cy, std::string_view s, Color c, double degrees);
     static int measure(Font& f, std::string_view s);
 
+    // Draws an ARGB8888 surface scaled into dst (linear filtering). The
+    // texture for the last `id` drawn is cached; it is released by shutdown().
+    void image(Rect dst, SDL_Surface* s, uint64_t id);
+
 private:
     SDL_Renderer* r_ = nullptr;
+    SDL_Texture* imageTex_ = nullptr;
+    uint64_t imageId_ = 0;
     std::string fontDir_;
     std::map<std::string, std::unique_ptr<Font>> fonts_;
 };

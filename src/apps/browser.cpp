@@ -9,6 +9,9 @@
 
 namespace {
 constexpr size_t kMaxHistory = 50;
+// Decoded images (up to 3.7 MB each) are kept only for the nearest pages in
+// each direction of the history; the others are fetched again when shown.
+constexpr int kKeepImages = 3;
 
 std::string lowerMime(const std::string& meta) {
     std::string m = meta.substr(0, meta.find(';'));
@@ -212,9 +215,22 @@ void BrowserApp::onResponse(gem::Response r) {
         std::string mime = lowerMime(r.meta.empty() ? "text/gemini" : r.meta);
         if (mime == "text/gemini") p.lines = gem::parseGemtext(r.body);
         else if (mime.rfind("text/", 0) == 0) p.lines = gem::parsePlain(r.body);
-        else
+        else if (mime.rfind("image/", 0) == 0) {
+            std::string error;
+            const uint32_t t0 = SDL_GetTicks();
+            p.isImage = true;
+            p.image = img::decode(r.body, Gfx::W, Gfx::H, error);
+            if (p.image) {
+                SDL_Log("image: %dx%d -> %dx%d (%u ms)", p.image->srcW, p.image->srcH, p.image->surface->w,
+                        p.image->surface->h, (unsigned)(SDL_GetTicks() - t0));
+                p.status += "  " + std::to_string(p.image->srcW) + "\xC3\x97" + std::to_string(p.image->srcH);
+            } else {
+                p.isImage = false;
+                p.lines = gem::parseGemtext("# Can't display this image\n\n" + error + "\n");
+            }
+        } else
             p.lines = gem::parseGemtext("# Can't display this file\n\nIt is " + mime + " (" +
-                                        std::to_string(r.body.size()) + " bytes); only text pages are shown.\n");
+                                        std::to_string(r.body.size()) + " bytes); only text pages and images are shown.\n");
         show(p);
         return;
     }
@@ -242,6 +258,7 @@ void BrowserApp::show(Page p) {
         back_.push_back(std::move(page_));
         if (back_.size() > kMaxHistory) back_.erase(back_.begin());
         forward_.clear();
+        trimImages();
     }
     pushOnLoad_ = true;
     page_ = std::move(p);
@@ -258,6 +275,8 @@ void BrowserApp::back() {
     back_.pop_back();
     layout_ = BrowserLayout{};
     refreshHome();
+    trimImages();
+    reloadIfDropped();
 }
 
 void BrowserApp::forward() {
@@ -267,6 +286,23 @@ void BrowserApp::forward() {
     forward_.pop_back();
     layout_ = BrowserLayout{};
     refreshHome();
+    trimImages();
+    reloadIfDropped();
+}
+
+void BrowserApp::trimImages() {
+    for (auto* list : {&back_, &forward_}) {
+        int kept = 0;
+        for (auto it = list->rbegin(); it != list->rend(); ++it)  // nearest first
+            if (it->image && ++kept > kKeepImages) it->image.reset();
+    }
+}
+
+void BrowserApp::reloadIfDropped() {
+    if (!page_.isImage || page_.image) return;
+    pushOnLoad_ = false;  // replace this entry when it arrives
+    redirects_ = 0;
+    startFetch(gem::Url::parse(page_.url));
 }
 
 int BrowserApp::linkCount() const {
@@ -518,6 +554,7 @@ void BrowserApp::render(Gfx& g, Rect area) {
         v.status = page_.status;
     }
     v.lines = &page_.lines;
+    v.image = page_.image.get();
     v.selected = page_.selected;
     v.scroll = page_.scroll;
     v.held = held_;

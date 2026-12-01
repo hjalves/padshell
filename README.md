@@ -195,6 +195,12 @@ labels on desktop).
   is remembered in `known_hosts` on the first visit, and a later change is
   refused with an explanation until you choose *trust new certificate*.
   Client certificates are not supported.
+* **Images** (PNG, JPEG, GIF, WebP, BMP) open as a page of their own,
+  fitted to the screen, with their size in the status line; B goes back.
+  The size is read from the file header first, and images over 16
+  megapixels are refused rather than decoded. Decoded images are kept only
+  for the last three pages each way in the history; older ones are fetched
+  again when you return to them.
 * **Emoji** and other symbols missing from the chosen font come from DejaVu
   Sans Mono, then Noto Emoji (monochrome, so they follow the theme colour).
 * Redirects are followed up to five times; responses are limited to 8 MB;
@@ -207,8 +213,8 @@ prints the response, for testing.
 
 ### Desktop (Linux)
 
-Needs CMake, a C++20 compiler, SDL2 and SDL2_ttf
-(Arch: `pacman -S cmake sdl2-compat sdl2_ttf`). The first configure
+Needs CMake, a C++20 compiler, SDL2, SDL2_ttf and SDL2_image
+(Arch: `pacman -S cmake sdl2-compat sdl2_ttf sdl2_image`). The first configure
 downloads and builds mbedtls 2.28.10, the version the Switch uses
 (distributions now ship 3.x/4.x, whose API differs).
 
@@ -230,7 +236,7 @@ AddressSanitizer and UndefinedBehaviorSanitizer), and the Switch build, whose
 
 ### Switch (.nro)
 
-With devkitPro installed natively (`dkp-pacman -S switch-dev switch-sdl2 switch-sdl2_ttf switch-mbedtls`):
+With devkitPro installed natively (`dkp-pacman -S switch-dev switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-mbedtls`):
 
 ```sh
 /opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-cmake -S . -B build-switch
@@ -263,6 +269,7 @@ src/
   multitap.*        multi-tap text entry (pure logic, unit tested)
   textbuffer.*      editable UTF-8 text
   gfx.*             drawing helpers, cached monospace glyphs
+  image.*           image size sniffing, decoding (SDL_image) and downscaling
   shell.*           app launcher and app switching (drawing is done by skins)
   skin.*            skin interface, registry and shared helpers
   skins/            the layout (layout.cpp) and its themes (family.h)

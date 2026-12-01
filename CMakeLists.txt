@@ -27,11 +27,12 @@ if(NINTENDO_SWITCH)
   # Switch portlibs are static: pull in SDL's transitive deps too.
   set(PKG_CONFIG_ARGN --static)
 endif()
-pkg_check_modules(SDL REQUIRED IMPORTED_TARGET sdl2 SDL2_ttf)
+pkg_check_modules(SDL REQUIRED IMPORTED_TARGET sdl2 SDL2_ttf SDL2_image)
 
 add_executable(padshell
   src/main.cpp
   src/gfx.cpp
+  src/image.cpp
   src/multitap.cpp
   src/platform.cpp
   src/shell.cpp
@@ -90,7 +91,7 @@ else()
             ${CMAKE_CURRENT_SOURCE_DIR}/romfs $<TARGET_FILE_DIR:padshell>/romfs)
 
   enable_testing()
-  add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/skin.cpp src/gfx.cpp
+  add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/skin.cpp src/gfx.cpp src/image.cpp
     src/gemini/url.cpp src/gemini/gemtext.cpp)
   target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL m)
   target_compile_options(padshell_tests PRIVATE ${PADSHELL_WARNINGS})

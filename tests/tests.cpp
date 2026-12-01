@@ -1,11 +1,14 @@
 // Host-only unit tests for the non-drawing logic: text buffer,
 // pad edge/repeat tracking and the multi-tap input method.
+#include <SDL_image.h>
+
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
 #include "../src/gemini/gemtext.h"
 #include "../src/gemini/url.h"
+#include "../src/image.h"
 #include "../src/multitap.h"
 #include "../src/skin.h"
 #include "../src/pad.h"
@@ -293,6 +296,59 @@ static void testTextInput() {
     CHECK(chord(kBack) == TextInput::Result::Cancel);
 }
 
+// Encodes a w x h surface (left half red, right half blue) as PNG or JPEG.
+static std::string encodeTestImage(int w, int h, bool jpeg) {
+    SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
+    SDL_Rect left{0, 0, w / 2, h}, right{w / 2, 0, w - w / 2, h};
+    SDL_FillRect(s, &left, SDL_MapRGB(s->format, 255, 0, 0));
+    SDL_FillRect(s, &right, SDL_MapRGB(s->format, 0, 0, 255));
+    std::string buf(1 << 20, '\0');
+    SDL_RWops* rw = SDL_RWFromMem(buf.data(), (int)buf.size());
+    if (jpeg) IMG_SaveJPG_RW(s, rw, 0, 90);
+    else IMG_SavePNG_RW(s, rw, 0);
+    buf.resize((size_t)SDL_RWtell(rw));
+    SDL_RWclose(rw);
+    SDL_FreeSurface(s);
+    return buf;
+}
+
+static void testImages() {
+    using namespace std::string_literals;
+    int w, h;
+    // Headers of each format.
+    std::string png = "\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\x01\x2c\0\0\0\xc8"s;
+    CHECK(img::sniff(png, w, h) == std::string("png") && w == 300 && h == 200);
+    CHECK(img::sniff("GIF89a\x40\x01\xf0\x00"s, w, h) == std::string("gif") && w == 320 && h == 240);
+    std::string bmp = "BM"s + std::string(12, '\0') + "\x28\0\0\0\x10\0\0\0\xf8\xff\xff\xff"s;  // height -8: top-down
+    CHECK(img::sniff(bmp, w, h) == std::string("bmp") && w == 16 && h == 8);
+    std::string vp8x = "RIFF\0\0\0\0WEBPVP8X"s + std::string(8, '\0') + "\x7f\x02\0\xdf\x01\0"s;
+    CHECK(img::sniff(vp8x, w, h) == std::string("webp") && w == 640 && h == 480);
+    std::string vp8l = "RIFF\0\0\0\0WEBPVP8L\0\0\0\0\x2f"s + "\x3f\x00\x0f\x00"s + std::string(5, '\0');
+    CHECK(img::sniff(vp8l, w, h) == std::string("webp") && w == 64 && h == 61);
+    CHECK(img::sniff("not an image", w, h) == nullptr);
+    CHECK(img::sniff("\x89PNG\r\n"s, w, h) == nullptr);  // truncated
+
+    // Huge dimensions are refused before decoding.
+    std::string huge = "\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\x01\0\0\0\x01\0\0"s;  // 65536 x 65536
+    std::string error;
+    CHECK(!img::decode(huge, 1280, 720, error) && error.find("too large") != std::string::npos);
+    CHECK(!img::decode("garbage", 1280, 720, error) && error.find("format") != std::string::npos);
+
+    // Real files: sniffed size, then decoded and shrunk to fit (aspect kept).
+    for (bool jpeg : {false, true}) {
+        const std::string data = encodeTestImage(1000, 400, jpeg);
+        CHECK(img::sniff(data, w, h) == std::string(jpeg ? "jpeg" : "png") && w == 1000 && h == 400);
+        auto im = img::decode(data, 300, 300, error);
+        CHECK(im && im->srcW == 1000 && im->srcH == 400 && im->surface->w == 300 && im->surface->h == 120);
+        if (!im) continue;
+        auto px = [&](int x, int y) { return ((const uint32_t*)im->surface->pixels)[y * im->surface->pitch / 4 + x]; };
+        CHECK(((px(10, 60) >> 16) & 0xFF) > 200 && (px(10, 60) & 0xFF) < 50);    // red on the left
+        CHECK(((px(290, 60) >> 16) & 0xFF) < 50 && (px(290, 60) & 0xFF) > 200);  // blue on the right
+        auto small = img::decode(data, 2000, 2000, error);  // never enlarged
+        CHECK(small && small->surface->w == 1000 && small->surface->h == 400);
+    }
+}
+
 static void testDeleteLastLine() {
     TextBuffer b;
     b.setText("first\nsecond");
@@ -445,6 +501,7 @@ int main() {
     testLayout();
     testUrl();
     testGemtext();
+    testImages();
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);
         return 1;

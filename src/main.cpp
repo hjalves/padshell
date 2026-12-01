@@ -1,4 +1,5 @@
 #include <SDL.h>
+#include <SDL_image.h>
 #include <SDL_ttf.h>
 
 #include <memory>
@@ -19,6 +20,7 @@ int main(int, char**) {
         platform::shutdown();
         return 1;
     }
+    IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG | IMG_INIT_WEBP);  // GIF and BMP are built in
 
     SDL_Window* win = SDL_CreateWindow("padshell", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, Gfx::W,
                                        Gfx::H, SDL_WINDOW_RESIZABLE);
@@ -83,6 +85,7 @@ int main(int, char**) {
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
     TTF_Quit();
+    IMG_Quit();
     SDL_Quit();
     platform::shutdown();
     return 0;

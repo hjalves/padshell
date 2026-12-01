@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "../image.h"
 #include "../utf8.h"
 #include "family.h"
 
@@ -137,6 +138,18 @@ public:
     }
 
 private:
+    // An image page: the picture fitted to the page area and centred,
+    // enlarged at most twice (small images stay crisp enough).
+    void imageView(Gfx& g, Rect r, const Image& im, BrowserLayout* layout) {
+        if (layout) *layout = BrowserLayout{};  // nothing to scroll or select
+        const SDL_Surface* s = im.surface;
+        const double k = std::min({(double)r.w / s->w, (double)r.h / s->h, 2.0 * im.srcW / s->w});
+        const int w = std::max(1, (int)(s->w * k)), h = std::max(1, (int)(s->h * k));
+        const Rect dst{r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h};
+        g.fill({dst.x - 2, dst.y - 2, w + 4, h + 4}, P.surface);  // edge for images matching the background
+        g.image(dst, im.surface, im.id);
+    }
+
     struct PageRow {
         int line;
         int link;  // link index or -1
@@ -193,6 +206,10 @@ private:
     }
 
     void pageView(Gfx& g, Rect r, const BrowserView& v) {
+        if (v.image) {
+            imageView(g, r, *v.image, v.layout);
+            return;
+        }
         Font& f = g.font(P.mono, 24);
         Font& fb = g.font(P.bold, 24);
         const int lh = f.lineH() + 6;

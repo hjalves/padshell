@@ -87,7 +87,25 @@ bool Gfx::init(SDL_Renderer* r, const std::string& fontDir) {
     return font("DejaVuSansMono.ttf", 24).ttf() != nullptr;  // the fallback font must exist
 }
 
-void Gfx::shutdown() { fonts_.clear(); }
+void Gfx::shutdown() {
+    fonts_.clear();
+    if (imageTex_) SDL_DestroyTexture(imageTex_);
+    imageTex_ = nullptr;
+}
+
+void Gfx::image(Rect dst, SDL_Surface* s, uint64_t id) {
+    if (!s) return;
+    if (id != imageId_ || !imageTex_) {
+        if (imageTex_) SDL_DestroyTexture(imageTex_);
+        imageTex_ = SDL_CreateTextureFromSurface(r_, s);
+        imageId_ = id;
+        if (!imageTex_) return;
+        SDL_SetTextureScaleMode(imageTex_, SDL_ScaleModeLinear);
+        SDL_SetTextureBlendMode(imageTex_, SDL_BLENDMODE_BLEND);
+    }
+    SDL_Rect d{dst.x, dst.y, dst.w, dst.h};
+    SDL_RenderCopy(r_, imageTex_, nullptr, &d);
+}
 
 Font& Gfx::font(const std::string& file, int px, bool solid) {
     std::string key = file + "@" + std::to_string(px) + (solid ? "s" : "");

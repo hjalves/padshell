@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "../app.h"
+#include "../image.h"
 #include "../gemini/client.h"
 #include "../gemini/gemtext.h"
 #include "../skin.h"
@@ -29,6 +30,8 @@ private:
         std::vector<gem::Line> lines;
         float scroll = 0;
         int selected = -1;
+        bool isImage = false;
+        std::shared_ptr<Image> image;  // dropped for older history entries
     };
     enum class Mode { Page, Input, Address, Rename };
     enum class Menu { None, Page };
@@ -41,6 +44,8 @@ private:
     void showError(const std::string& title, const std::string& detail, bool retry = true);
     void back();
     void forward();
+    void trimImages();
+    void reloadIfDropped();
     void openSelected();
 
     // Page interaction.

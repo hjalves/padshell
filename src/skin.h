@@ -54,11 +54,14 @@ struct BrowserLayout {
     std::vector<std::pair<int, int>> links;  // first and last row of each link
 };
 
+struct Image;
+
 struct BrowserView {
     std::string url;
     std::string status;  // e.g. "20 text/gemini", "loading..."
     bool loading = false;
     const std::vector<gem::Line>* lines = nullptr;
+    const Image* image = nullptr;  // an image page (lines are then empty)
     int selected = -1;   // link index
     float scroll = 0;    // first visible row (fractional for smooth scrolling)
     uint32_t held = 0;

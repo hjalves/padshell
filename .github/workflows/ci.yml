@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config libsdl2-dev libsdl2-ttf-dev clang
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev clang
       - name: Configure
         run: |
           if [ "${{ matrix.compiler }}" = clang ]; then export CC=clang CXX=clang++; fi
@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config libsdl2-dev libsdl2-ttf-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPADSHELL_WERROR=ON -DPADSHELL_SANITIZE=address,undefined
       - name: Build
