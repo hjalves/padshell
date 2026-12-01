@@ -83,7 +83,8 @@ public:
         status(g, v);
     }
 
-    void menu(Gfx& g, const std::string& title, const std::vector<std::string>& items, int sel) override {
+    void menu(Gfx& g, const std::string& title, const std::vector<std::string>& items, int sel,
+              const MenuHints& extra = {}) override {
         sync();
         g.fill({0, kTopY + 80, Gfx::W, kStatusY - 16 - (kTopY + 80)}, P.bg);
         g.draw(g.font(P.mono, 21), kM, kTopY + 107, title, P.muted);
@@ -99,7 +100,7 @@ public:
         g.fill({0, kStatusY - 16, Gfx::W, Gfx::H - kStatusY + 16}, P.bg);
         Font& sf = g.font(P.mono, 20);
         int x = kM, y0 = kStatusY, s = 30;
-        auto hint = [&](std::initializer_list<Btn> bs, const char* what) {
+        auto hint = [&](std::initializer_list<Btn> bs, const std::string& what) {
             for (Btn b : bs) {
                 badge(g, x, y0, s, b, buttonColor(b, P), P.dark, P.bold);
                 x += s + 4;
@@ -109,6 +110,7 @@ public:
         hint({DUp, DDown}, "navigate");
         hint({kConfirm}, "select");
         hint({kBack}, "cancel");
+        for (const auto& [b, what] : extra) hint({b}, what);
         tag(g, sf, Gfx::W - kM - 70, y0, s, "menu", P.text, P.bg);
     }
 

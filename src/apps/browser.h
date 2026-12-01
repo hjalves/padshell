@@ -34,7 +34,7 @@ private:
         std::shared_ptr<Image> image;  // dropped for older history entries
     };
     enum class Mode { Page, Input, Address, Rename, NewIdentity, RenameIdentity };
-    enum class Menu { None, Page, Identity, IdentityPick, IdentityDelete };
+    enum class Menu { None, Page, Identity, IdentityDelete };
 
     // Navigation.
     void navigate(const std::string& target, bool push = true);
@@ -74,7 +74,6 @@ private:
     void updateIdentityMenu(const Gamepad& pad, Shell& shell);
     std::vector<std::string> identityItems() const;
     std::string identityTitle() const;
-    void identityAction(const std::string& name);
     void reloadPage();
     void updateMenu(const Gamepad& pad, Shell& shell);
     std::vector<std::string> menuItems() const;
@@ -83,7 +82,6 @@ private:
     std::vector<std::pair<std::string, std::string>> bookmarks_;  // url, title
     gem::Identities ids_;
     std::string identityScope_;  // the scope the identity menu acts on
-    bool idRename_ = false;      // picking an identity to rename (else delete)
     std::string idTarget_;       // the identity being renamed or deleted
 
     gem::Fetcher fetcher_;

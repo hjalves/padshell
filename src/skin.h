@@ -85,7 +85,10 @@ public:
     virtual void editor(Gfx& g, Rect area, const EditorView& v) = 0;
     virtual void browser(Gfx&, Rect, const BrowserView&) {}
     // A modal list (app launcher, editor menu), drawn over everything.
-    virtual void menu(Gfx& g, const std::string& title, const std::vector<std::string>& items, int sel) = 0;
+    // Extra button hints for a menu's status line, after select and cancel.
+    using MenuHints = std::vector<std::pair<Btn, std::string>>;
+    virtual void menu(Gfx& g, const std::string& title, const std::vector<std::string>& items, int sel,
+                      const MenuHints& extra = {}) = 0;
     // Called last each frame (post-processing, upscaling...).
     virtual void finish(Gfx&) {}
 };
