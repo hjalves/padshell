@@ -1,0 +1,70 @@
+# Build and test on every push and pull request:
+#   desktop  - GCC and Clang, warnings as errors, unit tests
+#   sanitize - unit tests under AddressSanitizer + UndefinedBehaviorSanitizer
+#   switch   - the .nro in devkitPro's devkitA64 container, kept as an artifact
+name: ci
+
+on:
+  push:
+    paths-ignore: ["site/**", ".github/workflows/devlog.yml", "**.md"]
+  pull_request:
+    paths-ignore: ["site/**", ".github/workflows/devlog.yml", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config libsdl2-dev libsdl2-ttf-dev clang
+      - name: Configure
+        run: |
+          if [ "${{ matrix.compiler }}" = clang ]; then export CC=clang CXX=clang++; fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPADSHELL_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+
+  sanitize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config libsdl2-dev libsdl2-ttf-dev
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPADSHELL_WERROR=ON -DPADSHELL_SANITIZE=address,undefined
+      - name: Build
+        run: cmake --build build --target padshell_tests
+      - name: Unit tests
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1
+        run: ctest --test-dir build --output-on-failure
+
+  switch:
+    runs-on: ubuntu-latest
+    container: docker.io/devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build .nro
+        run: |
+          /opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-cmake -S . -B build-switch -DCMAKE_BUILD_TYPE=Release -DPADSHELL_WERROR=ON
+          cmake --build build-switch -j"$(nproc)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: padshell-nro-${{ github.sha }}
+          path: build-switch/padshell.nro
+          if-no-files-found: error

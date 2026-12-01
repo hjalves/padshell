@@ -1,5 +1,7 @@
 # padshell
 
+[![ci](https://github.com/hjalves/padshell/actions/workflows/ci.yml/badge.svg)](https://github.com/hjalves/padshell/actions/workflows/ci.yml)
+
 A Nintendo Switch homebrew "shell": a set of apps in one process, driven
 entirely by the gamepad. It has two apps so far, switched with − :
 **gemini** (opens at launch), a browser for the
@@ -203,6 +205,16 @@ cmake -S . -B build && cmake --build build -j
 ctest --test-dir build          # unit tests
 ./build/padshell
 ```
+
+Options: `-DPADSHELL_WERROR=ON` treats warnings as errors, and
+`-DPADSHELL_SANITIZE=address,undefined` builds with sanitizers.
+
+### Continuous integration
+
+Every push and pull request runs `.github/workflows/ci.yml`: the desktop
+build with GCC and Clang and warnings as errors, the unit tests (also under
+AddressSanitizer and UndefinedBehaviorSanitizer), and the Switch build, whose
+`padshell.nro` is kept as a downloadable artifact of the run.
 
 ### Switch (.nro)
 

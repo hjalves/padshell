@@ -9,6 +9,18 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 set(PADSHELL_AUTHOR "padshell" CACHE STRING "Author shown in the Switch homebrew menu")
+option(PADSHELL_WERROR "Treat compiler warnings as errors (CI)" OFF)
+set(PADSHELL_SANITIZE "" CACHE STRING "Desktop sanitizers, e.g. address,undefined (CI)")
+
+set(PADSHELL_WARNINGS -Wall -Wextra)
+if(PADSHELL_WERROR)
+  list(APPEND PADSHELL_WARNINGS -Werror)
+endif()
+if(PADSHELL_SANITIZE AND NOT NINTENDO_SWITCH)
+  # Set before any target (including mbedtls) so everything is instrumented.
+  add_compile_options(-fsanitize=${PADSHELL_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+  add_link_options(-fsanitize=${PADSHELL_SANITIZE})
+endif()
 
 find_package(PkgConfig REQUIRED)
 if(NINTENDO_SWITCH)
@@ -32,7 +44,7 @@ add_executable(padshell
   src/apps/editor.cpp
   src/apps/browser.cpp
 )
-target_compile_options(padshell PRIVATE -Wall -Wextra)
+target_compile_options(padshell PRIVATE ${PADSHELL_WARNINGS})
 
 if(NINTENDO_SWITCH)
   # The IMPORTED_TARGET doesn't carry the --static extras; link them directly.
@@ -61,7 +73,8 @@ else()
   set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
   FetchContent_Declare(mbedtls
     URL https://github.com/Mbed-TLS/mbedtls/archive/refs/tags/v2.28.10.tar.gz
-    URL_HASH SHA256=0f2e0525903a89ae1d39ce439d858be66933bda54c5b6102b72a29ed8fe7c088)
+    URL_HASH SHA256=0f2e0525903a89ae1d39ce439d858be66933bda54c5b6102b72a29ed8fe7c088
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
   FetchContent_MakeAvailable(mbedtls)
   find_package(Threads REQUIRED)
 
@@ -70,6 +83,7 @@ else()
   # Command-line fetcher for testing the Gemini client: gemfetch <url>
   add_executable(gemfetch tools/gemfetch.cpp src/gemini/url.cpp src/gemini/client.cpp)
   target_link_libraries(gemfetch PRIVATE mbedtls Threads::Threads)
+  target_compile_options(gemfetch PRIVATE ${PADSHELL_WARNINGS})
   # Desktop reads assets from <build>/romfs, mirroring romfs:/ on the Switch.
   add_custom_command(TARGET padshell POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -79,6 +93,6 @@ else()
   add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/skin.cpp src/gfx.cpp
     src/gemini/url.cpp src/gemini/gemtext.cpp)
   target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL m)
-  target_compile_options(padshell_tests PRIVATE -Wall -Wextra)
+  target_compile_options(padshell_tests PRIVATE ${PADSHELL_WARNINGS})
   add_test(NAME padshell_tests COMMAND padshell_tests)
 endif()
