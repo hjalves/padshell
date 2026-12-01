@@ -411,6 +411,26 @@ static void testIdentities() {
         mbedtls_x509_dn_gets(subject, sizeof subject, &crt.subject);
         CHECK(std::string(subject) == "CN=alice");
         CHECK(crt.valid_to.year >= crt.valid_from.year + 99);
+        // Renaming keeps the certificate (and so the fingerprint sites know).
+        const std::string fp = ids.fingerprint("alice");
+        ids.use("gemini://a.example:1965/", "alice");
+        ids.use("gemini://b.example:1965/x/", "alice");
+        std::string bob = "bob", to = "bob", error;
+        CHECK(ids.create(bob, error));
+        CHECK(!ids.rename("alice", to, error) && error.find("already") != std::string::npos);
+        to = "Alice Two";
+        CHECK(ids.rename("alice", to, error) && to == "Alice-Two");
+        CHECK(ids.names() == (std::vector<std::string>{"Alice-Two", "bob"}));
+        CHECK(ids.fingerprint("Alice-Two") == fp);
+        CHECK(ids.forUrl(Url::parse("gemini://a.example/")) == "Alice-Two");
+        CHECK(ids.forUrl(Url::parse("gemini://b.example/x/y")) == "Alice-Two");
+        CHECK(Identities(dir).forUrl(Url::parse("gemini://a.example/")) == "Alice-Two");  // saved
+        // Deleting removes the files and every scope that used it.
+        CHECK(ids.remove("Alice-Two", error));
+        CHECK(ids.names() == std::vector<std::string>{"bob"});
+        CHECK(ids.forUrl(Url::parse("gemini://a.example/")).empty());
+        CHECK(ids.forUrl(Url::parse("gemini://host.example/app/private/x")) == "bob");  // bob's scope stays
+        CHECK(!ids.remove("Alice-Two", error));
         uint32_t flags = 0;
         CHECK(mbedtls_x509_crt_verify(&crt, &crt, nullptr, nullptr, &flags, nullptr, nullptr) == 0);  // self-signed
         mbedtls_pk_free(&key);

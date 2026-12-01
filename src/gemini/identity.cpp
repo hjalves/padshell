@@ -167,6 +167,47 @@ void Identities::saveScopes() const {
     writeFile(dir_ + "scopes.txt", data);
 }
 
+bool Identities::rename(const std::string& from, std::string& to, std::string& error) {
+    to = cleanName(to);
+    if (to.empty()) {
+        error = "give it a name: letters, digits, - and _";
+        return false;
+    }
+    if (to == from) return true;
+    const auto existing = names();
+    if (std::find(existing.begin(), existing.end(), to) != existing.end()) {
+        error = "there is already an identity called " + to;
+        return false;
+    }
+    const std::string a = dir_ + from, b = dir_ + to;
+    if (std::rename((a + ".key").c_str(), (b + ".key").c_str()) != 0) {
+        error = "could not rename " + from;
+        return false;
+    }
+    if (std::rename((a + ".crt").c_str(), (b + ".crt").c_str()) != 0) {
+        std::rename((b + ".key").c_str(), (a + ".key").c_str());  // put the key back
+        error = "could not rename " + from;
+        return false;
+    }
+    for (auto& s : scopes_)
+        if (s.second == from) s.second = to;
+    saveScopes();
+    return true;
+}
+
+bool Identities::remove(const std::string& name, std::string& error) {
+    // Certificate first, so a failure never leaves a listed identity without its key.
+    if (std::remove((dir_ + name + ".crt").c_str()) != 0) {
+        error = "could not delete " + name;
+        return false;
+    }
+    std::remove((dir_ + name + ".key").c_str());
+    scopes_.erase(std::remove_if(scopes_.begin(), scopes_.end(), [&](auto& s) { return s.second == name; }),
+                  scopes_.end());
+    saveScopes();
+    return true;
+}
+
 bool Identities::load(const std::string& name, ClientCert& out) const {
     return readFile(dir_ + name + ".crt", out.certPem) && readFile(dir_ + name + ".key", out.keyPem);
 }

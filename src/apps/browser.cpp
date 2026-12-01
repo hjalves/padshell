@@ -435,16 +435,48 @@ void BrowserApp::openIdentityMenu() {
     openMenu(Menu::Identity);
 }
 
-// Each identity (the one in use marked), then "new identity" and, when one
-// is in use, "no identity". (Menu text has no symbol fallback font, so no
-// tick mark.)
+// The identity menu: each identity (the one in use marked), "no identity"
+// when one is in use, "new identity", and rename/delete when there are
+// identities. Rename and delete ask which identity when there is more than
+// one, and delete asks for confirmation. (Menu text has no symbol fallback
+// font, hence "(in use)" rather than a tick.)
 std::vector<std::string> BrowserApp::identityItems() const {
     const std::string current = ids_.forUrl(gem::Url::parse(page_.url));
+    const auto names = ids_.names();
     std::vector<std::string> items;
-    for (const std::string& n : ids_.names()) items.push_back(n == current ? n + "  (in use)" : n);
-    items.push_back("new identity");
+    if (menu_ == Menu::IdentityDelete) return {"delete " + idTarget_, "keep it"};
+    for (const std::string& n : names) items.push_back(n == current ? n + "  (in use)" : n);
+    if (menu_ == Menu::IdentityPick) return items;
     if (!current.empty()) items.push_back("no identity");
+    items.push_back("new identity");
+    if (!names.empty()) {
+        items.push_back("rename identity");
+        items.push_back("delete identity");
+    }
     return items;
+}
+
+std::string BrowserApp::identityTitle() const {
+    if (menu_ == Menu::IdentityPick) return idRename_ ? "rename which identity?" : "delete which identity?";
+    if (menu_ == Menu::IdentityDelete) return "delete " + idTarget_ + "? sites that know it won't recognise you";
+    std::string where = identityScope_.substr(identityScope_.find("://") + 3);  // host/dir/, default port hidden
+    if (size_t p = where.find(":1965/"); p != std::string::npos) where.erase(p, 5);
+    return "identity for " + where;
+}
+
+// Rename or delete `name`, after it was chosen.
+void BrowserApp::identityAction(const std::string& name) {
+    idTarget_ = name;
+    if (idRename_) {
+        mode_ = Mode::RenameIdentity;
+        prompt_ = "New name for " + name + " (only in padshell: the certificate keeps its name, so sites still "
+                  "recognise it):";
+        sensitive_ = false;
+        input_.set(name);
+    } else {
+        openMenu(Menu::IdentityDelete);
+        menuSel_ = 1;  // "keep it" first, so a double press doesn't delete
+    }
 }
 
 void BrowserApp::updateIdentityMenu(const Gamepad& pad, Shell& shell) {
@@ -452,26 +484,52 @@ void BrowserApp::updateIdentityMenu(const Gamepad& pad, Shell& shell) {
     const auto names = ids_.names();
     const int n = (int)items.size();
     if (pad.hit(Plus) || pad.hit(kBack)) {
-        menu_ = Menu::None;
+        // Back from the picker or the confirmation to the identity menu.
+        if (menu_ == Menu::Identity) menu_ = Menu::None;
+        else openMenu(Menu::Identity);
         return;
     }
     if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
     if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
     if (!pad.hit(kConfirm)) return;
+    const Menu which = menu_;
+    const std::string choice = items[menuSel_];
     menu_ = Menu::None;
+
+    if (which == Menu::IdentityDelete) {
+        if (menuSel_ != 0) return;  // keep it
+        std::string error;
+        if (ids_.remove(idTarget_, error)) shell.toast("identity " + idTarget_ + " deleted");
+        else shell.toast(error);
+        return;
+    }
+    if (which == Menu::IdentityPick) {
+        identityAction(names[menuSel_]);
+        return;
+    }
     if (menuSel_ < (int)names.size()) {
         ids_.use(identityScope_, names[menuSel_]);
         shell.toast("identity: " + names[menuSel_]);
         reloadPage();
-    } else if (items[menuSel_] == "new identity") {
+    } else if (choice == "no identity") {
+        ids_.use(identityScope_, "");
+        shell.toast("no identity");
+        reloadPage();
+    } else if (choice == "new identity") {
         mode_ = Mode::NewIdentity;
         prompt_ = "Name for a new identity, used for " + identityScope_ + " and below:";
         sensitive_ = false;
         input_.set("");
-    } else {  // no identity
-        ids_.use(identityScope_, "");
-        shell.toast("no identity");
-        reloadPage();
+    } else {  // rename or delete identity
+        idRename_ = choice == "rename identity";
+        if (names.size() == 1) {
+            identityAction(names[0]);
+        } else {
+            openMenu(Menu::IdentityPick);
+            const std::string current = ids_.forUrl(gem::Url::parse(page_.url));
+            for (int i = 0; i < (int)names.size(); ++i)  // start on the one in use
+                if (names[i] == current) menuSel_ = i;
+        }
     }
 }
 
@@ -485,6 +543,16 @@ void BrowserApp::reloadPage() {
 // Sends the text field: the address, the Gemini input or the bookmark name.
 void BrowserApp::submitInput(Shell& shell) {
     input_.flush();
+    if (mode_ == Mode::RenameIdentity) {
+        std::string name = input_.text(), error;
+        if (!ids_.rename(idTarget_, name, error)) {  // stay in the field to fix the name
+            shell.toast(error);
+            return;
+        }
+        mode_ = Mode::Page;
+        shell.toast(name == idTarget_ ? "name unchanged" : "identity renamed to " + name);
+        return;
+    }
     if (mode_ == Mode::NewIdentity) {
         std::string name = input_.text(), error;
         const uint32_t t0 = SDL_GetTicks();
@@ -542,7 +610,7 @@ void BrowserApp::openMenu(Menu m) {
 }
 
 void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
-    if (menu_ == Menu::Identity) {
+    if (menu_ == Menu::Identity || menu_ == Menu::IdentityPick || menu_ == Menu::IdentityDelete) {
         updateIdentityMenu(pad, shell);
         return;
     }
@@ -657,6 +725,8 @@ void BrowserApp::render(Gfx& g, Rect area) {
         v.status = "rename bookmark";
     } else if (mode_ == Mode::NewIdentity) {
         v.status = "new identity";
+    } else if (mode_ == Mode::RenameIdentity) {
+        v.status = "rename identity";
     } else {
         v.status = page_.status;
         // Which identity this page is shown to.
@@ -680,10 +750,8 @@ void BrowserApp::render(Gfx& g, Rect area) {
     Skin& skin = skins::current();
     skin.browser(g, area, v);
     scrollBy(0);  // keep the scroll in range once the layout is known
-    if (menu_ == Menu::Identity) {
-        std::string where = identityScope_.substr(identityScope_.find("://") + 3);  // host/dir/, default port hidden
-        if (size_t p = where.find(":1965/"); p != std::string::npos) where.erase(p, 5);
-        skin.menu(g, "identity for " + where, identityItems(), menuSel_);
+    if (menu_ == Menu::Identity || menu_ == Menu::IdentityPick || menu_ == Menu::IdentityDelete) {
+        skin.menu(g, identityTitle(), identityItems(), menuSel_);
     } else if (menu_ != Menu::None) {
         skin.menu(g, "gemini", menuItems(), menuSel_);
     }

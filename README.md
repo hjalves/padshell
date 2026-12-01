@@ -198,7 +198,10 @@ labels on desktop).
 * **Identities** (client certificates) are made on the console: when a page
   asks for one (status 60, or 61/62 when it refuses the one sent), the page
   explains why and its *Choose an identity* link, or + → *identity*, lists
-  your identities, *new identity* and *no identity*. A new identity is a
+  your identities, *no identity*, *new identity*, and *rename identity* /
+  *delete identity* (which ask which one when there are several; deleting
+  asks for confirmation). Renaming changes only padshell's name for it: the
+  certificate keeps its original name, so sites still recognise you. A new identity is a
   self-signed ECDSA P-256 certificate, valid for 100 years, with the name
   you type as its common name. It is used for the directory of the page that
   asked and everything under it (`gemini://host/app/login` →

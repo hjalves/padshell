@@ -38,6 +38,12 @@ public:
     // (returned in `name`). On failure returns false and sets `error` to a
     // short lowercase message (shown as a toast).
     bool create(std::string& name, std::string& error);
+    // Renames an identity's files and every scope that uses it. The
+    // certificate itself is unchanged (its CN keeps the old name), so sites
+    // that know it still recognise it. `to` is cleaned up like create().
+    bool rename(const std::string& from, std::string& to, std::string& error);
+    // Deletes an identity's files and scopes.
+    bool remove(const std::string& name, std::string& error);
     // Reads an identity's certificate and key.
     bool load(const std::string& name, ClientCert& out) const;
     // SHA-256 of an identity's certificate (hex), or "".
