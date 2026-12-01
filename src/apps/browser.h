@@ -33,8 +33,8 @@ private:
         bool isImage = false;
         std::shared_ptr<Image> image;  // dropped for older history entries
     };
-    enum class Mode { Page, Input, Address, Rename };
-    enum class Menu { None, Page };
+    enum class Mode { Page, Input, Address, Rename, NewIdentity };
+    enum class Menu { None, Page, Identity };
 
     // Navigation.
     void navigate(const std::string& target, bool push = true);
@@ -68,11 +68,19 @@ private:
     void submitInput(Shell& shell);
     std::string inputRequest() const;  // the URL a Gemini input would request
     void openMenu(Menu m);
+    // Client certificates: the menu to pick, create or drop the identity
+    // for the current page, and the page reload that follows.
+    void openIdentityMenu();
+    void updateIdentityMenu(const Gamepad& pad, Shell& shell);
+    std::vector<std::string> identityItems() const;
+    void reloadPage();
     void updateMenu(const Gamepad& pad, Shell& shell);
     std::vector<std::string> menuItems() const;
 
     std::string dataDir_, knownHosts_, bookmarksPath_;
     std::vector<std::pair<std::string, std::string>> bookmarks_;  // url, title
+    gem::Identities ids_;
+    std::string identityScope_;  // the scope the identity menu acts on
 
     gem::Fetcher fetcher_;
     std::string loadingUrl_;

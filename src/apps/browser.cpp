@@ -28,7 +28,10 @@ std::string statusText(int status, const std::string& meta) {
 }  // namespace
 
 BrowserApp::BrowserApp(std::string dataDir)
-    : dataDir_(std::move(dataDir)), knownHosts_(dataDir_ + "known_hosts"), bookmarksPath_(dataDir_ + "bookmarks.gmi") {
+    : dataDir_(std::move(dataDir)),
+      knownHosts_(dataDir_ + "known_hosts"),
+      bookmarksPath_(dataDir_ + "bookmarks.gmi"),
+      ids_(dataDir_ + "identities/") {
     loadBookmarks();
     navigate("about:home", false);
 }
@@ -131,6 +134,11 @@ void BrowserApp::navigate(const std::string& target, bool push) {
     gem::Url base = gem::Url::parse(page_.url.empty() ? "about:home" : page_.url);
     gem::Url url = page_.url.empty() ? gem::Url::parse(target) : base.resolve(target);
     if (!url.valid()) url = gem::Url::parse(target);
+    // The link on an "identity required" page opens the identity menu.
+    if (url.scheme == "about" && url.path == "identity") {
+        openIdentityMenu();
+        return;
+    }
     pushOnLoad_ = push;
     redirects_ = 0;
     certHostPort_.clear();
@@ -159,7 +167,13 @@ void BrowserApp::navigate(const std::string& target, bool push) {
 void BrowserApp::startFetch(const gem::Url& url) {
     loadingUrl_ = url.str();
     loadStart_ = SDL_GetTicks();
-    fetcher_.start(url, knownHosts_);
+    std::optional<gem::ClientCert> cert;
+    if (std::string id = ids_.forUrl(url); !id.empty()) {
+        gem::ClientCert c;
+        if (ids_.load(id, c)) cert = std::move(c);
+        else SDL_Log("identity %s: files missing", id.c_str());
+    }
+    fetcher_.start(url, knownHosts_, std::move(cert));
 }
 
 void BrowserApp::onResponse(gem::Response r) {
@@ -233,9 +247,20 @@ void BrowserApp::onResponse(gem::Response r) {
         show(p);
         return;
     }
-    if (kind == 6) {
-        showError("Client certificate required", "This page needs a client certificate, which padshell doesn't support yet.",
-                  false);
+    if (kind == 6) {  // 60 certificate required, 61 not authorised, 62 not valid
+        const std::string id = ids_.forUrl(url);
+        std::string title = "Identity required", why = "This page needs a client certificate (an identity).";
+        if (r.status == 61) {
+            title = "Identity not authorised";
+            why = "The identity " + id + " isn't allowed to see this page.";
+        } else if (r.status == 62) {
+            title = "Identity not accepted";
+            why = "The server didn't accept the certificate of the identity " + id + ".";
+        }
+        std::string detail = r.meta.empty() ? "" : "The server says: " + r.meta + "\n\n";
+        detail += why + " Choose one, or make a new one, and the page loads again. The same menu is under + "
+                        "\xE2\x86\x92 identity.\n\n=> about:identity Choose an identity\n";
+        showError(title, detail, false);
         return;
     }
     // 4x temporary / 5x permanent failure.
@@ -394,13 +419,86 @@ std::vector<std::string> BrowserApp::menuItems() const {
     items.push_back("bookmarks");
     items.push_back("go to address");
     if (page_.url.rfind("gemini://", 0) == 0) items.push_back("reload");
+    if (page_.url.rfind("gemini://", 0) == 0) items.push_back("identity");
     if (!certHostPort_.empty()) items.push_back("trust new certificate");
     return items;
+}
+
+// --- identities ---------------------------------------------------------------
+
+void BrowserApp::openIdentityMenu() {
+    const gem::Url url = gem::Url::parse(page_.url);
+    if (url.scheme != "gemini") return;
+    // Change the identity where one already applies; otherwise this page's directory.
+    identityScope_ = ids_.matchingScope(url);
+    if (identityScope_.empty()) identityScope_ = gem::Identities::scopeOf(url);
+    openMenu(Menu::Identity);
+}
+
+// Each identity (the one in use marked), then "new identity" and, when one
+// is in use, "no identity". (Menu text has no symbol fallback font, so no
+// tick mark.)
+std::vector<std::string> BrowserApp::identityItems() const {
+    const std::string current = ids_.forUrl(gem::Url::parse(page_.url));
+    std::vector<std::string> items;
+    for (const std::string& n : ids_.names()) items.push_back(n == current ? n + "  (in use)" : n);
+    items.push_back("new identity");
+    if (!current.empty()) items.push_back("no identity");
+    return items;
+}
+
+void BrowserApp::updateIdentityMenu(const Gamepad& pad, Shell& shell) {
+    const auto items = identityItems();
+    const auto names = ids_.names();
+    const int n = (int)items.size();
+    if (pad.hit(Plus) || pad.hit(kBack)) {
+        menu_ = Menu::None;
+        return;
+    }
+    if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
+    if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
+    if (!pad.hit(kConfirm)) return;
+    menu_ = Menu::None;
+    if (menuSel_ < (int)names.size()) {
+        ids_.use(identityScope_, names[menuSel_]);
+        shell.toast("identity: " + names[menuSel_]);
+        reloadPage();
+    } else if (items[menuSel_] == "new identity") {
+        mode_ = Mode::NewIdentity;
+        prompt_ = "Name for a new identity, used for " + identityScope_ + " and below:";
+        sensitive_ = false;
+        input_.set("");
+    } else {  // no identity
+        ids_.use(identityScope_, "");
+        shell.toast("no identity");
+        reloadPage();
+    }
+}
+
+void BrowserApp::reloadPage() {
+    if (page_.url.rfind("gemini://", 0) != 0) return;
+    pushOnLoad_ = false;  // replaces the current page
+    redirects_ = 0;
+    startFetch(gem::Url::parse(page_.url));
 }
 
 // Sends the text field: the address, the Gemini input or the bookmark name.
 void BrowserApp::submitInput(Shell& shell) {
     input_.flush();
+    if (mode_ == Mode::NewIdentity) {
+        std::string name = input_.text(), error;
+        const uint32_t t0 = SDL_GetTicks();
+        if (!ids_.create(name, error)) {  // stay in the field to fix the name
+            shell.toast(error);
+            return;
+        }
+        SDL_Log("identity %s created (%u ms)", name.c_str(), (unsigned)(SDL_GetTicks() - t0));
+        mode_ = Mode::Page;
+        ids_.use(identityScope_, name);
+        shell.toast("identity " + name + " created");
+        reloadPage();
+        return;
+    }
     if (mode_ == Mode::Rename) {
         mode_ = Mode::Page;
         auto it = std::find_if(bookmarks_.begin(), bookmarks_.end(), [&](auto& b) { return b.first == renameUrl_; });
@@ -444,6 +542,10 @@ void BrowserApp::openMenu(Menu m) {
 }
 
 void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
+    if (menu_ == Menu::Identity) {
+        updateIdentityMenu(pad, shell);
+        return;
+    }
     const auto items = menuItems();
     const int n = (int)items.size();
     if (pad.hit(Plus) || pad.hit(kBack)) {
@@ -455,7 +557,8 @@ void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
     if (!pad.hit(kConfirm)) return;
     const std::string choice = items[menuSel_];
     menu_ = Menu::None;
-    if (choice == "bookmark this page" || choice == "remove bookmark" || choice == "remove this bookmark")
+    if (choice == "identity") openIdentityMenu();
+    else if (choice == "bookmark this page" || choice == "remove bookmark" || choice == "remove this bookmark")
         toggleBookmark(shell);
     else if (choice == "rename bookmark" || choice == "rename this bookmark") startRename();
     else if (choice == "bookmarks") navigate("about:home");
@@ -552,8 +655,12 @@ void BrowserApp::render(Gfx& g, Rect area) {
         v.status = "address";
     } else if (mode_ == Mode::Rename) {
         v.status = "rename bookmark";
+    } else if (mode_ == Mode::NewIdentity) {
+        v.status = "new identity";
     } else {
         v.status = page_.status;
+        // Which identity this page is shown to.
+        if (std::string id = ids_.forUrl(gem::Url::parse(page_.url)); !id.empty()) v.status = "as " + id + "  " + v.status;
     }
     v.lines = &page_.lines;
     v.image = page_.image.get();
@@ -573,5 +680,12 @@ void BrowserApp::render(Gfx& g, Rect area) {
     Skin& skin = skins::current();
     skin.browser(g, area, v);
     scrollBy(0);  // keep the scroll in range once the layout is known
-    if (menu_ != Menu::None) skin.menu(g, "gemini", menuItems(), menuSel_);
+    if (menu_ == Menu::Identity) {
+        std::string where = identityScope_.substr(identityScope_.find("://") + 3);  // host/dir/, default port hidden
+        if (size_t p = where.find(":1965/"); p != std::string::npos) where.erase(p, 5);
+        skin.menu(g, "identity for " + where, identityItems(), menuSel_);
+    } else if (menu_ != Menu::None) {
+        skin.menu(g, "gemini", menuItems(), menuSel_);
+    }
+    else if (menu_ != Menu::None) skin.menu(g, "gemini", menuItems(), menuSel_);
 }

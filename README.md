@@ -173,7 +173,7 @@ labels on desktop).
 | L / R | Back / forward |
 | Y | Type an address |
 | X | Home page, with bookmarks |
-| + | Menu: bookmark, rename or remove, bookmarks, address, reload, trust a changed certificate |
+| + | Menu: bookmark, rename or remove, bookmarks, address, reload, identity, trust a changed certificate |
 
 * **Gemtext** is rendered: headings, links (→, with "↗ https" on links to
   other protocols, which can't be opened), list items, quotes and
@@ -195,7 +195,17 @@ labels on desktop).
 * **Certificates** use trust on first use: a host's certificate SHA-256
   is remembered in `known_hosts` on the first visit, and a later change is
   refused with an explanation until you choose *trust new certificate*.
-  Client certificates are not supported.
+* **Identities** (client certificates) are made on the console: when a page
+  asks for one (status 60, or 61/62 when it refuses the one sent), the page
+  explains why and its *Choose an identity* link, or + → *identity*, lists
+  your identities, *new identity* and *no identity*. A new identity is a
+  self-signed ECDSA P-256 certificate, valid for 100 years, with the name
+  you type as its common name. It is used for the directory of the page that
+  asked and everything under it (`gemini://host/app/login` →
+  `gemini://host/app/…`), never for other hosts; the status line shows
+  "as *name*" while it is in use. Identities are stored as `<name>.crt` and
+  `<name>.key` (PEM, unencrypted) in `identities/` next to the notes, with
+  the scopes in `identities/scopes.txt`.
 * **Images** (PNG, JPEG, GIF, WebP, BMP) open as a page of their own,
   fitted to the screen, with their size in the status line; B goes back.
   The size is read from the file header first, and images over 16
@@ -277,7 +287,7 @@ src/
   app.h             interface every app implements
   apps/editor.*     the text editor
   apps/browser.*    the Gemini browser
-  gemini/           URL handling, gemtext parsing, TLS client (mbedtls)
+  gemini/           URL handling, gemtext parsing, TLS client and identities (mbedtls)
   textinput.h       single-line multi-tap field (address bar, prompts)
 tests/              host-only unit tests
 romfs/              bundled fonts: DejaVu Sans Mono, plus JetBrains Mono,

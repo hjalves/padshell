@@ -5,7 +5,9 @@
 #include <mbedtls/error.h>
 #include <mbedtls/net_sockets.h>
 #include <mbedtls/sha256.h>
+#include <mbedtls/pk.h>
 #include <mbedtls/ssl.h>
+#include <mbedtls/x509_crt.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <pthread.h>
@@ -94,7 +96,11 @@ struct Tls {
     mbedtls_ctr_drbg_context drbg;
     mbedtls_ssl_config conf;
     mbedtls_ssl_context ssl;
+    mbedtls_x509_crt ownCert;  // client certificate, if any
+    mbedtls_pk_context ownKey;
     Tls() {
+        mbedtls_x509_crt_init(&ownCert);
+        mbedtls_pk_init(&ownKey);
         mbedtls_entropy_init(&entropy);
         mbedtls_ctr_drbg_init(&drbg);
         mbedtls_ssl_config_init(&conf);
@@ -105,6 +111,8 @@ struct Tls {
         mbedtls_ssl_config_free(&conf);
         mbedtls_ctr_drbg_free(&drbg);
         mbedtls_entropy_free(&entropy);
+        mbedtls_pk_free(&ownKey);
+        mbedtls_x509_crt_free(&ownCert);
     }
 };
 
@@ -125,7 +133,8 @@ void trustCertificate(const std::string& path, const std::string& hostPort, cons
     writeFingerprint(path, hostPort, fingerprint);
 }
 
-Response fetch(const Url& url, const std::string& knownHosts, std::atomic<int>* fdOut, const std::atomic<bool>* cancelled) {
+Response fetch(const Url& url, const std::string& knownHosts, std::atomic<int>* fdOut, const std::atomic<bool>* cancelled,
+               const ClientCert* cert) {
     Response r;
     auto fail = [&](Response::Error e, std::string text) {
         r.error = isCancelled(cancelled) ? Response::Error::Cancelled : e;
@@ -173,6 +182,15 @@ Response fetch(const Url& url, const std::string& knownHosts, std::atomic<int>* 
     mbedtls_ssl_conf_authmode(&tls.conf, MBEDTLS_SSL_VERIFY_NONE);
     mbedtls_ssl_conf_rng(&tls.conf, mbedtls_ctr_drbg_random, &tls.drbg);
     mbedtls_ssl_conf_min_version(&tls.conf, MBEDTLS_SSL_MAJOR_VERSION_3, MBEDTLS_SSL_MINOR_VERSION_3);  // TLS 1.2+
+    if (cert) {  // sent only if the server asks for one
+        // PEM parsing needs the terminating NUL in the length.
+        ret = mbedtls_x509_crt_parse(&tls.ownCert, (const unsigned char*)cert->certPem.c_str(), cert->certPem.size() + 1);
+        if (ret == 0)
+            ret = mbedtls_pk_parse_key(&tls.ownKey, (const unsigned char*)cert->keyPem.c_str(), cert->keyPem.size() + 1,
+                                       nullptr, 0);
+        if (ret == 0) ret = mbedtls_ssl_conf_own_cert(&tls.conf, &tls.ownCert, &tls.ownKey);
+        if (ret != 0) return fail(Response::Error::Tls, "The identity's certificate could not be used: " + mbedError(ret));
+    }
     if ((ret = mbedtls_ssl_setup(&tls.ssl, &tls.conf)) != 0 || (ret = mbedtls_ssl_set_hostname(&tls.ssl, host.c_str())) != 0)
         return fail(Response::Error::Tls, "TLS setup failed: " + mbedError(ret));
     mbedtls_ssl_set_bio(&tls.ssl, &sock.fd, sendCb, recvCb, nullptr);
@@ -183,10 +201,10 @@ Response fetch(const Url& url, const std::string& knownHosts, std::atomic<int>* 
     }
 
     // Trust on first use.
-    const mbedtls_x509_crt* cert = mbedtls_ssl_get_peer_cert(&tls.ssl);
-    if (!cert) return fail(Response::Error::Tls, "The server sent no certificate.");
+    const mbedtls_x509_crt* peer = mbedtls_ssl_get_peer_cert(&tls.ssl);
+    if (!peer) return fail(Response::Error::Tls, "The server sent no certificate.");
     unsigned char digest[32];
-    mbedtls_sha256_ret(cert->raw.p, cert->raw.len, digest, 0);
+    mbedtls_sha256_ret(peer->raw.p, peer->raw.len, digest, 0);
     r.fingerprint = hex(digest, sizeof digest);
     std::string known = knownFingerprint(knownHosts, url.hostPort());
     if (known.empty()) writeFingerprint(knownHosts, url.hostPort(), r.fingerprint);
@@ -246,6 +264,7 @@ struct Fetcher::Shared {
     bool hasPending = false;
     Url pendingUrl;
     std::string pendingKnownHosts;
+    std::optional<ClientCert> pendingCert;
     uint64_t pendingGen = 0;
     // The request in flight.
     std::atomic<bool> cancelled{false};
@@ -265,6 +284,7 @@ void* worker(void* arg) {
     for (;;) {
         Url url;
         std::string known;
+        std::optional<ClientCert> cert;
         uint64_t gen;
         {
             std::unique_lock<std::mutex> lock(s->m);
@@ -272,11 +292,12 @@ void* worker(void* arg) {
             if (s->quit) return nullptr;
             url = s->pendingUrl;
             known = s->pendingKnownHosts;
+            cert = std::move(s->pendingCert);
             gen = s->pendingGen;
             s->hasPending = false;
             s->cancelled.store(false);
         }
-        Response r = fetch(url, known, &s->fd, &s->cancelled);
+        Response r = fetch(url, known, &s->fd, &s->cancelled, cert ? &*cert : nullptr);
         std::lock_guard<std::mutex> lock(s->m);
         if (gen == s->wanted) {
             s->result = std::move(r);
@@ -316,12 +337,13 @@ Fetcher::~Fetcher() {
     if (started_) pthread_join(thread_, nullptr);
 }
 
-void Fetcher::start(const Url& url, const std::string& knownHostsPath) {
+void Fetcher::start(const Url& url, const std::string& knownHostsPath, std::optional<ClientCert> cert) {
     if (!s_) return;
     cancel();
     std::lock_guard<std::mutex> lock(s_->m);
     s_->pendingUrl = url;
     s_->pendingKnownHosts = knownHostsPath;
+    s_->pendingCert = std::move(cert);
     s_->pendingGen = ++s_->wanted;
     s_->hasPending = true;
     s_->cv.notify_all();

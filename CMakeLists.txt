@@ -40,6 +40,7 @@ add_executable(padshell
   src/gemini/url.cpp
   src/gemini/gemtext.cpp
   src/gemini/client.cpp
+  src/gemini/identity.cpp
   src/skin.cpp
   src/skins/layout.cpp
   src/apps/editor.cpp
@@ -82,7 +83,7 @@ else()
   target_link_libraries(padshell PRIVATE PkgConfig::SDL m mbedtls Threads::Threads)
 
   # Command-line fetcher for testing the Gemini client: gemfetch <url>
-  add_executable(gemfetch tools/gemfetch.cpp src/gemini/url.cpp src/gemini/client.cpp)
+  add_executable(gemfetch tools/gemfetch.cpp src/gemini/url.cpp src/gemini/client.cpp src/gemini/identity.cpp)
   target_link_libraries(gemfetch PRIVATE mbedtls Threads::Threads)
   target_compile_options(gemfetch PRIVATE ${PADSHELL_WARNINGS})
   # Desktop reads assets from <build>/romfs, mirroring romfs:/ on the Switch.
@@ -92,8 +93,8 @@ else()
 
   enable_testing()
   add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/skin.cpp src/gfx.cpp src/image.cpp
-    src/gemini/url.cpp src/gemini/gemtext.cpp)
-  target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL m)
+    src/gemini/url.cpp src/gemini/gemtext.cpp src/gemini/identity.cpp)
+  target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL m mbedtls)
   target_compile_options(padshell_tests PRIVATE ${PADSHELL_WARNINGS})
   add_test(NAME padshell_tests COMMAND padshell_tests)
 endif()

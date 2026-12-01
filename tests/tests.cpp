@@ -1,12 +1,16 @@
 // Host-only unit tests for the non-drawing logic: text buffer,
 // pad edge/repeat tracking and the multi-tap input method.
 #include <SDL_image.h>
+#include <mbedtls/pk.h>
+#include <mbedtls/x509_crt.h>
+#include <unistd.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
 #include "../src/gemini/gemtext.h"
+#include "../src/gemini/identity.h"
 #include "../src/gemini/url.h"
 #include "../src/image.h"
 #include "../src/multitap.h"
@@ -349,6 +353,71 @@ static void testImages() {
     }
 }
 
+static void testIdentities() {
+    using gem::Identities;
+    using gem::Url;
+    CHECK(Identities::cleanName("  Alice B. / 2 ") == "Alice-B-2");
+    CHECK(Identities::cleanName("../../etc") == "etc");
+    CHECK(Identities::cleanName("!!!").empty());
+    CHECK(Identities::scopeOf(Url::parse("gemini://Host.example/app/login?x")) == "gemini://host.example:1965/app/");
+    CHECK(Identities::scopeOf(Url::parse("gemini://host.example")) == "gemini://host.example:1965/");
+
+    char tmpl[] = "/tmp/padshell-ids-XXXXXX";
+    const std::string dir = std::string(mkdtemp(tmpl)) + "/identities/";
+    {
+        Identities ids(dir);
+        CHECK(ids.names().empty());
+        std::string name = "alice", error;
+        CHECK(ids.create(name, error) && name == "alice");
+        CHECK(!ids.create(name, error) && error.find("already") != std::string::npos);
+        std::string blank = "  ";
+        CHECK(!ids.create(blank, error));
+        CHECK(ids.names() == std::vector<std::string>{"alice"});
+        CHECK(ids.fingerprint("alice").size() == 64);
+
+        // Scopes: the longest prefix wins; other hosts, ports and sibling
+        // directories never get the identity.
+        ids.use("gemini://host.example:1965/app/", "alice");
+        CHECK(ids.forUrl(Url::parse("gemini://host.example/app/")) == "alice");
+        CHECK(ids.forUrl(Url::parse("gemini://host.example/app/x/y?q")) == "alice");
+        CHECK(ids.forUrl(Url::parse("gemini://host.example/apple")).empty());
+        CHECK(ids.forUrl(Url::parse("gemini://host.example/")).empty());
+        CHECK(ids.forUrl(Url::parse("gemini://host.example:1966/app/")).empty());
+        CHECK(ids.forUrl(Url::parse("gemini://host.example.evil/app/")).empty());
+        CHECK(ids.matchingScope(Url::parse("gemini://host.example/app/x")) == "gemini://host.example:1965/app/");
+        ids.use("gemini://host.example:1965/app/private/", "bob");
+        CHECK(ids.forUrl(Url::parse("gemini://host.example/app/private/x")) == "bob");
+        CHECK(ids.forUrl(Url::parse("gemini://host.example/app/x")) == "alice");
+    }
+    {   // Scopes are saved; "" stops using an identity there.
+        Identities ids(dir);
+        CHECK(ids.forUrl(Url::parse("gemini://host.example/app/x")) == "alice");
+        ids.use("gemini://host.example:1965/app/", "");
+        CHECK(ids.forUrl(Url::parse("gemini://host.example/app/x")).empty());
+        CHECK(ids.forUrl(Url::parse("gemini://host.example/app/private/x")) == "bob");
+    }
+    {   // The files are a self-signed certificate (CN = name) and its key.
+        Identities ids(dir);
+        gem::ClientCert c;
+        CHECK(ids.load("alice", c));
+        mbedtls_x509_crt crt;
+        mbedtls_pk_context key;
+        mbedtls_x509_crt_init(&crt);
+        mbedtls_pk_init(&key);
+        CHECK(mbedtls_x509_crt_parse(&crt, (const unsigned char*)c.certPem.c_str(), c.certPem.size() + 1) == 0);
+        CHECK(mbedtls_pk_parse_key(&key, (const unsigned char*)c.keyPem.c_str(), c.keyPem.size() + 1, nullptr, 0) == 0);
+        CHECK(mbedtls_pk_check_pair(&crt.pk, &key) == 0);
+        char subject[128];
+        mbedtls_x509_dn_gets(subject, sizeof subject, &crt.subject);
+        CHECK(std::string(subject) == "CN=alice");
+        CHECK(crt.valid_to.year >= crt.valid_from.year + 99);
+        uint32_t flags = 0;
+        CHECK(mbedtls_x509_crt_verify(&crt, &crt, nullptr, nullptr, &flags, nullptr, nullptr) == 0);  // self-signed
+        mbedtls_pk_free(&key);
+        mbedtls_x509_crt_free(&crt);
+    }
+}
+
 static void testDeleteLastLine() {
     TextBuffer b;
     b.setText("first\nsecond");
@@ -502,6 +571,7 @@ int main() {
     testUrl();
     testGemtext();
     testImages();
+    testIdentities();
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);
         return 1;
