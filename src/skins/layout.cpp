@@ -158,13 +158,14 @@ private:
         gem::Line::Kind kind;
         bool first;
         std::string text;
+        size_t offset = 0;  // where `text` starts in the line's text (for ANSI spans)
     };
 
     // Splits text into rows of at most `cols` cells, breaking at spaces when
-    // possible. Emoji count as two cells.
-    static std::vector<std::string> wrapCells(const std::string& s, int cols) {
-        std::vector<std::string> out;
-        if (s.empty()) return {std::string()};
+    // possible. Emoji count as two cells. Returns each row's (offset, length).
+    static std::vector<std::pair<size_t, size_t>> wrapRanges(const std::string& s, int cols) {
+        std::vector<std::pair<size_t, size_t>> out;
+        if (s.empty()) return {{0, 0}};
         size_t start = 0;
         while (start < s.size()) {
             int cells = 0;
@@ -177,15 +178,61 @@ private:
                 i = utf8::next(s, i);
             }
             if (i >= s.size()) {
-                out.push_back(s.substr(start));
+                out.push_back({start, s.size() - start});
                 break;
             }
             size_t cut = (lastSpace != std::string::npos && lastSpace > start) ? lastSpace : i;
-            out.push_back(s.substr(start, cut - start));
+            if (cut == start) cut = utf8::next(s, start);  // a character wider than the row
+            out.push_back({start, cut - start});
             start = cut;
             while (start < s.size() && s[start] == ' ') ++start;
         }
         return out;
+    }
+
+    static std::vector<std::string> wrapCells(const std::string& s, int cols) {
+        std::vector<std::string> out;
+        for (auto [o, n] : wrapRanges(s, cols)) out.push_back(s.substr(o, n));
+        return out;
+    }
+
+    // Draws a row of a line with ANSI colours: segments between span starts
+    // in their colours, backgrounds filling their cells. `def` is the line's
+    // usual colour, used where no colour is set.
+    void styledRow(Gfx& g, Font& f, Font& fb, int x, int y, int ty, int lh, const PageRow& row,
+                   const std::vector<gem::AnsiSpan>& spans, Color def) {
+        // Text colours are darkened on light themes (as elsewhere); backgrounds are not.
+        auto colour = [&](uint32_t c, bool bold, bool text) {
+            if (bold && c < 8) c += 8;  // bold brightens the basic colours, as terminals do
+            const uint32_t rgb = gem::ansiRgb(c);
+            const Color col{(uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb};
+            return text ? ink(col, P) : col;
+        };
+        const std::string& t = row.text;
+        int cells = 0;
+        for (size_t pos = 0; pos < t.size();) {
+            const size_t at = row.offset + pos;
+            gem::AnsiStyle st;
+            size_t end = t.size();
+            for (const gem::AnsiSpan& s : spans) {
+                if (s.start <= at) st = s.style;
+                else {
+                    end = std::min(end, s.start - row.offset);
+                    break;
+                }
+            }
+            const std::string_view seg = std::string_view(t).substr(pos, end - pos);
+            int segCells = 0;
+            for (size_t k = 0; k < seg.size(); k = utf8::next(seg, k)) segCells += utf8::width(utf8::decode(seg, k));
+            const bool hasFg = st.fg != gem::AnsiStyle::kDefault, hasBg = st.bg != gem::AnsiStyle::kDefault;
+            Color fg = hasFg ? colour(st.fg, st.bold, !st.reverse) : def;
+            Color bg = hasBg ? colour(st.bg, false, st.reverse) : P.bg;
+            if (st.reverse) std::swap(fg, bg);
+            if (hasBg || st.reverse) g.fill({x + cells * f.cellW(), y, segCells * f.cellW(), lh}, bg);
+            g.printWide(st.bold ? fb : f, x + cells * f.cellW(), ty, seg, fg);
+            cells += segCells;
+            pos = end;
+        }
     }
 
     static std::string clipCells(const std::string& s, int cols) {
@@ -231,9 +278,10 @@ private:
             const int indent = (l.kind == K::Link || l.kind == K::Item || l.kind == K::Quote) ? 2 : 0;
             std::string text = l.text;
             if (l.kind == K::Link && external(l.url)) text += "  \xE2\x86\x97 " + l.url.substr(0, l.url.find(':'));
-            auto parts = wrapCells(text, cols - indent);
+            const auto parts = wrapRanges(text, cols - indent);
             for (size_t k = 0; k < parts.size(); ++k)
-                rows.push_back({i, l.kind == K::Link ? link : -1, l.kind, k == 0, parts[k]});
+                rows.push_back({i, l.kind == K::Link ? link : -1, l.kind, k == 0,
+                                text.substr(parts[k].first, parts[k].second), parts[k].first});
             if (l.kind == K::Link) ++link;
         }
         if (v.layout) {
@@ -265,24 +313,30 @@ private:
                 g.fill({r.x - 12, y, r.w + 12, lh}, P.surface);
                 g.fill({r.x - 12, y, 4, lh}, P.letters);
             }
+            // ANSI colours in text, list items, quotes and preformatted lines.
+            const auto& spans = (*v.lines)[row.line].spans;
+            auto body = [&](int bx, Color def) {
+                if (spans.empty()) g.printWide(f, bx, ty, row.text, def);
+                else styledRow(g, f, fb, bx, y, ty, lh, row, spans, def);
+            };
             switch (row.kind) {
                 case K::H1: g.printWide(fb, x, ty, row.text, ink(P.letters, P)); break;
                 case K::H2: g.printWide(fb, x, ty, row.text, P.text); break;
                 case K::H3: g.printWide(fb, x, ty, row.text, P.chr[0]); break;
-                case K::Pre: g.printWide(f, x, ty, row.text, mix(P.text, P.muted, 0.35f)); break;
+                case K::Pre: body(x, mix(P.text, P.muted, 0.35f)); break;
                 case K::Quote:
                     g.fill({x + f.cellW() / 2 - 1, y, 3, lh}, P.raised);
-                    g.printWide(f, x + 2 * f.cellW(), ty, row.text, P.muted);
+                    body(x + 2 * f.cellW(), P.muted);
                     break;
                 case K::Item:
                     if (row.first) g.printWide(f, x, ty, "\xE2\x80\xA2", ink(P.letters, P));
-                    g.printWide(f, x + 2 * f.cellW(), ty, row.text, P.text);
+                    body(x + 2 * f.cellW(), P.text);
                     break;
                 case K::Link:
                     if (row.first) g.printWide(f, x, ty, "\xE2\x86\x92", sel ? P.letters : P.muted);
                     g.printWide(sel ? fb : f, x + 2 * f.cellW(), ty, row.text, sel ? P.text : linkColour);
                     break;
-                default: g.printWide(f, x, ty, row.text, P.text); break;
+                default: body(x, P.text); break;
             }
         }
         SDL_RenderSetClipRect(g.sdl(), nullptr);

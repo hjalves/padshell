@@ -438,6 +438,58 @@ static void testIdentities() {
     }
 }
 
+static void testAnsi() {
+    using gem::AnsiStyle;
+    AnsiStyle st;
+    // Plain text: untouched, no spans.
+    std::string t = "plain";
+    CHECK(gem::stripAnsi(t, st).empty() && t == "plain");
+    // Basic colours, bold, reset; spans are byte offsets into the stripped text.
+    t = "a\x1b[31mred\x1b[1;32mgreen\x1b[0m end";
+    auto sp = gem::stripAnsi(t, st);
+    CHECK(t == "aredgreen end");
+    CHECK(sp.size() == 4 && sp[0].start == 0 && sp[0].style.plain());
+    CHECK(sp[1].start == 1 && sp[1].style.fg == 1 && !sp[1].style.bold);
+    CHECK(sp[2].start == 4 && sp[2].style.fg == 2 && sp[2].style.bold);
+    CHECK(sp[3].start == 9 && sp[3].style.plain() && st.plain());
+    // 256 colours, RGB, bright, backgrounds, reverse, "\x1b[m" reset.
+    t = "\x1b[38;5;208mx\x1b[48;2;1;2;3my\x1b[95;7mz\x1b[m";
+    sp = gem::stripAnsi(t, st);
+    CHECK(t == "xyz" && sp.size() == 3);
+    CHECK(sp[0].style.fg == 208);
+    CHECK(sp[1].style.bg == (AnsiStyle::kRgb | 0x010203) && sp[1].style.fg == 208);
+    CHECK(sp[2].style.fg == 13 && sp[2].style.reverse);
+    CHECK(st.plain());
+    // Other sequences are removed: cursor moves, erase, OSC titles, charset.
+    t = "\x1b[2J\x1b[1;1Hhi\x1b]0;title\x07!\x1b(B\x1b]8;;http://x\x1b\\ok";
+    CHECK(gem::stripAnsi(t, st).empty() && t == "hi!ok");
+    t = "cut\x1b";  // lone ESC at the end
+    CHECK(gem::stripAnsi(t, st).empty() && t == "cut");
+    t = "\x1b[38;5m?";  // malformed: ignored, no crash
+    gem::stripAnsi(t, st);
+    CHECK(t == "?");
+    st = AnsiStyle{};
+    // Colour carries over to the next line (terminal semantics in pre blocks).
+    t = "\x1b[34mblue";
+    gem::stripAnsi(t, st);
+    t = "still";
+    sp = gem::stripAnsi(t, st);
+    CHECK(sp.size() == 1 && sp[0].start == 0 && sp[0].style.fg == 4);
+
+    // In gemtext: pre blocks carry colour across lines and reset at the
+    // fence; other lines start plain; link labels are stripped.
+    auto lines = gem::parseGemtext("```\n\x1b[31mone\ntwo\x1b[0m\n```\nthree\n=> /x \x1b[1mlabel\x1b[0m\n=> /y \x1b[0m\n");
+    CHECK(lines.size() == 5);
+    CHECK(lines[0].text == "one" && lines[0].spans.size() == 1 && lines[0].spans[0].style.fg == 1);
+    CHECK(lines[1].text == "two" && lines[1].spans.size() == 1 && lines[1].spans[0].style.fg == 1);
+    CHECK(lines[2].text == "three" && lines[2].spans.empty());
+    CHECK(lines[3].text == "label");
+    CHECK(lines[4].text == "/y");  // label was only escape codes
+    // Palette: basic, cube and grey ramp.
+    CHECK(gem::ansiRgb(16) == 0x000000 && gem::ansiRgb(231) == 0xFFFFFF && gem::ansiRgb(196) == 0xFF0000);
+    CHECK(gem::ansiRgb(232) == 0x080808 && gem::ansiRgb(AnsiStyle::kRgb | 0x123456) == 0x123456);
+}
+
 static void testDeleteLastLine() {
     TextBuffer b;
     b.setText("first\nsecond");
@@ -590,6 +642,7 @@ int main() {
     testLayout();
     testUrl();
     testGemtext();
+    testAnsi();
     testImages();
     testIdentities();
     if (g_failed) {

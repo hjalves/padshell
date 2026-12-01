@@ -210,6 +210,12 @@ labels on desktop).
   "as *name*" while it is in use. Identities are stored as `<name>.crt` and
   `<name>.key` (PEM, unencrypted) in `identities/` next to the notes, with
   the scopes in `identities/scopes.txt`.
+* **ANSI colours** in text, list items, quotes, preformatted blocks and
+  plain-text pages are shown: the 16 basic colours, 256-colour and 24-bit
+  codes, foreground and background, bold and reverse. Colours carry across
+  the lines of a preformatted block, as in a terminal. Other escape
+  sequences (cursor movement, titles) are removed rather than shown, and
+  link labels and headings keep their usual colours.
 * **Images** (PNG, JPEG, GIF, WebP, BMP) open as a page of their own,
   fitted to the screen, with their size in the status line; B goes back.
   The size is read from the file header first, and images over 16
