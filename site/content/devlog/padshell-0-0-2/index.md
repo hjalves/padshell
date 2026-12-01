@@ -1,7 +1,6 @@
 ---
 title: "padshell 0.0.2: images, identities and new buttons"
 date: 2026-12-01T12:00:00Z
-draft: true
 summary: "The Gemini browser shows images and ANSI colours, signs in with client certificates and takes multi-line input. Typing got simpler, and every push is now built and tested."
 ---
 Two weeks after the first release, padshell 0.0.2 is out. Most of the
