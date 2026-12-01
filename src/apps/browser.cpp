@@ -76,12 +76,16 @@ void BrowserApp::toggleBookmark(Shell& shell) {
         shell.toast("bookmarked");
     }
     saveBookmarks();
-    if (page_.url == "about:home") {  // refresh the list in place
-        Page p = page_;
-        p.lines = gem::parseGemtext(homePage());
-        p.selected = std::min(p.selected, std::max(0, (int)bookmarks_.size() - 1));
-        page_ = p;
-    }
+    refreshHome();  // update the list in place
+}
+
+void BrowserApp::refreshHome() {
+    // The home page is generated from the bookmarks, so the copy kept in the
+    // history can be out of date: rebuild it whenever it is shown again.
+    if (page_.url != "about:home") return;
+    page_.lines = gem::parseGemtext(homePage());
+    int n = linkCount();
+    page_.selected = n > 0 ? std::clamp(page_.selected, 0, n - 1) : -1;
 }
 
 std::string BrowserApp::homePage() const {
@@ -231,6 +235,7 @@ void BrowserApp::back() {
     page_ = std::move(back_.back());
     back_.pop_back();
     layout_ = BrowserLayout{};
+    refreshHome();
 }
 
 void BrowserApp::forward() {
@@ -239,6 +244,7 @@ void BrowserApp::forward() {
     page_ = std::move(forward_.back());
     forward_.pop_back();
     layout_ = BrowserLayout{};
+    refreshHome();
 }
 
 int BrowserApp::linkCount() const {

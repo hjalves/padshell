@@ -56,6 +56,7 @@ private:
     bool bookmarked(const std::string& url) const;
     void toggleBookmark(Shell& shell);
     std::string homePage() const;
+    void refreshHome();  // regenerate about:home if it is the current page
 
     void openMenu(Menu m);
     void updateMenu(const Gamepad& pad, Shell& shell);
