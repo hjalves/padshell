@@ -181,7 +181,11 @@ labels on desktop).
   text.
 * **Input** (status 10/11), the address bar and bookmark names use the
   same multi-tap as notes. + or ZR + A (newline) sends; ZR + B (backspace)
-  on an empty field cancels. Sensitive input (11) is masked.
+  on an empty field cancels. Input for status 10 can span several lines:
+  there ZR + A starts a new line (sent as `%0A`), ZR + D-pad moves between
+  lines, and only + sends. The field shows the request's size against the
+  protocol's 1024-byte limit, and a longer request is not sent. Sensitive
+  input (11) is masked and stays on one line.
 * **Bookmarks** are stored as gemtext in `bookmarks.gmi` next to the notes
   and listed on the home page, named after the page's first heading. In
   the + menu (on the page, or with the bookmark selected on the home page),

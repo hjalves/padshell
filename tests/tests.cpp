@@ -278,6 +278,19 @@ static void testTextInput() {
     CHECK(chord(kBack) == TextInput::Result::Cancel);
     in.set("go");
     CHECK(chord(kConfirm) == TextInput::Result::Submit && in.text() == "go");
+
+    // Multi-line (Gemini status 10): newline inserts a line break instead,
+    // the D-pad moves between lines and delete-line removes one line.
+    in.set("ab", true);
+    CHECK(chord(kConfirm) == TextInput::Result::None && in.text() == "ab\n");
+    frame(South);
+    frame(0);
+    in.flush();
+    CHECK(in.text() == "ab\na");
+    chord(DUp);
+    CHECK(chord(North) == TextInput::Result::None && in.text() == "a");
+    CHECK(chord(North) == TextInput::Result::None && in.text() == "");
+    CHECK(chord(kBack) == TextInput::Result::Cancel);
 }
 
 static void testDeleteLastLine() {

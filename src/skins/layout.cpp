@@ -318,7 +318,9 @@ private:
         // The field, drawn like the editor's document (masked if sensitive).
         Font& f = g.font(P.mono, 34);
         const int lh = f.lineH() + 10;
-        g.fill({r.x - 12, y - 6, r.w + 24, lh + 12}, P.surface);
+        // A multi-line field takes up to six rows, leaving room for the hint.
+        const int rows = v.multiline ? std::clamp((kStatusY - 60 - y) / lh, 1, 6) : 1;
+        g.fill({r.x - 12, y - 6, r.w + 24, rows * lh + 12}, P.surface);
         EditorView field = v.field;
         std::vector<std::string> masked;
         if (v.sensitive) {
@@ -329,13 +331,20 @@ private:
             }
             field.lines = &masked;
         }
-        int fieldTop = 0;
-        fam::document(g, {r.x, y, r.w, lh}, field, P, {&f, lh, 6}, fieldTop);
-        y += lh + 28;
+        if (!v.multiline) fieldTop_ = 0;
+        fam::document(g, {r.x, y, r.w, rows * lh}, field, P, {&f, lh, 6}, fieldTop_);
+        y += rows * lh + 28;
         Font& hf = g.font(P.mono, 18);
-        std::string hint = std::string("+ or ") + btnLabel(ZR) + " + " + btnLabel(kConfirm) + "  send      " +
-                           btnLabel(ZR) + " + " + btnLabel(kBack) + " on empty  cancel";
+        const std::string zr = std::string(btnLabel(ZR)) + " + ";
+        std::string hint = v.multiline ? "+  send      " + zr + btnLabel(kConfirm) + "  new line      "
+                                       : "+ or " + zr + btnLabel(kConfirm) + "  send      ";
+        hint += zr + btnLabel(kBack) + " on empty  cancel";
         g.draw(hf, r.x, y, hint, P.muted);
+        if (v.requestBytes >= 0) {  // the request's size against the protocol limit
+            const std::string n = std::to_string(v.requestBytes) + " / " + std::to_string(v.maxRequestBytes) + " bytes";
+            g.draw(hf, r.x + r.w - Gfx::measure(hf, n), y, n,
+                   v.requestBytes > v.maxRequestBytes ? P.commands : P.muted);
+        }
     }
 
     void inputStatus(Gfx& g, const BrowserView& v) {
@@ -427,6 +436,7 @@ private:
 
     Palette P = themes::sunset;
     int top_ = 0;         // first visible document row
+    int fieldTop_ = 0;    // first visible row of a multi-line input field
     bool toast_ = false;  // a shell toast is showing in the top-right corner
 };
 

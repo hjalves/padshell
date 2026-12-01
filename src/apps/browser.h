@@ -61,6 +61,7 @@ private:
     void refreshHome();  // regenerate about:home if it is the current page
 
     void submitInput(Shell& shell);
+    std::string inputRequest() const;  // the URL a Gemini input would request
     void openMenu(Menu m);
     void updateMenu(const Gamepad& pad, Shell& shell);
     std::vector<std::string> menuItems() const;

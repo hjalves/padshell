@@ -66,6 +66,9 @@ struct BrowserView {
     bool input = false;
     std::string prompt;
     bool sensitive = false;
+    bool multiline = false;     // line breaks allowed (Gemini status 10)
+    int requestBytes = -1;      // size of the URL the input would send, or -1
+    int maxRequestBytes = 0;
     EditorView field;
     BrowserLayout* layout = nullptr;  // filled in by the skin
 };

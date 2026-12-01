@@ -189,7 +189,7 @@ void BrowserApp::onResponse(gem::Response r) {
         prompt_ = r.meta.empty() ? "Input:" : r.meta;
         sensitive_ = r.status == 11;
         inputUrl_ = loadingUrl_;
-        input_.set("");
+        input_.set("", !sensitive_);  // line breaks allowed, except in passwords
         return;
     }
     if (kind == 3) {  // redirect
@@ -385,12 +385,22 @@ void BrowserApp::submitInput(Shell& shell) {
         mode_ = Mode::Page;
         navigate(text);
     } else {
-        gem::Url u = gem::Url::parse(inputUrl_);
-        u.hasQuery = true;
-        u.query = gem::percentEncode(input_.text());
+        const std::string url = inputRequest();
+        if (url.size() > gem::kMaxRequestUrl) {  // stay in the field so nothing is lost
+            shell.toast("too long: " + std::to_string(url.size()) + " of " + std::to_string(gem::kMaxRequestUrl) +
+                        " bytes");
+            return;
+        }
         mode_ = Mode::Page;
-        startFetch(u);
+        startFetch(gem::Url::parse(url));
     }
+}
+
+std::string BrowserApp::inputRequest() const {
+    gem::Url u = gem::Url::parse(inputUrl_);
+    u.hasQuery = true;
+    u.query = gem::percentEncode(input_.text());  // line breaks become %0A
+    return u.str();
 }
 
 void BrowserApp::openMenu(Menu m) {
@@ -514,6 +524,11 @@ void BrowserApp::render(Gfx& g, Rect area) {
     v.input = mode_ != Mode::Page;
     v.prompt = prompt_;
     v.sensitive = sensitive_;
+    v.multiline = input_.multiline();
+    if (mode_ == Mode::Input) {
+        v.requestBytes = (int)inputRequest().size();
+        v.maxRequestBytes = (int)gem::kMaxRequestUrl;
+    }
     if (v.input) v.field = input_.view();
     v.layout = &layout_;
     Skin& skin = skins::current();

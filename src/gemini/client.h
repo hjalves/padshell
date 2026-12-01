@@ -27,6 +27,8 @@ struct Response {
 };
 
 constexpr size_t kMaxBody = 8 * 1024 * 1024;
+// Longest request URL the protocol allows, in bytes (without the CRLF).
+constexpr size_t kMaxRequestUrl = 1024;
 
 // Blocking fetch of one URL (no redirects followed).
 Response fetch(const Url& url, const std::string& knownHostsPath, std::atomic<int>* fdOut = nullptr,
