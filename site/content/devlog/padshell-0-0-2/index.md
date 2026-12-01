@@ -63,6 +63,14 @@ sequences terminals use. padshell now draws them, with 16, 256 and 24-bit colour
 
 ![ANSI colours in a preformatted block](ansi.png)
 
+Here is a plant from [astrobotany](gemini://astrobotany.mozz.us/), a Gemini
+game where you grow a plant and water it every day. Right now it is a
+Christmas tree:
+
+![An astrobotany plant drawn as an ANSI Christmas tree](astrobotany-top.png)
+
+![The bottom of the same page: the tree's trunk, its sign and the plant's stats](astrobotany-bottom.png)
+
 ## Built on every push
 
 The project now has continuous integration. Every push is built for desktop
