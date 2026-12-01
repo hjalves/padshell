@@ -98,6 +98,7 @@ LT/RT/LB are ZL/ZR/L.)
 | ZL (hold) | numbers and symbols (green cursor) |
 | ZR (hold) | newline, space, backspace, delete line; D-pad moves the cursor (red cursor) |
 | L | toggle uppercase |
+| R | space (auto-repeats while held) |
 | + | editor menu (save, quit). In menus: A select, B cancel, D-pad up/down move |
 | − | app menu |
 
@@ -107,7 +108,8 @@ Press a character button to preview the first character of its group, and
 press it again within a second to cycle. The character is committed after one
 second without input, or when a character from another group is selected.
 B B, wait, Y, wait types `bd`. For two characters from the same group, wait for
-the first to commit. Whether a press cycles depends on whether the *current*
+the first to commit, or tap ZR to commit it straight away. R types a space,
+committing the pending character first: B B, R, Y types `b d`. Whether a press cycles depends on whether the *current*
 character is in the pressed group, so symbol groups that share `"` `'` `.`
 continue each other's cycle.
 

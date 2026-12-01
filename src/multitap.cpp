@@ -79,6 +79,14 @@ void MultiTap::update(const Gamepad& pad, std::vector<TextEvent>& out) {
     if (pad.released & ZL) commit(out, shoulder);
     if (pad.hit(ZR)) commit(out, shoulder);
 
+    // R types a space in every mode (one press instead of ZR + West), and
+    // auto-repeats while held. Like any command it commits the pending
+    // character first.
+    if (pad.rep(R)) {
+        commit(out, shoulder);
+        out.push_back({TextEvent::Insert, " "});
+    }
+
     mode_ = pad.down(ZR) ? Mode::Commands : pad.down(ZL) ? Mode::Symbols : Mode::Letters;
 
     if (mode_ == Mode::Commands) {

@@ -326,6 +326,14 @@ inline int groupsLine(Gfx& g, int x, int y, int size, Font& f, const EditorView&
         x += size + size / 4;
         x += g.draw(f, x, y + (size - f.lineH()) / 2, label, ink(bc, p)) + size * 2 / 3;
     }
+    // R types a space in one press (listed only for letters: the symbols line
+    // has no room left before the mode tags).
+    if (v.mode() == MultiTap::Mode::Letters) {
+        const bool held = v.held & R;
+        badge(g, x, y, size, R, held ? p.text : p.muted, p.bg, p.bold);
+        x += size + size / 4;
+        x += g.draw(f, x, y + (size - f.lineH()) / 2, "space", p.muted) + size * 2 / 3;
+    }
     if (commands) {  // the D-pad moves the cursor
         for (Btn b : {DLeft, DUp, DDown, DRight}) {
             const bool held = v.held & b;

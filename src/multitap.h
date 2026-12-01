@@ -9,6 +9,7 @@
 //     for newline / space / backspace / delete-line on the face buttons and
 //     cursor movement on the D-pad (auto-repeats). ZR wins over ZL.
 //   * L (left shoulder) toggles uppercase for the next committed character.
+//   * R (right shoulder) types a space, committing the pending character.
 //
 // The logic is pure (time comes from Gamepad::ms) so it can be unit tested.
 #pragma once

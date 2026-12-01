@@ -216,6 +216,20 @@ static void testMultiTap() {
         s.press(South);
         CHECK(s.out == "a\n <BS><DL><U>\n");
     }
+    {   // R: space in one press; it commits the pending character first, so
+        // the same group can be typed twice in a row without waiting.
+        Sim s;
+        s.press(South, 2);
+        s.press(R);
+        CHECK(s.out == "b " && !s.tap.hasPending());
+        s.press(South);
+        s.press(R);
+        s.press(South);
+        CHECK(s.out == "b a " && s.tap.pendingText() == "a");
+        s.hold(ZL);      // also with a trigger held
+        s.press(R);
+        CHECK(s.out == "b a a ");
+    }
 }
 
 static void testDeleteLastLine() {
