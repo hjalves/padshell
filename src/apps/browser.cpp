@@ -408,13 +408,9 @@ std::vector<std::string> BrowserApp::menuItems() const {
             items.push_back("rename this bookmark");
             items.push_back("remove this bookmark");
         }
-    } else if (page_.url.rfind("gemini://", 0) == 0) {
-        if (bookmarked(page_.url)) {
-            items.push_back("rename bookmark");
-            items.push_back("remove bookmark");
-        } else {
-            items.push_back("bookmark this page");
-        }
+    } else if (page_.url.rfind("gemini://", 0) == 0 && !bookmarked(page_.url)) {
+        // Renaming and removing happen on the home page's bookmark list.
+        items.push_back("bookmark this page");
     }
     items.push_back("bookmarks");
     items.push_back("go to address");
@@ -611,9 +607,8 @@ void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
     const std::string choice = items[menuSel_];
     menu_ = Menu::None;
     if (choice == "identity") openIdentityMenu();
-    else if (choice == "bookmark this page" || choice == "remove bookmark" || choice == "remove this bookmark")
-        toggleBookmark(shell);
-    else if (choice == "rename bookmark" || choice == "rename this bookmark") startRename();
+    else if (choice == "bookmark this page" || choice == "remove this bookmark") toggleBookmark(shell);
+    else if (choice == "rename this bookmark") startRename();
     else if (choice == "bookmarks") navigate("about:home");
     else if (choice == "go to address") {
         mode_ = Mode::Address;

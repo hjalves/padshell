@@ -173,7 +173,7 @@ labels on desktop).
 | L / R | Back / forward |
 | Y | Type an address |
 | X | Home page, with bookmarks |
-| + | Menu: bookmark, rename or remove, bookmarks, address, reload, identity, trust a changed certificate |
+| + | Menu: bookmark this page (rename or remove on the home page), bookmarks, address, reload, identity, trust a changed certificate |
 
 * **Gemtext** is rendered: headings, links (→, with "↗ https" on links to
   other protocols, which can't be opened), list items, quotes and
@@ -188,9 +188,10 @@ labels on desktop).
   protocol's 1024-byte limit, and a longer request is not sent. Sensitive
   input (11) is masked and stays on one line.
 * **Bookmarks** are stored as gemtext in `bookmarks.gmi` next to the notes
-  and listed on the home page, named after the page's first heading. In
-  the + menu (on the page, or with the bookmark selected on the home page),
-  *rename bookmark* edits the name with multi-tap and *remove bookmark*
+  and listed on the home page, named after the page's first heading.
+  + → *bookmark this page* adds one (offered only while the page isn't
+  bookmarked). On the home page, with a bookmark selected, + → *rename this
+  bookmark* edits its name with multi-tap and *remove this bookmark*
   deletes it.
 * **Certificates** use trust on first use: a host's certificate SHA-256
   is remembered in `known_hosts` on the first visit, and a later change is
