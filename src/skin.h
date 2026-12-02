@@ -103,6 +103,17 @@ struct TutorView {
     EditorView input;      // multi-tap state and held buttons, for the status line
 };
 
+// The radio: the station list, which one plays, and what's on.
+struct RadioView {
+    struct Station { std::string name, description; };
+    std::vector<Station> stations;
+    int selected = 0;
+    int playing = -1;        // index of the station playing, -1 when stopped
+    std::string state;       // "connecting", "playing", "reconnecting: ..."
+    std::string nowPlaying;  // the stream's title, usually "Artist - Title"
+    bool live = false;       // audio is coming out
+};
+
 class Skin {
 public:
     virtual ~Skin() = default;
@@ -112,6 +123,7 @@ public:
     virtual void editor(Gfx& g, Rect area, const EditorView& v) = 0;
     virtual void browser(Gfx&, Rect, const BrowserView&) {}
     virtual void tutor(Gfx&, Rect, const TutorView&) {}
+    virtual void radio(Gfx&, Rect, const RadioView&) {}
     // A modal list (app launcher, editor menu), drawn over everything.
     // Extra button hints for a menu's status line, after select and cancel.
     using MenuHints = std::vector<std::pair<Btn, std::string>>;

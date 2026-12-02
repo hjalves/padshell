@@ -1,0 +1,87 @@
+// Internet radio: plays an Icecast/SHOUTcast MP3 stream over plain HTTP.
+// A worker thread connects, strips the ICY metadata (the "now playing"
+// title) out of the stream, decodes the MP3 with libmpg123 and queues the
+// audio on an SDL audio device, reconnecting (to the next mirror) when the
+// stream drops. Playback goes on while other apps are in front.
+#pragma once
+#include <SDL.h>
+#include <pthread.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace radio {
+
+// --- stream parsing, separate so it can be tested ---
+
+// An HTTP response head ("HTTP/1.0 200 OK\r\n...\r\n\r\n").
+struct Head {
+    int status = 0;
+    std::string location;     // for redirects
+    std::string contentType;
+    int metaint = 0;          // icy-metaint: audio bytes between metadata blocks
+    std::string name;         // icy-name
+};
+Head parseHead(const std::string& head);
+
+// "StreamTitle='Artist - Title';StreamUrl='';" -> "Artist - Title".
+std::string streamTitle(const std::string& meta);
+
+// Splits a stream with ICY metadata into audio and metadata. Feed it the
+// bytes as they arrive; audio goes to `audio`, and each complete metadata
+// block's title (when not empty) is returned by `title()` once.
+class IcyDemux {
+public:
+    explicit IcyDemux(int metaint) : metaint_(metaint), left_(metaint) {}
+    void feed(const unsigned char* p, size_t n, std::vector<unsigned char>& audio);
+    bool hasTitle() const { return hasTitle_; }
+    std::string takeTitle() {
+        hasTitle_ = false;
+        return title_;
+    }
+
+private:
+    int metaint_;       // 0: no metadata in this stream
+    size_t left_;       // audio bytes before the next metadata length byte
+    size_t metaLeft_ = 0;
+    bool inMeta_ = false;
+    std::string meta_, title_;
+    bool hasTitle_ = false;
+};
+
+// --- the player ---
+
+enum class State { Stopped, Connecting, Buffering, Playing, Retrying };
+
+struct Status {
+    State state = State::Stopped;
+    std::string title;  // now playing, from the stream
+    std::string error;  // last problem, shown while retrying
+};
+
+class Player {
+public:
+    Player();
+    ~Player();  // stops: joins the thread and closes the audio device
+    Player(const Player&) = delete;
+    Player& operator=(const Player&) = delete;
+
+    // Plays the first URL that works, moving to the next one when a stream
+    // fails. Replaces whatever is playing.
+    void play(std::vector<std::string> urls);
+    void stop();
+    bool playing() const { return started_; }
+    Status status() const;
+
+    struct Shared;
+
+private:
+    std::shared_ptr<Shared> s_;
+    pthread_t thread_{};
+    bool started_ = false;
+};
+
+}  // namespace radio

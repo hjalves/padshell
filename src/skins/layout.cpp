@@ -280,6 +280,73 @@ public:
         hint(Plus, "lessons");
     }
 
+    // --- Radio ---------------------------------------------------------------
+
+    // Cuts `s` to fit `w` pixels, ending in an ellipsis.
+    static std::string fitWidth(Font& f, const std::string& s, int w) {
+        if (Gfx::measure(f, s) <= w) return s;
+        std::string t = s;
+        while (!t.empty() && Gfx::measure(f, t + "\xE2\x80\xA6") > w) {
+            t.pop_back();
+            while (!t.empty() && ((unsigned char)t.back() & 0xC0) == 0x80) t.pop_back();  // whole codepoints
+        }
+        return t + "\xE2\x80\xA6";
+    }
+
+    void radio(Gfx& g, Rect a, const RadioView& v) override {
+        sync();
+        const int w = Gfx::W - 2 * mx();
+        Font& small = g.font(P.mono, 18);
+        int y = a.y + 6;
+        g.draw(small, mx(), y, "SomaFM \xC2\xB7 listener-supported, commercial-free radio \xC2\xB7 somafm.com", P.muted);
+        y += 44;
+
+        // Stations: name, and the description under it.
+        Font& name = g.font(P.bold, 32), &desc = g.font(P.mono, 20);
+        const int rowH = 92;
+        const uint32_t t = SDL_GetTicks();
+        for (int i = 0; i < (int)v.stations.size(); ++i) {
+            const bool sel = i == v.selected, on = i == v.playing;
+            if (sel) g.fill({mx() - 12, y - 8, w + 24, rowH - 8}, P.surface);
+            if (on) g.fill({mx() - 12, y - 8, 6, rowH - 8}, P.letters);
+            int x = mx() + 8;
+            x += g.draw(name, x, y, v.stations[i].name, on ? ink(P.letters, P) : P.text);
+            if (on && v.live) {  // a small level meter, just for life
+                for (int b = 0; b < 4; ++b) {
+                    const float ph = (float)t / (170.f + 37.f * b) + b * 1.7f;
+                    const int h = 6 + (int)(16 * (0.5f + 0.5f * std::sin(ph)));
+                    g.fill({x + 16 + b * 9, y + 30 - h, 6, h}, P.letters);
+                }
+            }
+            g.draw(desc, mx() + 8, y + 44, fitWidth(desc, v.stations[i].description, w - 16), P.muted);
+            y += rowH;
+        }
+
+        // What's on.
+        if (v.playing >= 0) {
+            y = std::max(y + 16, statusY() - 130);
+            g.draw(small, mx(), y, v.state.empty() ? "now playing" : v.state, v.live ? P.muted : P.caps);
+            Font& np = g.font(P.bold, 28);
+            const std::string title = v.nowPlaying.empty() ? v.stations[v.playing].name : v.nowPlaying;
+            g.draw(np, mx(), y + 30, fitWidth(np, title, w), P.text);
+        }
+
+        // Hints.
+        Font& sf = g.font(P.mono, 20);
+        int x = mx();
+        const int y0 = statusY(), s = 30;
+        auto hint = [&](std::initializer_list<Btn> bs, const std::string& what) {
+            for (Btn b : bs) {
+                badge(g, x, y0, s, b, buttonColor(b, P), P.dark, P.bold);
+                x += s + 4;
+            }
+            x += 4 + g.draw(sf, x + 4, y0 + (s - sf.lineH()) / 2, what, P.text) + 24;
+        };
+        hint({DUp, DDown}, "stations");
+        hint({confirmBtn()}, v.selected == v.playing ? "stop" : "play");
+        if (v.playing >= 0 && v.selected != v.playing) hint({backBtn()}, "stop");
+    }
+
     void menu(Gfx& g, const std::string& title, const std::vector<std::string>& items, int sel,
               const MenuHints& extra = {}) override {
         sync();

@@ -18,6 +18,7 @@ void Shell::toast(std::string msg) {
 
 void Shell::quit() {
     if (!apps_.empty()) apps_[current_]->onLeave();
+    for (auto& a : apps_) a->onQuit();  // before SDL_Quit: e.g. the radio's audio
     listener_.reset();  // joins its thread: none may outlive the app
     running_ = false;
 }

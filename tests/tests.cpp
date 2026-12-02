@@ -27,6 +27,7 @@
 #include "../src/skin.h"
 #include "../src/pad.h"
 #include "../src/qr.h"
+#include "../src/radio.h"
 #include "../src/textbuffer.h"
 #include "../src/tutor.h"
 #include "../src/textinput.h"
@@ -960,6 +961,46 @@ static void testNetload() {
     CHECK(e && !e->ok && asked.empty());
 }
 
+static void testRadioParsing() {
+    radio::Head h = radio::parseHead(
+        "HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nicy-name: Groove Salad\r\nicy-metaint: 45000\r\n\r\n");
+    CHECK(h.status == 200 && h.contentType == "audio/mpeg" && h.metaint == 45000 && h.name == "Groove Salad");
+    h = radio::parseHead("ICY 200 OK\r\nicy-metaint:16\r\n");  // old SHOUTcast
+    CHECK(h.status == 200 && h.metaint == 16);
+    h = radio::parseHead("HTTP/1.1 302 Found\r\nLocation: http://x.example/s\r\n");
+    CHECK(h.status == 302 && h.location == "http://x.example/s");
+
+    CHECK(radio::streamTitle("StreamTitle='Boards of Canada - Roygbiv';StreamUrl='';") == "Boards of Canada - Roygbiv");
+    CHECK(radio::streamTitle("StreamTitle='Don't Stop';") == "Don't Stop");  // quotes inside
+    CHECK(radio::streamTitle("StreamUrl='x';").empty());
+
+    // A stream with metaint 4: 4 audio bytes, a metadata block, 4 more.
+    std::string meta = "StreamTitle='A - B';";
+    while (meta.size() % 16) meta += '\0';
+    std::string stream = "abcd";
+    stream += (char)(meta.size() / 16);
+    stream += meta;
+    stream += "efgh";
+    stream += '\0';  // an empty metadata block
+    stream += "ij";
+    // Fed in every split, byte by byte, the audio and title come out the same.
+    for (size_t chunk : {1, 3, 7, 100}) {
+        radio::IcyDemux d(4);
+        std::vector<unsigned char> audio;
+        std::string title;
+        for (size_t i = 0; i < stream.size(); i += chunk) {
+            d.feed((const unsigned char*)stream.data() + i, std::min(chunk, stream.size() - i), audio);
+            if (d.hasTitle()) title = d.takeTitle();
+        }
+        CHECK(std::string(audio.begin(), audio.end()) == "abcdefghij");
+        CHECK(title == "A - B");
+    }
+    radio::IcyDemux plain(0);  // no metadata: everything is audio
+    std::vector<unsigned char> audio;
+    plain.feed((const unsigned char*)"xyz", 3, audio);
+    CHECK(audio.size() == 3);
+}
+
 int main() {
     testBuffer();
     testTracker();
@@ -980,6 +1021,7 @@ int main() {
     testImages();
     testIdentities();
     testNetload();
+    testRadioParsing();
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);
         return 1;

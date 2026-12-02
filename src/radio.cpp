@@ -1,0 +1,443 @@
+#include "radio.h"
+
+#include <mpg123.h>
+#include <netdb.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <cctype>
+#include <algorithm>
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+
+#include "version.h"
+
+namespace radio {
+
+// --- parsing -----------------------------------------------------------------
+
+namespace {
+std::string lower(std::string s) {
+    for (char& c : s) c = (char)std::tolower((unsigned char)c);
+    return s;
+}
+std::string trim(const std::string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && std::isspace((unsigned char)s[a])) ++a;
+    while (b > a && std::isspace((unsigned char)s[b - 1])) --b;
+    return s.substr(a, b - a);
+}
+}  // namespace
+
+Head parseHead(const std::string& head) {
+    Head h;
+    size_t pos = 0;
+    bool first = true;
+    while (pos < head.size()) {
+        size_t end = head.find('\n', pos);
+        if (end == std::string::npos) end = head.size();
+        std::string line = head.substr(pos, end - pos);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        pos = end + 1;
+        if (first) {
+            // "HTTP/1.0 200 OK", or "ICY 200 OK" from old SHOUTcast servers.
+            first = false;
+            const size_t sp = line.find(' ');
+            if (sp != std::string::npos) h.status = std::atoi(line.c_str() + sp + 1);
+            continue;
+        }
+        const size_t colon = line.find(':');
+        if (colon == std::string::npos) continue;
+        const std::string key = lower(trim(line.substr(0, colon)));
+        const std::string value = trim(line.substr(colon + 1));
+        if (key == "location") h.location = value;
+        else if (key == "content-type") h.contentType = lower(value);
+        else if (key == "icy-metaint") h.metaint = std::max(0, std::atoi(value.c_str()));
+        else if (key == "icy-name") h.name = value;
+    }
+    return h;
+}
+
+std::string streamTitle(const std::string& meta) {
+    const std::string key = "StreamTitle='";
+    const size_t a = meta.find(key);
+    if (a == std::string::npos) return "";
+    const size_t from = a + key.size();
+    // The title can contain quotes; it ends at the "';" before the next field.
+    size_t b = meta.find("';", from);
+    if (b == std::string::npos) b = meta.rfind('\'');
+    if (b == std::string::npos || b < from) return "";
+    return trim(meta.substr(from, b - from));
+}
+
+void IcyDemux::feed(const unsigned char* p, size_t n, std::vector<unsigned char>& audio) {
+    if (metaint_ <= 0) {
+        audio.insert(audio.end(), p, p + n);
+        return;
+    }
+    while (n) {
+        if (inMeta_) {
+            if (metaLeft_ == 0) {  // the length byte: blocks of 16 bytes
+                metaLeft_ = (size_t)*p++ * 16;
+                --n;
+                meta_.clear();
+                if (metaLeft_ == 0) {
+                    inMeta_ = false;
+                    left_ = (size_t)metaint_;
+                }
+                continue;
+            }
+            const size_t take = std::min(n, metaLeft_);
+            meta_.append((const char*)p, take);
+            p += take;
+            n -= take;
+            metaLeft_ -= take;
+            if (metaLeft_ == 0) {
+                inMeta_ = false;
+                left_ = (size_t)metaint_;
+                std::string t = streamTitle(std::string(meta_.c_str()));  // NUL-padded
+                if (!t.empty()) {
+                    title_ = std::move(t);
+                    hasTitle_ = true;
+                }
+            }
+            continue;
+        }
+        const size_t take = std::min(n, left_);
+        audio.insert(audio.end(), p, p + take);
+        p += take;
+        n -= take;
+        left_ -= take;
+        if (left_ == 0) inMeta_ = true;
+    }
+}
+
+// --- player ------------------------------------------------------------------
+
+namespace {
+constexpr int kRate = 44100, kChannels = 2;
+constexpr uint32_t kBytesPerSec = kRate * kChannels * 2;
+constexpr uint32_t kStartBuffer = kBytesPerSec;        // start playing after 1 s
+constexpr uint32_t kMaxBuffer = kBytesPerSec * 4;      // stop reading at 4 s ahead
+constexpr int kPollMs = 100;
+constexpr int kIdleMs = 10000;                        // a silent stream is dropped
+}  // namespace
+
+struct Player::Shared {
+    std::vector<std::string> urls;
+    SDL_AudioDeviceID dev = 0;
+    std::atomic<bool> stop{false};
+    mutable std::mutex m;
+    Status status;
+
+    void set(State st, const std::string& err = "") {
+        std::lock_guard<std::mutex> lock(m);
+        status.state = st;
+        if (!err.empty()) status.error = err;
+        if (st == State::Playing) status.error.clear();
+    }
+    void setTitle(std::string t) {
+        std::lock_guard<std::mutex> lock(m);
+        status.title = std::move(t);
+    }
+    // Sleeps up to `ms`, waking early on stop. False when stopping.
+    bool nap(int ms) {
+        for (int t = 0; t < ms && !stop; t += 20) SDL_Delay(20);
+        return !stop;
+    }
+};
+
+namespace {
+
+struct Url {
+    std::string host, port = "80", path = "/";
+};
+
+bool parseUrl(const std::string& url, Url& u) {
+    const std::string scheme = "http://";
+    if (url.compare(0, scheme.size(), scheme) != 0) return false;  // plain HTTP only, for now
+    std::string rest = url.substr(scheme.size());
+    const size_t slash = rest.find('/');
+    std::string hostport = rest.substr(0, slash);
+    if (slash != std::string::npos) u.path = rest.substr(slash);
+    const size_t colon = hostport.find(':');
+    u.host = hostport.substr(0, colon);
+    if (colon != std::string::npos) u.port = hostport.substr(colon + 1);
+    return !u.host.empty();
+}
+
+int connectTo(const Url& u, std::string& err) {
+    addrinfo hints{}, *res = nullptr;
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (getaddrinfo(u.host.c_str(), u.port.c_str(), &hints, &res) != 0 || !res) {
+        err = "can't find " + u.host;
+        return -1;
+    }
+    int fd = ::socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (fd >= 0) {
+        timeval tv{5, 0};
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+        if (::connect(fd, res->ai_addr, res->ai_addrlen) != 0) {
+            ::close(fd);
+            fd = -1;
+        }
+    }
+    freeaddrinfo(res);
+    if (fd < 0) err = "can't connect to " + u.host;
+    return fd;
+}
+
+// Reads what is available, waiting at most kPollMs. 0 on timeout, -1 on
+// error or end of stream.
+ssize_t readSome(int fd, unsigned char* buf, size_t len) {
+    pollfd p{fd, POLLIN, 0};
+    const int n = ::poll(&p, 1, kPollMs);
+    if (n == 0) return 0;
+    if (n < 0) return errno == EINTR ? 0 : -1;
+    const ssize_t r = ::recv(fd, buf, len, 0);
+    return r > 0 ? r : -1;
+}
+
+// One connection to one stream URL, until it fails or we're stopped.
+// Returns an error message ("" when stopped).
+std::string playOnce(Player::Shared& s, std::string url) {
+    for (int redirects = 0;; ++redirects) {
+        Url u;
+        if (!parseUrl(url, u)) return "not an http:// address";
+        s.set(State::Connecting);
+        std::string err;
+        int fd = connectTo(u, err);
+        if (fd < 0) return err;
+        const std::string req = "GET " + u.path + " HTTP/1.0\r\nHost: " + u.host +
+                                "\r\nUser-Agent: padshell/" PADSHELL_VERSION "\r\nIcy-MetaData: 1\r\nAccept: */*\r\n\r\n";
+        if (::send(fd, req.data(), req.size(), MSG_NOSIGNAL) != (ssize_t)req.size()) {
+            ::close(fd);
+            return "send failed";
+        }
+
+        // The response head, up to the blank line.
+        std::string head;
+        unsigned char buf[16384];
+        std::vector<unsigned char> body;
+        int idle = 0;
+        while (!s.stop) {
+            const ssize_t n = readSome(fd, buf, sizeof buf);
+            if (n < 0) break;
+            if (n == 0) {
+                if ((idle += kPollMs) > kIdleMs) break;
+                continue;
+            }
+            idle = 0;
+            head.append((const char*)buf, (size_t)n);
+            const size_t end = head.find("\r\n\r\n");
+            if (end != std::string::npos) {
+                body.assign(head.begin() + (long)end + 4, head.end());
+                head.resize(end + 2);
+                break;
+            }
+            if (head.size() > 16384) break;
+        }
+        if (s.stop) {
+            ::close(fd);
+            return "";
+        }
+        const Head h = parseHead(head);
+        if ((h.status == 301 || h.status == 302 || h.status == 307) && !h.location.empty() && redirects < 3) {
+            ::close(fd);
+            url = h.location;
+            continue;
+        }
+        if (h.status != 200) {
+            ::close(fd);
+            return h.status ? "server said " + std::to_string(h.status) : "no answer";
+        }
+        if (h.contentType.find("mpeg") == std::string::npos && h.contentType.find("mp3") == std::string::npos) {
+            ::close(fd);
+            return "not an MP3 stream (" + h.contentType + ")";
+        }
+
+        // Decode as it arrives.
+        mpg123_handle* mh = mpg123_new(nullptr, nullptr);
+        if (!mh) {
+            ::close(fd);
+            return "mpg123 failed";
+        }
+        mpg123_param(mh, MPG123_ADD_FLAGS, MPG123_QUIET, 0);
+        mpg123_format_none(mh);
+        mpg123_format(mh, kRate, MPG123_MONO | MPG123_STEREO, MPG123_ENC_SIGNED_16);
+        mpg123_open_feed(mh);
+        IcyDemux icy(h.metaint);
+        std::vector<unsigned char> audio;
+        std::vector<unsigned char> pcm(32768);
+        bool started = false;
+        std::string result = "stream ended";
+        int channels = kChannels;
+        std::vector<int16_t> stereo;
+
+        auto consume = [&](const unsigned char* p, size_t n) -> bool {
+            audio.clear();
+            icy.feed(p, n, audio);
+            if (icy.hasTitle()) s.setTitle(icy.takeTitle());
+            if (audio.empty()) return true;
+            mpg123_feed(mh, audio.data(), audio.size());
+            for (;;) {
+                size_t done = 0;
+                const int r = mpg123_read(mh, pcm.data(), pcm.size(), &done);
+                if (r == MPG123_NEW_FORMAT) {
+                    long rate;
+                    int enc;
+                    mpg123_getformat(mh, &rate, &channels, &enc);
+                    if (rate != kRate) {
+                        result = "unsupported sample rate " + std::to_string(rate);
+                        return false;
+                    }
+                    continue;
+                }
+                if (done) {
+                    if (channels == 1) {  // duplicate to stereo
+                        const int16_t* m = (const int16_t*)pcm.data();
+                        stereo.resize(done);
+                        for (size_t i = 0; i < done / 2; ++i) stereo[2 * i] = stereo[2 * i + 1] = m[i];
+                        SDL_QueueAudio(s.dev, stereo.data(), (Uint32)(done * 2));
+                    } else {
+                        SDL_QueueAudio(s.dev, pcm.data(), (Uint32)done);
+                    }
+                }
+                if (r == MPG123_NEED_MORE || r == MPG123_DONE) break;
+                if (r != MPG123_OK) {
+                    result = std::string("bad MP3 data: ") + mpg123_plain_strerror(r);
+                    return false;
+                }
+            }
+            return true;
+        };
+
+        bool ok = body.empty() || consume(body.data(), body.size());
+        idle = 0;
+        while (ok && !s.stop) {
+            const uint32_t queued = SDL_GetQueuedAudioSize(s.dev);
+            // Start (or resume after running dry) once a second is buffered.
+            if (!started && queued >= kStartBuffer) {
+                started = true;
+                SDL_PauseAudioDevice(s.dev, 0);
+                s.set(State::Playing);
+            } else if (started && queued == 0) {
+                started = false;
+                SDL_PauseAudioDevice(s.dev, 1);
+                s.set(State::Buffering);
+            } else if (!started) {
+                s.set(State::Buffering);
+            }
+            if (queued > kMaxBuffer) {  // far enough ahead: let it play
+                s.nap(50);
+                continue;
+            }
+            const ssize_t n = readSome(fd, buf, sizeof buf);
+            if (n < 0) {
+                result = "connection lost";
+                break;
+            }
+            if (n == 0) {
+                if ((idle += kPollMs) > kIdleMs) {
+                    result = "stream went silent";
+                    break;
+                }
+                continue;
+            }
+            idle = 0;
+            ok = consume(buf, (size_t)n);
+        }
+        mpg123_delete(mh);
+        ::close(fd);
+        return s.stop ? "" : result;
+    }
+}
+
+void* worker(void* arg) {
+    std::shared_ptr<Player::Shared> s = std::move(*static_cast<std::shared_ptr<Player::Shared>*>(arg));
+    delete static_cast<std::shared_ptr<Player::Shared>*>(arg);
+    for (size_t i = 0; !s->stop; i = (i + 1) % s->urls.size()) {
+        const std::string err = playOnce(*s, s->urls[i]);
+        if (s->stop) break;
+        // Let what's buffered play out, then try the next mirror.
+        s->set(State::Retrying, err);
+        if (!s->nap(2000)) break;
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+Player::Player() : s_(std::make_shared<Shared>()) {
+    static bool inited = [] {
+        mpg123_init();  // a no-op on new versions, required on old ones
+        return true;
+    }();
+    (void)inited;
+}
+
+Player::~Player() { stop(); }
+
+void Player::play(std::vector<std::string> urls) {
+    stop();
+    if (urls.empty()) return;
+    if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
+        s_->set(State::Retrying, std::string("no audio: ") + SDL_GetError());
+        return;
+    }
+    SDL_AudioSpec want{}, have{};
+    want.freq = kRate;
+    want.format = AUDIO_S16SYS;
+    want.channels = kChannels;
+    want.samples = 2048;
+    SDL_AudioDeviceID dev = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);  // SDL converts if needed
+    if (!dev) {
+        s_->set(State::Retrying, std::string("no audio: ") + SDL_GetError());
+        return;
+    }
+    s_ = std::make_shared<Shared>();
+    s_->urls = std::move(urls);
+    s_->dev = dev;
+    s_->set(State::Connecting);
+
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 256 * 1024);
+    auto* holder = new std::shared_ptr<Shared>(s_);
+    if (pthread_create(&thread_, &attr, worker, holder) == 0) {
+        started_ = true;
+    } else {
+        delete holder;
+        SDL_CloseAudioDevice(dev);
+        s_->dev = 0;
+        s_->set(State::Retrying, "can't start the player thread");
+    }
+    pthread_attr_destroy(&attr);
+}
+
+// The thread must be gone before the app exits (hbloader reuses the process).
+void Player::stop() {
+    if (started_) {
+        s_->stop = true;
+        pthread_join(thread_, nullptr);  // wakes within kPollMs
+        started_ = false;
+    }
+    if (s_->dev) {
+        SDL_CloseAudioDevice(s_->dev);
+        s_->dev = 0;
+    }
+    std::lock_guard<std::mutex> lock(s_->m);
+    s_->status = Status{};
+}
+
+Status Player::status() const {
+    std::lock_guard<std::mutex> lock(s_->m);
+    return s_->status;
+}
+
+}  // namespace radio

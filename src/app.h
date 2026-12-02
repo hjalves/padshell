@@ -17,6 +17,7 @@ public:
     virtual std::string heading() const = 0;  // short lowercase name, e.g. "notes"
     virtual void onEnter() {}                 // became the foreground app
     virtual void onLeave() {}                 // backgrounded or shell quitting: save state here
+    virtual void onQuit() {}                  // padshell is quitting: stop threads, close devices
     virtual void update(const Gamepad& pad, Shell& shell) = 0;
     // Draw into `area`, normally by handing a view of the app to the skin.
     virtual void render(Gfx& g, Rect area) = 0;

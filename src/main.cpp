@@ -6,6 +6,7 @@
 
 #include "apps/browser.h"
 #include "apps/editor.h"
+#include "apps/radio.h"
 #include "apps/tutor.h"
 #include "gfx.h"
 #include "pad.h"
@@ -43,6 +44,7 @@ int main(int argc, char** argv) {
     // The first app is the one shown at launch.
     shell.add(std::make_unique<BrowserApp>(platform::dataDir()));
     shell.add(std::make_unique<EditorApp>(platform::dataDir() + "notes.txt"));
+    shell.add(std::make_unique<RadioApp>());
     shell.add(std::make_unique<TutorApp>(platform::dataDir(), platform::assetPath("tutor/words.txt")));
 
     PadTracker tracker;
