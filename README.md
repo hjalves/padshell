@@ -106,7 +106,7 @@ LT/RT/LB are ZL/ZR/L.)
 |---|---|
 | B / A / Y / X, D-pad | character groups |
 | ZL (hold) | numbers and symbols (green cursor) |
-| ZR (hold) | newline, backspace, delete word, delete line; D-pad moves the cursor (red cursor) |
+| ZR (hold) | newline, backspace (auto-repeats), delete word, delete line; D-pad moves the cursor (red cursor) |
 | L | toggle uppercase |
 | R | space (auto-repeats while held) |
 | + | editor menu (save, quit). In menus: A select, B cancel, D-pad up/down move |
@@ -153,9 +153,9 @@ committed character. If L is held while characters are committed, it stays on
 while held, and after release it stays on until the next commit (or another
 press of L).
 
-**Commands (hold ZR):** A newline, B backspace, Y delete the word before
-the cursor, X delete the current line, and the D-pad moves the cursor (it
-auto-repeats while held). Newline and backspace follow each controller's
+**Commands (hold ZR):** A newline, B backspace (it auto-repeats while held,
+like space on R), Y delete the word before the cursor, X delete the current
+line, and the D-pad moves the cursor (it also auto-repeats). Newline and backspace follow each controller's
 confirm and back buttons, so with an Xbox-style pad on desktop they are A
 (bottom) and B (right). Deletion grows around the face buttons: B a character, Y a
 word (with the spaces after it), X a line.
@@ -208,7 +208,8 @@ either way.
 * **Input** (status 10/11), the address bar and bookmark names use the
   same multi-tap as notes. + sends and ZR + + cancels, whatever the field
   holds; in a single-line field ZR + A (newline) also sends, and ZR + B
-  (backspace) on an empty field also cancels. Input for status 10 can span several lines:
+  (backspace) pressed on an empty field also cancels (holding it to clear
+  the field stops once it is empty). Input for status 10 can span several lines:
   there ZR + A starts a new line (sent as `%0A`), ZR + D-pad moves between
   lines, and only + sends. The field shows the request's size against the
   protocol's 1024-byte limit, and a longer request is not sent. Sensitive

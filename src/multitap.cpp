@@ -127,7 +127,8 @@ void MultiTap::update(const Gamepad& pad, std::vector<TextEvent>& out) {
 
     if (mode_ == Mode::Commands) {
         for (const Command& c : commands()) {
-            if (!pad.hit(c.button)) continue;
+            // Backspace auto-repeats while held, like space on R.
+            if (!(c.kind == TextEvent::Backspace ? pad.rep(c.button) : pad.hit(c.button))) continue;
             commit(out, shoulder);
             out.push_back({c.kind, c.text});
         }

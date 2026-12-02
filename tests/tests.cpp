@@ -234,6 +234,17 @@ static void testMultiTap() {
         s.press(North);     // delete line
         s.press(DUp);       // D-pad moves the cursor while ZR is held
         CHECK(s.out == "a\n<BS><DW><DL><U>");
+        // Holding backspace repeats after the delay, like space on R.
+        Sim h;
+        h.hold(ZR);
+        h.held |= backBtn(); h.frame();  // one backspace on the press
+        CHECK(h.out == "<BS>");
+        for (int i = 0; i < 20; ++i) h.frame();  // 320 ms: before the 350 ms delay
+        CHECK(h.out == "<BS>");
+        for (int i = 0; i < 20; ++i) h.frame();  // to 640 ms: repeating every 45 ms
+        size_t n = 0;
+        for (size_t at = 0; (at = h.out.find("<BS>", at)) != std::string::npos; at += 4) ++n;
+        CHECK(n >= 5);
         s.hold(ZL);         // both triggers: commands win
         s.press(confirmBtn());
         CHECK(s.out == "a\n<BS><DW><DL><U>\n");
@@ -295,6 +306,18 @@ static void testTextInput() {
     in.set("ab");
     CHECK(chord(backBtn()) == TextInput::Result::None && in.text() == "a");
     CHECK(chord(backBtn()) == TextInput::Result::None && in.text() == "");
+    CHECK(chord(backBtn()) == TextInput::Result::Cancel);
+
+    // Holding ZR + backspace repeats and clears the field, but doesn't
+    // cancel it once empty; a fresh press then does.
+    in.set("abcdef");
+    frame(ZR);
+    TextInput::Result held = TextInput::Result::None;
+    for (int i = 0; i < 80; ++i)  // ~1.3 s held
+        if (frame(ZR | backBtn()) != TextInput::Result::None) held = TextInput::Result::Cancel;
+    CHECK(in.text().empty() && held == TextInput::Result::None);
+    frame(ZR);
+    frame(0);
     CHECK(chord(backBtn()) == TextInput::Result::Cancel);
     in.set("go");
     CHECK(chord(confirmBtn()) == TextInput::Result::Submit && in.text() == "go");

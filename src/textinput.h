@@ -41,9 +41,13 @@ public:
                     else result = Result::Submit;
                     break;
                 case TextEvent::Backspace:
-                    // Backspace on an empty field backs out of it.
-                    if (buf_.lines().size() == 1 && buf_.lines()[0].empty()) result = Result::Cancel;
-                    else buf_.backspace();
+                    // Backspace on an empty field backs out of it, but only a
+                    // fresh press: holding it to clear the field stops there.
+                    if (buf_.lines().size() == 1 && buf_.lines()[0].empty()) {
+                        if (pad.hit(backBtn())) result = Result::Cancel;
+                    } else {
+                        buf_.backspace();
+                    }
                     break;
                 case TextEvent::DeleteWord: buf_.deleteWord(); break;
                 case TextEvent::DeleteLine:
