@@ -28,7 +28,7 @@ commit. Tags on the right show caps and the current mode.
 ## Settings
 
 Press − and choose *settings*. It has six lines: the colour **theme**, the
-**font**, the moving **background** (none, starfield or grid), the **buttons** layout, the
+**font**, the moving **background**, the **buttons** layout, the
 **letters** layout and the **commit delay**, each independent of the others. Highlight one and press A, or D-pad left/right, to change it while
 the menu stays open as a preview; B goes back. They are saved in
 `settings.ini` next to the notes (`theme=sunset`, `font=space-mono`,
@@ -45,9 +45,27 @@ phone-keypad order, or *fast*, grouped by how often letters are used.
 **Commit delay** is how long a previewed character waits before it is
 committed: 500, 600, 800, 1000 (default), 1200 or 1500 ms.
 
-Both backgrounds work with any theme and stay dim behind the text. The
-**starfield** draws stars drifting slowly towards you (on the light *day*
-theme they are dark specks). The **grid** is a retro wireframe landscape: a
+The backgrounds (*none*, *starfield*, *nebula*, *constellations*,
+*fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *waves*, *ripples* and
+*grid*) work with any theme, drawn in its colours, and stay dim behind the
+text. The **starfield** draws stars drifting slowly towards you (on the light
+*day* theme they are dark specks). **Nebula** puts big soft clouds behind it
+that drift, breathe and slowly shift between the theme's colours.
+**Constellations** links slowly wandering stars with faint lines whenever
+two come close, so figures form and come apart. **Fireflies** are warm
+points of light that wander on looping paths and glow and fade on their
+own rhythms. **Meteors** are still twinkling stars with a shooting star
+streaking across every few seconds. **Snow** falls in three depths, nearer
+flakes bigger and faster, swaying as they go. **Tunnel** flies you
+down a slowly bending wireframe tunnel, its far end fading into the dark. **Aurora**
+is northern lights across the upper half: three bands of curtains rippling
+sideways with rays sliding along them, over still twinkling stars.
+**Waves** is a night sea: rows of rolling wireframe swells under a dim moon
+and stars, nearer rows taller and brighter.
+**Ripples** answers your typing: each press sends out a ring in that
+button's colour from where the button sits on a controller laid over the
+screen (D-pad on the left, face buttons on the right, shoulders at the top),
+with a faint ripple now and then while idle. The **grid** is a retro wireframe landscape: a
 flat grid road through a valley of random wireframe mountains, scrolling
 towards you, with mountains rising out of the horizon as they come. Near
 peaks hide what is behind them, the striped "sliced" sun included, and stars
