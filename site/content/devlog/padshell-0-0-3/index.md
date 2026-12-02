@@ -1,7 +1,6 @@
 ---
 title: "padshell 0.0.3: a typing tutor, a faster alphabet and twelve backgrounds"
 date: 2026-12-02T12:00:00Z
-draft: true
 summary: "A new letter layout that needs a third fewer presses, a tutor app to learn it, twelve animated backgrounds, QR codes for web links and settings for TVs that crop the picture."
 ---
 padshell 0.0.3 is out, a day after 0.0.2. This release is about typing
