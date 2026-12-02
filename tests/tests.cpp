@@ -19,6 +19,7 @@
 #include "../src/skin.h"
 #include "../src/pad.h"
 #include "../src/textbuffer.h"
+#include "../src/tutor.h"
 #include "../src/textinput.h"
 #include "../src/utf8.h"
 
@@ -736,12 +737,67 @@ static void testLetterSettings() {
     MultiTap::setCommitMs(savedMs);
 }
 
+// Typing tutor: lesson plans, lesson text and a session's results.
+static void testTutor() {
+    const auto saved = MultiTap::letterLayout();
+    for (auto layout : {MultiTap::LetterLayout::Abc, MultiTap::LetterLayout::Fast}) {
+        MultiTap::setLetterLayout(layout);
+        const auto ls = tutor::lessons(MultiTap::letters());
+        CHECK(ls.size() == 7);
+        CHECK(ls.front().fresh.size() == 8);  // every one-press letter
+        CHECK(ls.back().letters.size() == 26);
+        for (char c : ls.front().fresh) CHECK(tutor::pressesFor(MultiTap::letters(), c) == 1);
+    }
+    MultiTap::setLetterLayout(MultiTap::LetterLayout::Fast);
+    const auto ls = tutor::lessons(MultiTap::letters());
+    CHECK(ls[0].fresh == "etaoinsr");  // one press each, most common first
+    CHECK(ls[1].fresh == "hdl" && ls[1].letters == "etaoinsrhdl");
+    CHECK(tutor::buttonFor(MultiTap::letters(), 'h') == DRight && tutor::pressesFor(MultiTap::letters(), 'h') == 2);
+    CHECK(tutor::buttonFor(MultiTap::letters(), ' ') == R && tutor::pressesFor(MultiTap::letters(), ' ') == 1);
+
+    {   // Text: only the lesson's letters, its new ones used, same for a seed.
+        const std::vector<std::string> words = {"stone", "rain", "hold", "old", "the", "zebra", "lid", "a"};
+        const std::string t = tutor::makeText(ls[1], words, 42, 80);
+        CHECK(t.size() >= 80);
+        CHECK(t.find_first_not_of(ls[1].letters + " ") == std::string::npos);
+        CHECK(t.find_first_of("hdl") != std::string::npos);
+        CHECK(t == tutor::makeText(ls[1], words, 42, 80));
+        CHECK(t.find("zebra") == std::string::npos);
+        // No words at all: drills of the lesson's letters.
+        const std::string d = tutor::makeText(ls[0], {}, 7, 40);
+        CHECK(d.size() >= 40 && d.find_first_not_of(ls[0].letters + " ") == std::string::npos);
+    }
+    {   // Session: a wrong character doesn't advance and costs accuracy.
+        tutor::Session s;
+        s.start("et a", MultiTap::letters(), 0);   // e=1, t=1, space=1, a=1 press
+        CHECK(!s.hintDue(1000) && s.hintDue(1500));
+        s.press(100);
+        CHECK(s.type("e", 1100) && s.pos() == 1);
+        s.press(1200); s.press(1300);
+        CHECK(!s.type("m", 2300) && s.pos() == 1 && s.lastWrong() == "m");
+        s.press(2400);
+        CHECK(s.type("t", 3400));
+        CHECK(s.hintDue(4900));
+        s.hintShown(); s.hintShown();          // counted once per character
+        s.press(5000); CHECK(s.type(" ", 5000));
+        s.press(5100); CHECK(s.type("a", 6100) && s.done());
+        const tutor::Result r = s.result();
+        CHECK(r.errors == 1 && r.hints == 1);
+        CHECK(r.accuracy > 0.79 && r.accuracy < 0.81);  // 4 of 5
+        CHECK(!r.passed);
+        CHECK(r.presses == 6 / 4.0 && r.minPresses == 1.0);
+        CHECK(r.wpm > 7.9 && r.wpm < 8.1);  // 4 characters (0.8 words) in 6 s
+    }
+    MultiTap::setLetterLayout(saved);
+}
+
 int main() {
     testBuffer();
     testTracker();
     testMultiTap();
     testPadLayout();
     testLetterSettings();
+    testTutor();
     testDeleteWord();
     testTextInput();
     testDeleteLastLine();

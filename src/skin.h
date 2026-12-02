@@ -9,6 +9,7 @@
 #include "gfx.h"
 #include "multitap.h"
 #include "pad.h"
+#include "tutor.h"
 
 struct ShellView {
     std::string heading;  // short lowercase app name, e.g. "notes"
@@ -76,6 +77,28 @@ struct BrowserView {
     BrowserLayout* layout = nullptr;  // filled in by the skin
 };
 
+// The typing tutor: a lesson's text with the position, the hint for the next
+// character after a pause, or the lesson's results.
+struct TutorView {
+    std::string layout;           // letter layout, "abc" or "fast"
+    int lesson = 1, lessons = 1;  // 1-based lesson number, and how many
+    std::string fresh;            // letters new in this lesson
+    const std::string* text = nullptr;
+    size_t pos = 0;               // next character to type
+    uint32_t errorAge = UINT32_MAX;  // ms since a wrong character was committed
+    std::string wrong;            // that character
+    // Hint for the next character: its button and its place in the group.
+    bool hint = false;
+    Btn hintBtn = (Btn)0;
+    char hintChar = 0;
+    // Results screen.
+    bool results = false;
+    tutor::Result result;
+    std::string nextFresh;  // letters the next lesson adds, empty for the last one
+    bool lastLesson = false;
+    EditorView input;      // multi-tap state and held buttons, for the status line
+};
+
 class Skin {
 public:
     virtual ~Skin() = default;
@@ -84,6 +107,7 @@ public:
     virtual Rect frame(Gfx& g, const ShellView& v) = 0;
     virtual void editor(Gfx& g, Rect area, const EditorView& v) = 0;
     virtual void browser(Gfx&, Rect, const BrowserView&) {}
+    virtual void tutor(Gfx&, Rect, const TutorView&) {}
     // A modal list (app launcher, editor menu), drawn over everything.
     // Extra button hints for a menu's status line, after select and cancel.
     using MenuHints = std::vector<std::pair<Btn, std::string>>;

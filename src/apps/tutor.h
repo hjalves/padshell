@@ -1,0 +1,51 @@
+#pragma once
+#include <string>
+#include <vector>
+
+#include "../app.h"
+#include "../multitap.h"
+#include "../tutor.h"
+
+// Typing tutor: lessons that introduce the letters of the current layout (abc or
+// fast, a setting) a few at a time, typed with the real multi-tap input. The
+// next character's button lights up after a pause; a lesson passes at 95%
+// accuracy. Every lesson is open; tutor.ini remembers the lesson in use for
+// each layout. Plus opens the list of lessons.
+class TutorApp : public App {
+public:
+    TutorApp(std::string dataDir, const std::string& wordsPath);
+
+    std::string title() const override;
+    std::string heading() const override { return "tutor"; }
+    void update(const Gamepad& pad, Shell& shell) override;
+    void render(Gfx& g, Rect area) override;
+
+private:
+    enum class Screen { Typing, Results, Menu };
+
+    void syncLayout(uint32_t ms);  // follow a change of the letters setting
+    void startLesson(int index, uint32_t ms);
+    void updateTyping(const Gamepad& pad);
+    void updateResults(const Gamepad& pad);
+    void updateMenu(const Gamepad& pad);
+    int& current();  // lesson in use in the current layout (0-based)
+    void loadProgress();
+    void saveProgress() const;
+
+    std::string progressPath_;
+    std::vector<std::string> words_;
+    MultiTap::LetterLayout layout_ = MultiTap::LetterLayout::Abc;
+    bool haveLayout_ = false;
+    std::vector<tutor::Lesson> lessons_;
+    int lesson_ = 0;
+    int current_[2] = {0, 0};  // abc, fast
+
+    Screen screen_ = Screen::Typing, beforeMenu_ = Screen::Typing;
+    int menuSel_ = 0;
+    tutor::Session session_;
+    tutor::Result result_;
+    uint32_t resultsAt_ = 0;
+    MultiTap tap_;
+    uint32_t held_ = 0, now_ = 0;
+    bool hint_ = false;
+};

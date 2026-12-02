@@ -3,11 +3,11 @@
 [![ci](https://github.com/hjalves/padshell/actions/workflows/ci.yml/badge.svg)](https://github.com/hjalves/padshell/actions/workflows/ci.yml)
 
 A Nintendo Switch homebrew "shell": a set of apps in one process, driven
-entirely by the gamepad. It has two apps so far, switched with − :
+entirely by the gamepad. It has three apps so far, switched with − :
 **gemini** (opens at launch), a browser for the
-[Gemini protocol](https://geminiprotocol.net/), and **notes**, a text editor
+[Gemini protocol](https://geminiprotocol.net/); **notes**, a text editor
 you type into with phone-style multi-tap on the face buttons and D-pad (no
-on-screen keyboard).
+on-screen keyboard); and **tutor**, lessons for learning to type that way.
 
 padshell is vibe coded: written with an AI coding assistant. Its
 development log is at <https://hjalves.github.io/padshell/>.
@@ -185,6 +185,29 @@ on-screen labels follow the controller in use: Switch Pro Controllers and Joy-Co
 keyboard, gets the Xbox layout, A at the bottom. Typing is by button position
 either way.
 
+## Typing tutor
+
+**tutor** teaches the letter layout chosen in the settings (*abc* or *fast*),
+using the same multi-tap input as notes. Each layout has seven lessons: the
+first has the eight one-press letters (the first of every group), and each
+later one adds three letters, ordered by presses needed and then by how
+common they are, until all 26 are in. A lesson is a line or two of common
+English words using only the letters learned so far, at least half of them
+with the new ones; where too few words fit (the first *abc* lesson), short
+letter drills fill in. The words are in `romfs/tutor/words.txt`.
+
+Type the text; the character being cycled shows under the current one in its
+button's colour. A wrong character flashes red and doesn't advance, so there
+is nothing to delete. After a pause of 1.5 s the next character's button
+lights up above the status line, with its group and the number of presses.
+
+At the end of a lesson it shows speed (words per minute), accuracy, presses
+per letter against the fewest possible, and how many hints were shown. A
+lesson passes at 95% accuracy. A then goes on to the next lesson, or after a
+miss tries again, and B does the other; + lists the lessons, and any of them
+can be picked at any time. The lesson in use is remembered for each layout in
+`tutor.ini` next to the notes (`abc=3`, `fast=1`).
+
 ## Gemini browser
 
 ![Gemini browser](docs/gemini.png)
@@ -315,6 +338,7 @@ src/
   platform.*        Switch and desktop differences: paths, init, controller mapping
   pad.h             logical gamepad state + edge/repeat tracking
   multitap.*        multi-tap text entry (pure logic, unit tested)
+  tutor.*           typing tutor lessons, text and scoring (pure logic, unit tested)
   textbuffer.*      editable UTF-8 text
   gfx.*             drawing helpers, cached monospace glyphs
   image.*           image size sniffing, decoding (SDL_image) and downscaling
@@ -324,12 +348,14 @@ src/
   app.h             interface every app implements
   apps/editor.*     the text editor
   apps/browser.*    the Gemini browser
+  apps/tutor.*      the typing tutor
   gemini/           URL handling, gemtext parsing, TLS client and identities (mbedtls)
   textinput.h       single-line multi-tap field (address bar, prompts)
 tests/              host-only unit tests
 romfs/              bundled fonts: DejaVu Sans Mono, plus JetBrains Mono,
                     IBM Plex Mono, Fira Mono, Space Mono, Courier Prime and
-                    Noto Emoji under the SIL OFL (licences alongside)
+                    Noto Emoji under the SIL OFL (licences alongside); the
+                    tutor's word list (tutor/words.txt)
 tools/              build script, xdotool typing helper for desktop testing
 ```
 

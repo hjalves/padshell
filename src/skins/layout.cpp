@@ -85,6 +85,148 @@ public:
         status(g, v);
     }
 
+    // --- Typing tutor ----------------------------------------------------------
+
+    void tutor(Gfx& g, Rect a, const TutorView& v) override {
+        sync();
+        std::string fresh;
+        for (char c : v.fresh) fresh += std::string(fresh.empty() ? "" : " ") + c;
+        g.draw(g.font(P.mono, 17), kM, kTopY + 44,
+               "lesson " + std::to_string(v.lesson) + " of " + std::to_string(v.lessons) + " \xC2\xB7 " + v.layout +
+                   " letters \xC2\xB7 new: " + fresh,
+               P.muted);
+        if (v.results) {
+            tutorResults(g, v);
+            return;
+        }
+
+        // The text, word-wrapped; each row leaves room under it for the
+        // character being typed.
+        Font& f = g.font(P.mono, 38), &fb = g.font(P.bold, 38);
+        const std::string& t = *v.text;
+        const int cw = f.cellW(), cols = std::max(1, a.w / cw), pitch = 104;
+        std::vector<std::pair<size_t, size_t>> rows;
+        for (size_t i = 0; i < t.size();) {
+            size_t end = std::min(t.size(), i + cols);
+            if (end < t.size()) {
+                size_t sp = t.rfind(' ', end - 1);
+                if (sp != std::string::npos && sp >= i) end = sp + 1;
+            }
+            rows.push_back({i, end});
+            i = end;
+        }
+        int cur = 0;
+        while (cur + 1 < (int)rows.size() && v.pos >= rows[cur].second) ++cur;
+        const int maxRows = 4, first = std::max(0, std::min(cur - 1, (int)rows.size() - maxRows));
+        const bool flash = v.errorAge < 450;
+        int y = kTopY + 110;
+        for (int r = first; r < (int)rows.size() && r < first + maxRows; ++r, y += pitch) {
+            for (size_t k = rows[r].first; k < rows[r].second; ++k) {
+                const int x = kM + (int)(k - rows[r].first) * cw;
+                const std::string c(1, t[k]);
+                if (k < v.pos) {
+                    g.draw(f, x, y, c, P.muted);
+                } else if (k == v.pos) {
+                    g.fill({x - 2, y - 4, cw + 4, f.lineH() + 8}, flash ? P.commands : P.surface);
+                    g.fill({x - 2, y + f.lineH() + 4, cw + 4, 5}, flash ? P.commands : P.letters);
+                    if (t[k] == ' ') g.drawCentered(fb, x + cw / 2, y, "\xC2\xB7", flash ? P.dark : P.muted);
+                    else g.draw(fb, x, y, c, flash ? P.dark : P.text);
+                    // Under it: the character being cycled, or the wrong one.
+                    const int uy = y + f.lineH() + 14;
+                    if (v.input.tap->hasPending()) {
+                        const Btn b = pendingButton(v.input);
+                        g.fill({x - 2, uy, cw + 4, f.lineH()}, buttonColor(b, P));
+                        g.draw(fb, x, uy, v.input.tap->pendingText(), P.dark);
+                    } else if (flash) {
+                        g.draw(fb, x, uy, v.wrong, ink(P.commands, P));
+                    }
+                } else {
+                    g.draw(f, x, y, c, P.text);
+                }
+            }
+        }
+
+        // Hint after a pause: the button, and the group with the character
+        // to reach marked, so the number of presses shows.
+        const int hy = kStatusY - 72, s = 34;
+        if (v.hint && v.hintBtn) {
+            Font& hf = g.font(P.mono, 24), &hb = g.font(P.bold, 24);
+            int x = kM + g.draw(hf, kM, hy + (s - hf.lineH()) / 2, "next", P.muted) + 16;
+            const Color bc = buttonColor(v.hintBtn, P);
+            badge(g, x, hy, s, v.hintBtn, v.hintBtn == R ? P.muted : bc, P.dark, P.bold);
+            x += s + 12;
+            if (v.hintBtn == R) {
+                g.draw(hf, x, hy + (s - hf.lineH()) / 2, "space", P.text);
+            } else if (const auto* gr = groupFor(MultiTap::Mode::Letters, v.hintBtn)) {
+                int presses = 0;
+                for (int i = 0; gr->chars[i]; ++i) {
+                    const bool target = gr->chars[i] == v.hintChar;
+                    if (target) presses = i + 1;
+                    const std::string c(1, gr->chars[i]);
+                    if (target) g.fill({x, hy, s, s}, bc);
+                    g.drawCentered(target ? hb : hf, x + s / 2, hy + (s - hf.lineH()) / 2, c,
+                                   target ? P.dark : ink(bc, P));
+                    x += s;
+                }
+                g.draw(hf, x + 12, hy + (s - hf.lineH()) / 2,
+                       presses == 1 ? "1 press" : std::to_string(presses) + " presses", P.muted);
+            }
+        }
+        // Lesson progress.
+        const int w = Gfx::W - 2 * kM;
+        g.fill({kM, kStatusY - 24, w, 4}, P.surface);
+        if (!t.empty()) g.fill({kM, kStatusY - 24, (int)(w * (double)v.pos / t.size()), 4}, P.letters);
+
+        status(g, v.input);
+    }
+
+    void tutorResults(Gfx& g, const TutorView& v) {
+        const tutor::Result& r = v.result;
+        Font& big = g.font(P.bold, 44), &f = g.font(P.mono, 30), &fb = g.font(P.bold, 30);
+        int y = kTopY + 120;
+        g.draw(big, kM, y, r.passed ? "lesson passed" : "not yet: aim for 95% accuracy",
+               ink(r.passed ? P.letters : P.caps, P));
+        y += 70;
+        if (r.passed && !v.nextFresh.empty()) {
+            std::string letters;
+            for (char c : v.nextFresh) letters += std::string(letters.empty() ? "" : " ") + c;
+            g.draw(f, kM, y, "next: lesson " + std::to_string(v.lesson + 1) + " adds " + letters, P.text);
+            y += 50;
+        } else if (r.passed && v.lastLesson) {
+            g.draw(f, kM, y, "every letter learned", P.text);
+            y += 50;
+        }
+        y += 20;
+        char buf[96];
+        auto row = [&](const char* label, const std::string& value) {
+            g.draw(f, kM, y, label, P.muted);
+            g.draw(fb, kM + 260, y, value, P.text);
+            y += 52;
+        };
+        std::snprintf(buf, sizeof buf, "%.0f wpm", r.wpm);
+        row("speed", buf);
+        std::snprintf(buf, sizeof buf, "%.0f%%  (%d wrong)", r.accuracy * 100, r.errors);
+        row("accuracy", buf);
+        std::snprintf(buf, sizeof buf, "%.2f per letter  (fewest %.2f)", r.presses, r.minPresses);
+        row("presses", buf);
+        row("hints", std::to_string(r.hints));
+
+        // Status line: what the buttons do here.
+        Font& sf = g.font(P.mono, 20);
+        int x = kM;
+        const int y0 = kStatusY, s = 30;
+        auto hint = [&](Btn b, const std::string& what) {
+            badge(g, x, y0, s, b, buttonColor(b, P), P.dark, P.bold);
+            x += s + 8 + g.draw(sf, x + s + 8, y0 + (s - sf.lineH()) / 2, what, P.text) + 24;
+        };
+        // A suggests the next lesson after a pass, another try otherwise; B is
+        // the other choice (only another try after the last lesson).
+        const bool aNext = r.passed && !v.lastLesson;
+        hint(confirmBtn(), aNext ? "next lesson" : "try again");
+        if (!v.lastLesson) hint(backBtn(), aNext ? "try again" : "next lesson");
+        hint(Plus, "lessons");
+    }
+
     void menu(Gfx& g, const std::string& title, const std::vector<std::string>& items, int sel,
               const MenuHints& extra = {}) override {
         sync();
