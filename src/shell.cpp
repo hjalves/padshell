@@ -46,6 +46,11 @@ void Shell::update(const Gamepad& pad) {
         sel_ = current_;
         return;
     }
+    if (pad.hit(LStick) && !launcher_) {
+        focus_ = !focus_;
+        toast(focus_ ? "focus mode \xC2\xB7 click the left stick to leave" : "focus mode off");
+        return;
+    }
     if (!launcher_) {
         apps_[current_]->update(pad, *this);
         return;
@@ -100,6 +105,7 @@ void Shell::render(Gfx& g) {
     v.clock = clock;
     if (SDL_GetTicks() < toastUntil_) v.toast = toast_;
     v.pad = &pad_;
+    v.focus = focus_ && !launcher_;  // the launcher shows the full frame
 
     Rect area = skin.frame(g, v);
     if (!apps_.empty()) apps_[current_]->render(g, area);

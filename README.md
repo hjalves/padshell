@@ -25,6 +25,13 @@ While a character is being selected it appears at the cursor in its button's
 colour, the status line shows its cycle, and a bar counts down to the
 commit. Tags on the right show caps and the current mode.
 
+**Focus mode** (click the left stick; again to leave) hides the top bar.
+In notes it also hides the counts and the status line, leaving three more
+lines of text and the commit bar; the status line comes back while ZL or ZR
+is held. Browser pages lose the address, status and button hints too, and
+keep the selected link's address. The tutor, menus and browser prompts
+keep their hints. It isn't saved: padshell always starts without it.
+
 ## Settings
 
 Press − and choose *settings*. It has six lines: the colour **theme**, the
@@ -137,6 +144,7 @@ LT/RT/LB are ZL/ZR/L.)
 | R | space (auto-repeats while held) |
 | + | editor menu (save, quit). In menus: A select, B cancel, D-pad up/down move |
 | − | app menu |
+| Left stick (click) | focus mode on or off |
 
 ### Entering text
 

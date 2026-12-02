@@ -17,6 +17,7 @@ struct ShellView {
     std::string clock;    // "HH:MM"
     std::string toast;    // transient message, empty if none
     const Gamepad* pad = nullptr;  // last input, for controller diagrams
+    bool focus = false;   // focus mode: no top bar, and pages without their hints
 };
 
 struct WrapRow { int line; size_t from, to; bool first; };

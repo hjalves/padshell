@@ -1,6 +1,8 @@
 // Owns the apps and the app launcher (press Minus), whose settings page
 // holds the theme, font, background, button layout, letter layout and
-// commit delay. All drawing is done by the skin.
+// commit delay. Clicking the left stick toggles focus mode, which hides the
+// top bar and, in notes and on browser pages, the button hints. All drawing
+// is done by the skin.
 #pragma once
 #include <memory>
 #include <string>
@@ -29,6 +31,7 @@ private:
     bool settings_ = false;  // the launcher's settings page is open
     int sel_ = 0;
     bool running_ = true;
+    bool focus_ = false;  // focus mode, toggled with the left stick click
     Gamepad pad_;  // last input, for controller diagrams
     std::string toast_;
     uint32_t toastUntil_ = 0;

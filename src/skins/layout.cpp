@@ -24,6 +24,8 @@ using namespace fam;
 constexpr int kM = 64;         // side margin
 constexpr int kTopY = 42;      // top bar text row; mirrors the badges row's distance from the bottom
 constexpr int kStatusY = 640;  // badges row; timer below it, just inside the TV-safe bottom margin
+constexpr int kFocusTop = 40;  // where content starts in focus mode, with no top bar
+constexpr int kTimerY = kStatusY + 44;  // commit timer and loading bar, the bottom of the content
 
 struct Theme { const char* name; const Palette& palette; };
 const Theme kThemes[] = {
@@ -78,12 +80,23 @@ public:
             case Background::Ripples: ripples(g, P, v.pad); break;
             case Background::Grid: grid(g, P); break;
         }
+        focus_ = v.focus;
+        toast_ = !v.toast.empty();
+        if (focus_) {
+            // No top bar; a toast floats at the top right over the content.
+            if (toast_) {
+                Font& t = g.font(P.mono, 17);
+                const int w = Gfx::measure(t, v.toast);
+                g.fill({Gfx::W - kM - w - 16, 8, w + 32, t.lineH() + 12}, P.surface);
+                g.draw(t, Gfx::W - kM - w, 14, v.toast, ink(P.caps, P));
+            }
+            return {kM, kFocusTop, Gfx::W - 2 * kM, Gfx::H - kFocusTop};
+        }
         Font& brand = g.font(P.bold, 30);
         int x = kM + g.draw(brand, kM, kTopY, "padshell", ink(P.letters, P));
         g.draw(g.font(P.mono, 30), x + 16, kTopY, v.heading, P.muted);
         Font& clock = g.font(P.mono, 30);
         g.draw(clock, Gfx::W - kM - Gfx::measure(clock, v.clock), kTopY, v.clock, P.text);
-        toast_ = !v.toast.empty();
         if (toast_) {
             Font& t = g.font(P.mono, 15);
             g.draw(t, Gfx::W - kM - Gfx::measure(t, v.toast), kTopY + 44, v.toast, ink(P.caps, P));
@@ -93,6 +106,15 @@ public:
 
     void editor(Gfx& g, Rect a, const EditorView& v) override {
         sync();
+        Font& f = g.font(P.mono, 38);
+        if (focus_) {
+            // Focus mode: three more lines of text and only the commit timer
+            // below; the hints come back while ZL or ZR is held.
+            document(g, {kM, kFocusTop, a.w, 11 * 54}, v, P, {&f, 54, 6}, top_);
+            if (v.held & (ZL | ZR)) status(g, v);
+            else timerBar(g, v);
+            return;
+        }
         Font& meta = g.font(P.mono, 17);
         g.draw(meta, kM, kTopY + 44,
                "ln " + std::to_string(v.cursorLine + 1) + ", col " + std::to_string(v.cursorCol + 1) +
@@ -100,7 +122,6 @@ public:
                    " \xC2\xB7 " + std::to_string(v.chars()) + " chars" + (v.modified ? " \xC2\xB7 unsaved" : ""),
                P.muted);
 
-        Font& f = g.font(P.mono, 38);
         document(g, {kM, kTopY + 97, a.w, 8 * 54}, v, P, {&f, 54, 6}, top_);
 
         status(g, v);
@@ -112,7 +133,8 @@ public:
         sync();
         std::string fresh;
         for (char c : v.fresh) fresh += std::string(fresh.empty() ? "" : " ") + c;
-        g.draw(g.font(P.mono, 17), kM, kTopY + 44,
+        if (!focus_)
+            g.draw(g.font(P.mono, 17), kM, kTopY + 44,
                "lesson " + std::to_string(v.lesson) + " of " + std::to_string(v.lessons) + " \xC2\xB7 " + v.layout +
                    " letters \xC2\xB7 new: " + fresh,
                P.muted);
@@ -286,6 +308,15 @@ public:
 
     void browser(Gfx& g, Rect a, const BrowserView& v) override {
         sync();
+        // Focus mode on a page: no address, status or hints, just the page
+        // (and the selected link's address under it). Prompts keep them all.
+        if (focus_ && !v.input) {
+            Rect page{kM, kFocusTop, a.w, kTimerY - 20 - kFocusTop - kLinkRowH};  // the link row clear of the bar
+            pageView(g, page, v);
+            if (!v.linkUrl.empty() && !v.image) linkLine(g, {page.x, page.y + page.h + 6, page.w, kLinkRowH}, v.linkUrl);
+            loadingBar(g, v);
+            return;
+        }
         // URL and response status under the top bar.
         Font& meta = g.font(P.mono, 17);
         const int metaY = kTopY + 44;
@@ -594,11 +625,16 @@ private:
         hint({North}, "home");
         Font& tf = g.font(P.bold, 18);
         tag(g, tf, Gfx::W - kM - Gfx::measure(tf, "+ menu") - 21, y, s, "+ menu", P.surface, P.muted);
-        g.fill({kM, kStatusY + 44, Gfx::W - 2 * kM, 4}, P.surface);
-        if (v.loading) {  // a sweeping bar while waiting for the server
+        loadingBar(g, v);
+    }
+
+    // A sweeping bar while waiting for the server.
+    void loadingBar(Gfx& g, const BrowserView& v) {
+        g.fill({kM, kTimerY, Gfx::W - 2 * kM, 4}, P.surface);
+        if (v.loading) {
             const int w = (Gfx::W - 2 * kM) / 4;
             const int x0 = kM + (int)((SDL_GetTicks() % 1400) / 1400.0f * (Gfx::W - 2 * kM - w));
-            g.fill({x0, kStatusY + 44, w, 4}, P.letters);
+            g.fill({x0, kTimerY, w, 4}, P.letters);
         }
     }
 
@@ -670,10 +706,14 @@ private:
         }
         modeTags(g, Gfx::W - kM, y, s, g.font(P.bold, 18), v, P);
 
-        // Commit timer.
-        g.fill({kM, kStatusY + 44, Gfx::W - 2 * kM, 4}, P.surface);
+        timerBar(g, v);
+    }
+
+    // The commit timer: how long the previewed character waits.
+    void timerBar(Gfx& g, const EditorView& v) {
+        g.fill({kM, kTimerY, Gfx::W - 2 * kM, 4}, P.surface);
         if (float t = timerLeft(v); t > 0)
-            g.fill({kM, kStatusY + 44, (int)((Gfx::W - 2 * kM) * t), 4}, buttonColor(pendingButton(v), P));
+            g.fill({kM, kTimerY, (int)((Gfx::W - 2 * kM) * t), 4}, buttonColor(pendingButton(v), P));
     }
 
     // Still stars twinkling slowly above `bottom`, dimmer towards the top
@@ -1189,6 +1229,7 @@ private:
     int top_ = 0;         // first visible document row
     int fieldTop_ = 0;    // first visible row of a multi-line input field
     bool toast_ = false;  // a shell toast is showing in the top-right corner
+    bool focus_ = false;  // focus mode, from the shell view of this frame
 };
 
 int wrap(int i, int n) { return ((i % n) + n) % n; }
