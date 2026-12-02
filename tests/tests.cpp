@@ -18,6 +18,7 @@
 #include "../src/multitap.h"
 #include "../src/skin.h"
 #include "../src/pad.h"
+#include "../src/qr.h"
 #include "../src/textbuffer.h"
 #include "../src/tutor.h"
 #include "../src/textinput.h"
@@ -738,6 +739,27 @@ static void testLetterSettings() {
 }
 
 // Typing tutor: lesson plans, lesson text and a session's results.
+// QR codes: smallest version that fits, fixed patterns where they belong.
+// (Decoding was checked against a real scanner, Apple's Vision framework.)
+static void testQr() {
+    CHECK(qr::encode("").size == 21);                     // version 1
+    CHECK(qr::encode(std::string(14, 'a')).size == 21);   // version 1-M holds 14 bytes
+    CHECK(qr::encode(std::string(15, 'a')).size == 25);   // ... and 15 need version 2
+    const qr::Code c = qr::encode("https://example.com");
+    CHECK(c.size == 25 && c.modules.size() == 625);
+    for (auto [fx, fy] : {std::pair{0, 0}, {c.size - 7, 0}, {0, c.size - 7}}) {  // finder patterns
+        CHECK(c.dark(fx, fy) && c.dark(fx + 6, fy + 6) && !c.dark(fx + 1, fy + 1) && c.dark(fx + 3, fy + 3));
+    }
+    CHECK(!c.dark(7, 0) && !c.dark(0, 7));  // separators
+    for (int i = 8; i < c.size - 8; ++i) CHECK(c.dark(i, 6) == (i % 2 == 0) && c.dark(6, i) == (i % 2 == 0));  // timing
+    CHECK(c.dark(8, c.size - 8));            // the dark module
+    CHECK(c.modules == qr::encode("https://example.com").modules);
+    const qr::Code big = qr::encode(std::string(300, 'x'));  // version 7 and up carry version information
+    CHECK(big.size >= 45 && big.size == qr::encode(std::string(300, 'y')).size);
+    CHECK(qr::encode(std::string(2331, 'z')).size == 177);  // version 40-M holds 2331 bytes
+    CHECK(qr::encode(std::string(2332, 'z')).size == 0);
+}
+
 static void testTutor() {
     const auto saved = MultiTap::letterLayout();
     for (auto layout : {MultiTap::LetterLayout::Abc, MultiTap::LetterLayout::Fast}) {
@@ -804,6 +826,7 @@ int main() {
     testPadLayout();
     testLetterSettings();
     testTutor();
+    testQr();
     testDeleteWord();
     testTextInput();
     testDeleteLastLine();

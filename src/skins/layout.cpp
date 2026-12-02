@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../image.h"
+#include "../qr.h"
 #include "../utf8.h"
 #include "family.h"
 
@@ -301,12 +302,65 @@ public:
             prompt(g, page, v);
             inputStatus(g, v);
         } else {
+            // The selected link's address on a row of its own above the
+            // hints, as a desktop browser shows it on hover. The row is kept
+            // even with no link selected so the page doesn't jump.
+            page.h -= kLinkRowH;
             pageView(g, page, v);
+            if (!v.linkUrl.empty() && !v.image) linkLine(g, {page.x, page.y + page.h + 6, page.w, kLinkRowH}, v.linkUrl);
             pageStatus(g, v);
         }
     }
 
 private:
+    static constexpr int kLinkRowH = 30;
+
+    // "→ address": too long an address loses its middle to "…", keeping the
+    // host and the end of the path. Web links say they open as a QR code.
+    void linkLine(Gfx& g, Rect r, const std::string& url) {
+        Font& f = g.font(P.mono, 17);
+        const int cw = std::max(1, f.cellW());
+        const bool web = url.rfind("http://", 0) == 0 || url.rfind("https://", 0) == 0;
+        const std::string note = web ? "  \xE2\x86\x97 QR code" : "";
+        g.printWide(f, r.x, r.y, "\xE2\x86\x92", P.letters);
+        const int x = r.x + 2 * cw;
+        const int cols = std::max(12, (r.w - 2 * cw) / cw - (int)utf8::length(note));
+        std::string shown = url;
+        const int len = (int)utf8::length(url);
+        if (len > cols) {
+            const int head = (cols - 1) * 2 / 5, tail = cols - 1 - head;
+            shown = url.substr(0, utf8::offset(url, head)) + "\xE2\x80\xA6" + url.substr(utf8::offset(url, len - tail));
+        }
+        g.draw(f, x, r.y, shown, P.muted);
+        if (web) g.draw(f, x + (int)utf8::length(shown) * cw, r.y, note, ink(P.caps, P));
+    }
+
+    // A QR code at the right of the page area, as big as fits (up to 12 px a
+    // module), with the light quiet zone of four modules that scanners need.
+    // Dark modules on light whatever the theme, since many phones don't read
+    // inverted codes. Returns the width taken, gap included; 0 if it would
+    // be too small to scan.
+    int qrView(Gfx& g, Rect r, const qr::Code& code) {
+        const int span = code.size + 8;
+        const int px = std::min(12, std::min(r.h, r.w / 2) / span);
+        if (px < 2) return 0;
+        const int side = span * px, x0 = r.x + r.w - side, y0 = r.y;
+        const Color light = P.light ? P.bg : P.text, dark = P.light ? P.text : P.bg;
+        g.fill({x0, y0, side, side}, light);
+        for (int y = 0; y < code.size; ++y)
+            for (int x = 0; x < code.size;) {
+                if (!code.dark(x, y)) {
+                    ++x;
+                    continue;
+                }
+                int run = x;
+                while (run < code.size && code.dark(run, y)) ++run;  // one rect per run of dark modules
+                g.fill({x0 + (4 + x) * px, y0 + (4 + y) * px, (run - x) * px, px}, dark);
+                x = run;
+            }
+        return side + 32;
+    }
+
     // An image page: the picture fitted to the page area and centred,
     // enlarged at most twice (small images stay crisp enough).
     void imageView(Gfx& g, Rect r, const Image& im, BrowserLayout* layout) {
@@ -426,6 +480,7 @@ private:
             imageView(g, r, *v.image, v.layout);
             return;
         }
+        if (v.qr) r.w -= qrView(g, r, *v.qr);
         Font& f = g.font(P.mono, 24);
         Font& fb = g.font(P.bold, 24);
         const int lh = f.lineH() + 6;

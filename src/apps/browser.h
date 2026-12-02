@@ -5,8 +5,10 @@
 
 #include "../app.h"
 #include "../image.h"
+#include "../qr.h"
 #include "../gemini/client.h"
 #include "../gemini/gemtext.h"
+#include "../gemini/url.h"
 #include "../skin.h"
 #include "../textinput.h"
 
@@ -32,12 +34,14 @@ private:
         int selected = -1;
         bool isImage = false;
         std::shared_ptr<Image> image;  // dropped for older history entries
+        qr::Code qr;                   // a web link's QR code, on its "can't open" page
     };
     enum class Mode { Page, Input, Address, Rename, NewIdentity, RenameIdentity };
     enum class Menu { None, Page, Identity, IdentityDelete };
 
     // Navigation.
     void navigate(const std::string& target, bool push = true);
+    gem::Url resolve(const std::string& target) const;  // a link against the current page
     void startFetch(const gem::Url& url);
     void onResponse(gem::Response r);
     void show(Page p);

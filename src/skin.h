@@ -56,6 +56,7 @@ struct BrowserLayout {
 };
 
 struct Image;
+namespace qr { struct Code; }
 
 struct BrowserView {
     std::string url;
@@ -63,7 +64,9 @@ struct BrowserView {
     bool loading = false;
     const std::vector<gem::Line>* lines = nullptr;
     const Image* image = nullptr;  // an image page (lines are then empty)
+    const qr::Code* qr = nullptr;  // drawn to the right of the lines
     int selected = -1;   // link index
+    std::string linkUrl;  // the selected link's address, resolved against the page
     float scroll = 0;    // first visible row (fractional for smooth scrolling)
     uint32_t held = 0;
     // Address bar or a Gemini input prompt (status 10/11).

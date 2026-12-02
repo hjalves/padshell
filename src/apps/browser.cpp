@@ -130,10 +130,15 @@ std::string BrowserApp::homePage() const {
 
 // --- navigation -----------------------------------------------------------------
 
-void BrowserApp::navigate(const std::string& target, bool push) {
+gem::Url BrowserApp::resolve(const std::string& target) const {
     gem::Url base = gem::Url::parse(page_.url.empty() ? "about:home" : page_.url);
     gem::Url url = page_.url.empty() ? gem::Url::parse(target) : base.resolve(target);
     if (!url.valid()) url = gem::Url::parse(target);
+    return url;
+}
+
+void BrowserApp::navigate(const std::string& target, bool push) {
+    gem::Url url = resolve(target);
     // The link on an "identity required" page opens the identity menu.
     if (url.scheme == "about" && url.path == "identity") {
         openIdentityMenu();
@@ -156,8 +161,15 @@ void BrowserApp::navigate(const std::string& target, bool push) {
         Page p;
         p.url = url.str();
         p.status = "unsupported";
-        p.lines = gem::parseGemtext("# Can't open this link\n\npadshell only speaks Gemini; this is a " + url.scheme +
-                                    " link:\n\n```\n" + url.str() + "\n```\n");
+        if (url.scheme == "http" || url.scheme == "https") {
+            // A web link: a QR code beside the text, to open it on a phone.
+            p.qr = qr::encode(url.str());
+            p.lines = gem::parseGemtext("# Can't open this link\n\npadshell only speaks Gemini. Scan the code to open this " +
+                                        url.scheme + " link on your phone:\n\n" + url.str() + "\n");
+        } else {
+            p.lines = gem::parseGemtext("# Can't open this link\n\npadshell only speaks Gemini; this is a " + url.scheme +
+                                        " link:\n\n```\n" + url.str() + "\n```\n");
+        }
         show(p);
         return;
     }
@@ -714,7 +726,9 @@ void BrowserApp::render(Gfx& g, Rect area) {
     }
     v.lines = &page_.lines;
     v.image = page_.image.get();
+    v.qr = page_.qr.size ? &page_.qr : nullptr;
     v.selected = page_.selected;
+    if (const gem::Line* l = selectedLink()) v.linkUrl = resolve(l->url).str();
     v.scroll = page_.scroll;
     v.held = held_;
     v.input = mode_ != Mode::Page;

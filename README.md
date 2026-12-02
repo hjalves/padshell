@@ -256,6 +256,13 @@ the face-button lessons were added moves to the lesson with the same letters.
   other protocols, which can't be opened), list items, quotes and
   preformatted blocks (not wrapped). Other text types are shown as plain
   text.
+* **The selected link's address** shows on its own line above the button
+  hints, resolved against the page (so a relative link shows where it
+  really goes), with its middle cut out if it's too long. Web links say
+  they open as a QR code.
+* **Web links** (http and https) can't be opened here, so following one
+  shows a page with a QR code of the address: scan it to open the link on
+  a phone. Links to other protocols just show the address.
 * **Input** (status 10/11), the address bar and bookmark names use the
   same multi-tap as notes. + sends and ZR + + cancels, whatever the field
   holds; in a single-line field ZR + A (newline) also sends, and ZR + B
@@ -367,6 +374,7 @@ src/
   pad.h             logical gamepad state + edge/repeat tracking
   multitap.*        multi-tap text entry (pure logic, unit tested)
   tutor.*           typing tutor lessons, text and scoring (pure logic, unit tested)
+  qr.*              QR code encoder for web links (pure logic, unit tested)
   textbuffer.*      editable UTF-8 text
   gfx.*             drawing helpers, cached monospace glyphs
   image.*           image size sniffing, decoding (SDL_image) and downscaling
