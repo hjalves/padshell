@@ -34,34 +34,58 @@ bool onlyFrom(const std::string& w, const std::string& letters) {
 
 }  // namespace
 
-std::vector<Lesson> lessons(const MultiTap::Groups& groups) {
-    struct Entry { char c; int pos; };
+std::vector<Lesson> lessons(const MultiTap::Groups& groups, bool faceFirst) {
+    struct Entry { char c; int pos; bool face; };
     std::vector<Entry> all;
-    for (const auto& g : groups)
+    for (const auto& g : groups) {
+        const bool face = g.button == South || g.button == West || g.button == North || g.button == East;
         for (int i = 0; g.chars[i]; ++i)
-            if (g.chars[i] >= 'a' && g.chars[i] <= 'z') all.push_back({g.chars[i], i});
+            if (g.chars[i] >= 'a' && g.chars[i] <= 'z') all.push_back({g.chars[i], i, face});
+    }
     std::stable_sort(all.begin(), all.end(), [](const Entry& a, const Entry& b) {
         return a.pos != b.pos ? a.pos < b.pos : rank(a.c) < rank(b.c);
     });
 
     std::vector<Lesson> out;
     std::string letters;
-    size_t i = 0;
-    while (i < all.size()) {
-        // First lesson: every one-press letter; then three at a time.
-        size_t n = 3;
-        if (out.empty()) {
-            n = 0;
-            while (n < all.size() && all[n].pos == 0) ++n;
-            if (n == 0) n = 3;
+    auto add = [&](std::string fresh) {
+        if (fresh.empty()) return;
+        letters += fresh;
+        out.push_back({letters, std::move(fresh)});
+    };
+    // Warm-up on the four face buttons alone: their one-press letters, then
+    // their second presses, then their third (and any later) presses.
+    if (faceFirst)
+        for (int pos = 0; pos < 3; ++pos) {
+            std::string fresh;
+            for (const Entry& e : all)
+                if (e.face && (e.pos == pos || (pos == 2 && e.pos > 2))) fresh += e.c;
+            add(fresh);
         }
-        Lesson l;
-        for (size_t k = 0; k < n && i < all.size(); ++k, ++i) l.fresh += all[i].c;
-        letters += l.fresh;
-        l.letters = letters;
-        out.push_back(l);
+    std::vector<Entry> rest;
+    for (const Entry& e : all)
+        if (letters.find(e.c) == std::string::npos) rest.push_back(e);
+
+    // Then every remaining one-press letter, and three at a time after that.
+    size_t i = 0, n = 0;
+    while (n < rest.size() && rest[n].pos == 0) ++n;
+    if (n == 0) n = 3;
+    while (i < rest.size()) {
+        std::string fresh;
+        for (size_t k = 0; k < n && i < rest.size(); ++k, ++i) fresh += rest[i].c;
+        add(fresh);
+        n = 3;
     }
     return out;
+}
+
+int sameProgress(const std::vector<Lesson>& before, int index, const std::vector<Lesson>& now) {
+    if (before.empty() || now.empty()) return 0;
+    const std::string& need = before[std::clamp(index, 0, (int)before.size() - 1)].letters;
+    for (size_t j = 0; j < now.size(); ++j)
+        if (std::all_of(need.begin(), need.end(), [&](char c) { return now[j].letters.find(c) != std::string::npos; }))
+            return (int)j;
+    return (int)now.size() - 1;
 }
 
 Btn buttonFor(const MultiTap::Groups& groups, char c) {

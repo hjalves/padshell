@@ -215,13 +215,14 @@ either way.
 ## Typing tutor
 
 **tutor** teaches the letter layout chosen in the settings (*abc* or *fast*),
-using the same multi-tap input as notes. Each layout has seven lessons: the
-first has the eight one-press letters (the first of every group), and each
-later one adds three letters, ordered by presses needed and then by how
-common they are, until all 26 are in. A lesson is a line or two of common
-English words using only the letters learned so far, at least half of them
-with the new ones; where too few words fit (the first *abc* lesson), short
-letter drills fill in. The words are in `romfs/tutor/words.txt`.
+using the same multi-tap input as notes. Each layout has eight lessons. The
+first three use only the four face buttons: their one-press letters, then
+their second presses, then the rest of their letters. The fourth adds the
+D-pad's one-press letters, and each later one adds three letters, ordered by
+presses needed and then by how common they are, until all 26 are in. A
+lesson is a line or two of common English words using only the letters
+learned so far, at least half of them with the new ones; where too few words
+fit (the first lessons), short letter drills fill in. The words are in `romfs/tutor/words.txt`.
 
 Type the text; the character being cycled shows under the current one in its
 button's colour. A wrong character flashes red and doesn't advance, so there
@@ -233,7 +234,8 @@ per letter against the fewest possible, and how many hints were shown. A
 lesson passes at 95% accuracy. A then goes on to the next lesson, or after a
 miss tries again, and B does the other; + lists the lessons, and any of them
 can be picked at any time. The lesson in use is remembered for each layout in
-`tutor.ini` next to the notes (`abc=3`, `fast=1`).
+`tutor.ini` next to the notes (`abc=3`, `fast=1`). Progress saved before
+the face-button lessons were added moves to the lesson with the same letters.
 
 ## Gemini browser
 

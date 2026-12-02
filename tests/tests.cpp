@@ -743,25 +743,31 @@ static void testTutor() {
     for (auto layout : {MultiTap::LetterLayout::Abc, MultiTap::LetterLayout::Fast}) {
         MultiTap::setLetterLayout(layout);
         const auto ls = tutor::lessons(MultiTap::letters());
-        CHECK(ls.size() == 7);
-        CHECK(ls.front().fresh.size() == 8);  // every one-press letter
+        CHECK(ls.size() == 8);
+        CHECK(ls.front().fresh.size() == 4);  // the face buttons' one-press letters
         CHECK(ls.back().letters.size() == 26);
         for (char c : ls.front().fresh) CHECK(tutor::pressesFor(MultiTap::letters(), c) == 1);
     }
     MultiTap::setLetterLayout(MultiTap::LetterLayout::Fast);
     const auto ls = tutor::lessons(MultiTap::letters());
-    CHECK(ls[0].fresh == "etaoinsr");  // one press each, most common first
-    CHECK(ls[1].fresh == "hdl" && ls[1].letters == "etaoinsrhdl");
+    CHECK(ls[0].fresh == "eaoi");  // face buttons, one press each, most common first
+    CHECK(ls[2].letters.size() == 12);  // all the face-button letters
+    CHECK(ls[3].fresh == "tnsr");  // then the D-pad's one-press letters
+    CHECK(ls[4].fresh == "hlc");
+    // Progress saved against the old plan keeps the same letters.
+    const auto old = tutor::lessons(MultiTap::letters(), false);
+    CHECK(old.size() == 7 && old[0].fresh == "etaoinsr");
+    CHECK(tutor::sameProgress(old, 0, ls) == 3);
     CHECK(tutor::buttonFor(MultiTap::letters(), 'h') == DRight && tutor::pressesFor(MultiTap::letters(), 'h') == 2);
     CHECK(tutor::buttonFor(MultiTap::letters(), ' ') == R && tutor::pressesFor(MultiTap::letters(), ' ') == 1);
 
     {   // Text: only the lesson's letters, its new ones used, same for a seed.
         const std::vector<std::string> words = {"stone", "rain", "hold", "old", "the", "zebra", "lid", "a"};
-        const std::string t = tutor::makeText(ls[1], words, 42, 80);
+        const std::string t = tutor::makeText(ls[4], words, 42, 80);
         CHECK(t.size() >= 80);
-        CHECK(t.find_first_not_of(ls[1].letters + " ") == std::string::npos);
-        CHECK(t.find_first_of("hdl") != std::string::npos);
-        CHECK(t == tutor::makeText(ls[1], words, 42, 80));
+        CHECK(t.find_first_not_of(ls[4].letters + " ") == std::string::npos);
+        CHECK(t.find_first_of("hlc") != std::string::npos);
+        CHECK(t == tutor::makeText(ls[4], words, 42, 80));
         CHECK(t.find("zebra") == std::string::npos);
         // No words at all: drills of the lesson's letters.
         const std::string d = tutor::makeText(ls[0], {}, 7, 40);

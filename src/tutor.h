@@ -2,10 +2,12 @@
 // results. Pure (time comes in as milliseconds) so it can be unit tested; the
 // app is src/apps/tutor.*.
 //
-// Lessons follow the current letter layout (abc or fast). The first introduces
-// the first letter of every group (one press each); every later one adds
-// three letters, ordered by presses needed and then by how common they are
-// in English, until all 26 are in.
+// Lessons follow the current letter layout (abc or fast). Three warm-up
+// lessons use only the four face buttons: their one-press letters, then their
+// second presses, then the rest of their letters. The next adds the D-pad's
+// one-press letters, and every later one adds three letters, ordered by
+// presses needed and then by how common they are in English, until all 26
+// are in.
 #pragma once
 #include <cstdint>
 #include <string>
@@ -20,7 +22,13 @@ struct Lesson {
     std::string fresh;    // the letters this lesson adds
 };
 
-std::vector<Lesson> lessons(const MultiTap::Groups& groups);
+// `faceFirst` false leaves out the face-button warm-up: the lessons before
+// it was added, used to move saved progress over.
+std::vector<Lesson> lessons(const MultiTap::Groups& groups, bool faceFirst = true);
+
+// Index into `now` of the first lesson covering every letter of `before`'s
+// lesson `index`: where progress saved against an older lesson plan goes.
+int sameProgress(const std::vector<Lesson>& before, int index, const std::vector<Lesson>& now);
 
 // Button and number of presses for a character in letters mode: R and 1 for
 // a space, (Btn)0 and 0 for a character the groups don't have.

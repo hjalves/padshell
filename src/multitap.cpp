@@ -16,7 +16,9 @@ void MultiTap::setLetterLayout(LetterLayout l) { g_letterLayout = l; }
 uint32_t MultiTap::commitMs() { return g_commitMs; }
 void MultiTap::setCommitMs(uint32_t ms) { g_commitMs = ms; }
 
-const MultiTap::Groups& MultiTap::letters() {
+const MultiTap::Groups& MultiTap::letters() { return letters(g_letterLayout); }
+
+const MultiTap::Groups& MultiTap::letters(LetterLayout layout) {
     // abc: phone-keypad order, easy to learn.
     static const Groups abc{{
         {South, "abc"}, {West, "def"}, {North, "ghi"}, {East, "jkl"},
@@ -33,7 +35,7 @@ const MultiTap::Groups& MultiTap::letters() {
         {South, "euy"}, {West, "odz"}, {North, "ipk"}, {East, "awx"},
         {DDown, "tmg"}, {DLeft, "scfj"}, {DUp, "rlv"}, {DRight, "nhbq"},
     }};
-    return g_letterLayout == LetterLayout::Fast ? fast : abc;
+    return layout == LetterLayout::Fast ? fast : abc;
 }
 
 // Every printable ASCII symbol, each in exactly one group, the most used first

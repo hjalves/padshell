@@ -46,6 +46,7 @@ public:
     static void setCommitMs(uint32_t ms);
 
     static const Groups& letters();  // in the current letter layout
+    static const Groups& letters(LetterLayout layout);
     static const Groups& symbols();
     static const Commands& commands();
 
