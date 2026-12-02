@@ -34,6 +34,10 @@ void refreshHbmenuCopy();
 // for `nxlink -s`, the sender's address. False when that isn't possible
 // (desktop, or a loader without next-load support).
 bool launchNext(const std::string& path, const std::vector<std::string>& args, uint32_t host);
+// Battery charge in percent and whether it's charging; false when there is
+// no battery (or it can't be read). Cheap to call every frame: it's re-read
+// every 30 seconds.
+bool battery(int& percent, bool& charging);
 // This console's IPv4 address, e.g. "192.168.0.30"; "" when unknown.
 std::string localAddress();
 

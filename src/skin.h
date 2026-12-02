@@ -18,6 +18,8 @@ struct ShellView {
     std::string toast;    // transient message, empty if none
     const Gamepad* pad = nullptr;  // last input, for controller diagrams
     bool focus = false;   // focus mode: no top bar, and pages without their hints
+    int battery = -1;     // charge in percent, -1 without a battery
+    bool charging = false;
 };
 
 struct WrapRow { int line; size_t from, to; bool first; };

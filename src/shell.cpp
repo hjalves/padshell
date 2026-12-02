@@ -192,7 +192,8 @@ void Shell::render(Gfx& g) {
     v.clock = clock;
     if (SDL_GetTicks() < toastUntil_) v.toast = toast_;
     v.pad = &pad_;
-    v.focus = focus_ && !launcher_;  // the launcher shows the full frame
+    v.focus = focus_ && !launcher_;
+    if (!platform::battery(v.battery, v.charging)) v.battery = -1;  // the launcher shows the full frame
 
     Rect area = skin.frame(g, v);
     if (!apps_.empty()) apps_[current_]->render(g, area);

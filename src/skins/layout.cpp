@@ -102,7 +102,9 @@ public:
         int x = mx() + g.draw(brand, mx(), topY(), "padshell", ink(P.letters, P));
         g.draw(g.font(P.mono, 30), x + 16, topY(), v.heading, P.muted);
         Font& clock = g.font(P.mono, 30);
-        g.draw(clock, Gfx::W - mx() - Gfx::measure(clock, v.clock), topY(), v.clock, P.text);
+        const int clockX = Gfx::W - mx() - Gfx::measure(clock, v.clock);
+        g.draw(clock, clockX, topY(), v.clock, P.text);
+        if (v.battery >= 0) battery(g, clockX - 28, topY() + clock.lineH() / 2, v.battery, v.charging);
         if (toast_) {
             Font& t = g.font(P.mono, 15);
             g.draw(t, Gfx::W - mx() - Gfx::measure(t, v.toast), topY() + 44, v.toast, ink(P.caps, P));
@@ -278,6 +280,24 @@ public:
         hint(confirmBtn(), aNext ? "next lesson" : "try again");
         if (!v.lastLesson) hint(backBtn(), aNext ? "try again" : "next lesson");
         hint(Plus, "lessons");
+    }
+
+    // The battery left of the clock, right-aligned at `right` and centred on
+    // `cy`: the charge in percent and a small battery, filled in green while
+    // charging and in red when low.
+    void battery(Gfx& g, int right, int cy, int pct, bool charging) {
+        const int bw = 34, bh = 16, x = right - bw - 4;  // body, then the nub
+        const int y = cy - bh / 2;
+        const Color c = charging ? P.symbols : pct <= 15 ? P.commands : P.text;
+        g.fill({x, y, bw, 2}, P.muted);
+        g.fill({x, y + bh - 2, bw, 2}, P.muted);
+        g.fill({x, y, 2, bh}, P.muted);
+        g.fill({x + bw - 2, y, 2, bh}, P.muted);
+        g.fill({x + bw, y + 4, 4, bh - 8}, P.muted);
+        g.fill({x + 4, y + 4, std::max(1, (bw - 8) * std::clamp(pct, 0, 100) / 100), bh - 8}, c);
+        Font& f = g.font(P.mono, 20);
+        const std::string label = std::to_string(pct) + "%";
+        g.draw(f, x - 8 - Gfx::measure(f, label), cy - f.lineH() / 2, label, charging || pct <= 15 ? ink(c, P) : P.muted);
     }
 
     // --- Radio ---------------------------------------------------------------

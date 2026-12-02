@@ -226,6 +226,36 @@ bool launchNext(const std::string& path, const std::vector<std::string>& args, u
 #endif
 }
 
+bool battery(int& percent, bool& charging) {
+    static uint32_t next = 0;
+    static int pct = -1;
+    static bool chg = false;
+    const uint32_t now = SDL_GetTicks();
+    if (pct == -1 || now >= next) {
+        next = now + 30000;
+#ifdef __SWITCH__
+        u32 p = 0;
+        PsmChargerType type = PsmChargerType_Unconnected;
+        if (R_SUCCEEDED(psmGetBatteryChargePercentage(&p))) {
+            pct = (int)p;
+            chg = R_SUCCEEDED(psmGetChargerType(&type)) && type != PsmChargerType_Unconnected;
+        } else {
+            pct = -2;  // no answer: don't ask every frame
+        }
+#else
+        int p = -1;
+        const SDL_PowerState st = SDL_GetPowerInfo(nullptr, &p);
+        const bool has = st == SDL_POWERSTATE_ON_BATTERY || st == SDL_POWERSTATE_CHARGING || st == SDL_POWERSTATE_CHARGED;
+        pct = has && p >= 0 ? p : -2;
+        chg = st == SDL_POWERSTATE_CHARGING || st == SDL_POWERSTATE_CHARGED;
+#endif
+    }
+    if (pct < 0) return false;
+    percent = pct;
+    charging = chg;
+    return true;
+}
+
 std::string localAddress() {
 #ifdef __SWITCH__
     in_addr a;
@@ -356,9 +386,11 @@ void samplePad(uint32_t& held, float& lx, float& ly, float& rx, float& ry) {
 extern "C" void userAppInit(void) {
     romfsInit();
     socketInitializeDefault();
+    psmInitialize();  // battery level
 }
 
 extern "C" void userAppExit(void) {
+    psmExit();
     socketExit();
     romfsExit();
 }
