@@ -211,7 +211,7 @@ inline Btn pendingButton(const EditorView& v) {
 // Fraction of the commit delay left for the pending character (1 -> 0).
 inline float timerLeft(const EditorView& v) {
     if (!v.tap->hasPending()) return 0;
-    float t = (SDL_GetTicks() - v.tap->lastInput()) / (float)MultiTap::kCommitMs;
+    float t = (SDL_GetTicks() - v.tap->lastInput()) / (float)MultiTap::commitMs();
     return std::clamp(1.0f - t, 0.0f, 1.0f);
 }
 

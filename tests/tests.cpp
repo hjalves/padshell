@@ -5,8 +5,10 @@
 #include <mbedtls/x509_crt.h>
 #include <unistd.h>
 
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 #include "../src/gemini/gemtext.h"
@@ -158,23 +160,34 @@ static void testMultiTap() {
         s.wait(200);
         CHECK(s.out == "b");
     }
-    {   // Symbols (hold left trigger); shared characters continue the cycle.
+    {   // Symbols (hold left trigger).
         Sim s;
         s.hold(ZL);
         CHECK(s.tap.mode() == MultiTap::Mode::Symbols);
-        s.press(DLeft, 5);  // ( [ { < "
-        CHECK(s.tap.pendingText() == "\"");
-        s.press(DRight);    // " is in ) ] } > " '  -> continue to '
-        CHECK(s.out.empty() && s.tap.pendingText() == "'");
-        s.press(East, 1);   // ' not in "0." -> commit, start 0
-        CHECK(s.out == "'" && s.tap.pendingText() == "0");
-        s.press(East);      // .
-        s.press(DDown);     // . is in . , ? ... -> ,
-        CHECK(s.tap.pendingText() == ",");
+        s.press(DLeft, 3);  // ' " (
+        CHECK(s.tap.pendingText() == "(");
+        s.press(DRight);    // another group: commit (, start )
+        CHECK(s.out == "(" && s.tap.pendingText() == ")");
+        s.press(East, 2);   // 0 #
+        CHECK(s.out == "()" && s.tap.pendingText() == "#");
+        s.press(DUp, 7);    // - / _ @ & ~ backslash
+        CHECK(s.tap.pendingText() == "\\");
+        s.press(DUp);       // wraps around to -
+        CHECK(s.tap.pendingText() == "-");
         s.release(ZL);      // releasing the trigger commits
-        CHECK(s.out == "',");
+        CHECK(s.out == "()#-");
         s.press(South);     // back to letters
         CHECK(s.tap.pendingText() == "a");
+    }
+    {   // ZL reaches every digit and printable ASCII symbol exactly once, in at
+        // most seven presses.
+        int seen[128] = {};
+        for (const auto& g : MultiTap::symbols()) {
+            CHECK(std::strlen(g.chars) <= 7);
+            for (const char* c = g.chars; *c; ++c) seen[(unsigned char)*c]++;
+        }
+        for (int c = 33; c < 127; ++c)
+            if (!std::isalpha(c)) CHECK(seen[c] == 1);
     }
     {   // Uppercase is one-shot and applies to the character being previewed.
         Sim s;
@@ -666,11 +679,46 @@ static void testPadLayout() {
     setPadLayoutChoice(savedChoice);
 }
 
+// The letter layout and commit delay settings.
+static void testLetterSettings() {
+    const auto savedLayout = MultiTap::letterLayout();
+    const uint32_t savedMs = MultiTap::commitMs();
+    for (auto layout : {MultiTap::LetterLayout::Abc, MultiTap::LetterLayout::Fast}) {
+        MultiTap::setLetterLayout(layout);
+        int seen[128] = {};
+        for (const auto& g : MultiTap::letters())
+            for (const char* c = g.chars; *c; ++c) seen[(unsigned char)*c]++;
+        for (int c = 'a'; c <= 'z'; ++c) CHECK(seen[c] == 1);
+    }
+    {   // fast: e on the bottom face button, n h b q on D-pad right.
+        MultiTap::setLetterLayout(MultiTap::LetterLayout::Fast);
+        Sim s;
+        s.press(South);
+        s.press(DRight, 2);
+        s.press(South);
+        s.wait(1000);
+        CHECK(s.out == "ehe");
+    }
+    {   // A shorter commit delay commits sooner.
+        MultiTap::setLetterLayout(MultiTap::LetterLayout::Abc);
+        MultiTap::setCommitMs(500);
+        Sim s;
+        s.press(South);
+        s.wait(400);
+        CHECK(s.out.empty());
+        s.wait(100);
+        CHECK(s.out == "a");
+    }
+    MultiTap::setLetterLayout(savedLayout);
+    MultiTap::setCommitMs(savedMs);
+}
+
 int main() {
     testBuffer();
     testTracker();
     testMultiTap();
     testPadLayout();
+    testLetterSettings();
     testDeleteWord();
     testTextInput();
     testDeleteLastLine();

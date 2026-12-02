@@ -6,18 +6,45 @@
 
 // Buttons are named by position. In Xbox terms South = A, West = X, North = Y,
 // East = B; on a Switch controller South = B, West = Y, North = X, East = A.
+namespace {
+MultiTap::LetterLayout g_letterLayout = MultiTap::LetterLayout::Abc;
+uint32_t g_commitMs = 1000;
+}  // namespace
+
+MultiTap::LetterLayout MultiTap::letterLayout() { return g_letterLayout; }
+void MultiTap::setLetterLayout(LetterLayout l) { g_letterLayout = l; }
+uint32_t MultiTap::commitMs() { return g_commitMs; }
+void MultiTap::setCommitMs(uint32_t ms) { g_commitMs = ms; }
+
 const MultiTap::Groups& MultiTap::letters() {
-    static const Groups g{{
+    // abc: phone-keypad order, easy to learn.
+    static const Groups abc{{
         {South, "abc"}, {West, "def"}, {North, "ghi"}, {East, "jkl"},
         {DDown, "mno"}, {DLeft, "pqrs"}, {DUp, "tuv"}, {DRight, "wxyz"},
     }};
-    return g;
+    // fast: grouped by optimising on English prose (the README and devlog)
+    // for the fewest presses per letter, plus a penalty for consecutive
+    // letters of a word sharing a group (they need a wait or a ZR tap). Each
+    // group is most used first. Against abc: 1.46 presses per letter instead
+    // of 2.14, and a third as many same-group pairs (mostly doubled letters).
+    // The vowels lead the face buttons and the consonants the D-pad, so most
+    // words alternate thumbs.
+    static const Groups fast{{
+        {South, "euy"}, {West, "odz"}, {North, "ipk"}, {East, "awx"},
+        {DDown, "tmg"}, {DLeft, "scfj"}, {DUp, "rlv"}, {DRight, "nhbq"},
+    }};
+    return g_letterLayout == LetterLayout::Fast ? fast : abc;
 }
 
+// Every printable ASCII symbol, each in exactly one group, the most used first
+// and at most seven presses away. Digits keep the phone-keypad order.
+//   East   0 then markup and maths      D-down  sentence punctuation
+//   D-left quotes, then openers         D-right closers, then the rarest
+//   D-up   joiners for words, paths and addresses
 const MultiTap::Groups& MultiTap::symbols() {
     static const Groups g{{
-        {South, "123"}, {West, "456"}, {North, "789"}, {East, "0."},
-        {DLeft, "([{<\"'"}, {DDown, ".,?!_:;|"}, {DRight, ")]}>\"'"}, {DUp, "-=+*/^~#%@"},
+        {South, "123"}, {West, "456"}, {North, "789"}, {East, "0#*+=%$"},
+        {DDown, ".,?!:;"}, {DLeft, "'\"([{<"}, {DUp, "-/_@&~\\"}, {DRight, ")]}>|^`"},
     }};
     return g;
 }
@@ -63,8 +90,8 @@ void MultiTap::commit(std::vector<TextEvent>& out, bool shoulderHeld) {
 
 void MultiTap::press(const Group& g, std::vector<TextEvent>& out, bool shoulderHeld) {
     // Cycling depends on whether the pending character is in this group, not on
-    // which button produced it; groups that share characters (" ' .) continue
-    // each other's cycle.
+    // which button produced it, so groups that shared a character would
+    // continue each other's cycle (the current groups share none).
     const char* at = pending_ ? std::strchr(g.chars, pending_) : nullptr;
     if (at) {
         size_t i = (size_t)(at - g.chars) + 1;
@@ -79,7 +106,7 @@ void MultiTap::press(const Group& g, std::vector<TextEvent>& out, bool shoulderH
 void MultiTap::update(const Gamepad& pad, std::vector<TextEvent>& out) {
     const bool shoulder = pad.down(L);
 
-    if (pending_ && pad.ms - lastInput_ >= kCommitMs) commit(out, shoulder);
+    if (pending_ && pad.ms - lastInput_ >= commitMs()) commit(out, shoulder);
 
     if (pad.hit(L)) {
         upper_ = !upper_;

@@ -29,7 +29,8 @@ void Shell::switchTo(int index) {
 std::vector<std::string> Shell::launcherItems() const {
     if (settings_)
         return {"theme: " + skins::themeName(skins::themeIndex()), "font: " + skins::fontName(skins::fontIndex()),
-                std::string("starfield: ") + (skins::starfield() ? "on" : "off"), "buttons: " + skins::buttonsName()};
+                std::string("starfield: ") + (skins::starfield() ? "on" : "off"), "buttons: " + skins::buttonsName(),
+                "letters: " + skins::lettersName(), "commit delay: " + skins::commitName()};
     std::vector<std::string> items;
     for (const auto& a : apps_) items.push_back(a->heading());
     items.push_back("settings");
@@ -52,7 +53,7 @@ void Shell::update(const Gamepad& pad) {
     if (settings_) {
         // Settings: each line cycles in place (A or left/right) so the change
         // previews behind the menu; B returns to the launcher.
-        const int n = 4;
+        const int n = 6;
         if (pad.rep(DUp)) sel_ = (sel_ + n - 1) % n;
         if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
         if (pad.hit(backBtn())) {
@@ -66,6 +67,8 @@ void Shell::update(const Gamepad& pad) {
         if (sel_ == 1) skins::selectFont(skins::fontIndex() + step);
         if (sel_ == 2) skins::setStarfield(!skins::starfield());
         if (sel_ == 3) skins::cycleButtons(step);
+        if (sel_ == 4) skins::cycleLetters(step);
+        if (sel_ == 5) skins::cycleCommit(step);
         return;
     }
     // Launcher: apps, then "settings" and "quit".

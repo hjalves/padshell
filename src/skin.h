@@ -111,6 +111,11 @@ void setStarfield(bool on);
 // Button layout (see PadLayoutChoice in pad.h): auto, xbox or nintendo.
 std::string buttonsName();  // e.g. "auto (nintendo)"
 void cycleButtons(int step);
+// Letter layout (abc or fast) and commit delay, see MultiTap.
+std::string lettersName();
+void cycleLetters(int step);
+std::string commitName();  // e.g. "1000 ms"
+void cycleCommit(int step);
 void loadSettings(const std::string& path);
 
 // --- helpers shared by skins ---

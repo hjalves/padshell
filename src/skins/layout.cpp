@@ -6,7 +6,9 @@
 // It is the only layout. The colour theme, the font and the starfield are
 // chosen independently (app menu > settings, saved in settings.ini); the
 // tables and the settings live at the bottom of this file.
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "../image.h"
@@ -90,11 +92,14 @@ public:
         g.draw(g.font(P.mono, 21), kM, kTopY + 107, title, P.muted);
         Font& f = g.font(P.mono, 38), &fb = g.font(P.bold, 38);
         int y = kTopY + 160;
+        // 72 px per item, tighter when that would run into the status line.
+        const int n = std::max(1, (int)items.size());
+        const int pitch = std::min(72, (kStatusY - 16 - y) / n), h = pitch - 8;
         for (int i = 0; i < (int)items.size(); ++i) {
             bool on = i == sel;
-            if (on) g.fill({kM, y, 600, 64}, P.letters);
-            g.draw(on ? fb : f, kM + 21, y + (64 - f.lineH()) / 2, items[i], on ? P.dark : mix(P.text, P.muted, 0.3f));
-            y += 72;
+            if (on) g.fill({kM, y, 600, h}, P.letters);
+            g.draw(on ? fb : f, kM + 21, y + (h - f.lineH()) / 2, items[i], on ? P.dark : mix(P.text, P.muted, 0.3f));
+            y += pitch;
         }
         // Status line becomes the menu's hints.
         g.fill({0, kStatusY - 16, Gfx::W, Gfx::H - kStatusY + 16}, P.bg);
@@ -514,6 +519,10 @@ private:
 
 int wrap(int i, int n) { return ((i % n) + n) % n; }
 
+// Commit delays offered in the settings (any value in settings.ini is kept).
+constexpr uint32_t kCommitChoices[] = {500, 600, 800, 1000, 1200, 1500};
+constexpr int kCommitChoiceCount = sizeof kCommitChoices / sizeof *kCommitChoices;
+
 const char* choiceId(PadLayoutChoice c) {
     switch (c) {
         case PadLayoutChoice::Xbox: return "xbox";
@@ -526,8 +535,10 @@ const char* choiceId(PadLayoutChoice c) {
 void save() {
     if (g_settingsPath.empty()) return;
     if (FILE* f = std::fopen(g_settingsPath.c_str(), "w")) {
-        std::fprintf(f, "theme=%s\nfont=%s\nstarfield=%s\nbuttons=%s\n", kThemes[g_theme].name, kFonts[g_font].id,
-                     g_starfield ? "on" : "off", choiceId(padLayoutChoice()));
+        std::fprintf(f, "theme=%s\nfont=%s\nstarfield=%s\nbuttons=%s\nletters=%s\ncommit=%u\n", kThemes[g_theme].name,
+                     kFonts[g_font].id, g_starfield ? "on" : "off", choiceId(padLayoutChoice()),
+                     MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc",
+                     (unsigned)MultiTap::commitMs());
         std::fclose(f);
     }
 }
@@ -573,6 +584,30 @@ void cycleButtons(int step) {
     save();
 }
 
+std::string lettersName() { return MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc"; }
+
+void cycleLetters(int step) {
+    MultiTap::setLetterLayout((MultiTap::LetterLayout)wrap((int)MultiTap::letterLayout() + step, 2));
+    save();
+}
+
+std::string commitName() { return std::to_string(MultiTap::commitMs()) + " ms"; }
+
+void cycleCommit(int step) {
+    // Step to the next offered delay above or below the current one, wrapping.
+    const uint32_t ms = MultiTap::commitMs();
+    int i = step > 0 ? 0 : kCommitChoiceCount - 1;
+    if (step > 0) {
+        while (i < kCommitChoiceCount && kCommitChoices[i] <= ms) ++i;
+        if (i == kCommitChoiceCount) i = 0;
+    } else {
+        while (i >= 0 && kCommitChoices[i] >= ms) --i;
+        if (i < 0) i = kCommitChoiceCount - 1;
+    }
+    MultiTap::setCommitMs(kCommitChoices[i]);
+    save();
+}
+
 void loadSettings(const std::string& path) {
     g_settingsPath = path;
     FILE* f = std::fopen(path.c_str(), "r");
@@ -592,6 +627,12 @@ void loadSettings(const std::string& path) {
         } else if (std::strncmp(line, "buttons=", 8) == 0) {
             for (PadLayoutChoice c : {PadLayoutChoice::Auto, PadLayoutChoice::Xbox, PadLayoutChoice::Nintendo})
                 if (std::strcmp(line + 8, choiceId(c)) == 0) setPadLayoutChoice(c);
+        } else if (std::strncmp(line, "letters=", 8) == 0) {
+            MultiTap::setLetterLayout(std::strcmp(line + 8, "fast") == 0 ? MultiTap::LetterLayout::Fast
+                                                                          : MultiTap::LetterLayout::Abc);
+        } else if (std::strncmp(line, "commit=", 7) == 0) {
+            const long ms = std::strtol(line + 7, nullptr, 10);
+            if (ms >= 100 && ms <= 5000) MultiTap::setCommitMs((uint32_t)ms);
         } else if (std::strncmp(line, "font=", 5) == 0) {
             if (int i = findFont(line + 5); i >= 0) g_font = i;
         }

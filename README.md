@@ -25,19 +25,24 @@ While a character is being selected it appears at the cursor in its button's
 colour, the status line shows its cycle, and a bar counts down to the
 commit. Tags on the right show caps and the current mode.
 
-## Settings: theme, font and starfield
+## Settings
 
-Press − and choose *settings*. It has four lines: the colour **theme**, the
-**font**, the moving **starfield** (on/off), and the **buttons** layout,
-each independent of the others. Highlight one and press A, or D-pad left/right, to change it while
+Press − and choose *settings*. It has six lines: the colour **theme**, the
+**font**, the moving **starfield** (on/off), the **buttons** layout, the
+**letters** layout and the **commit delay**, each independent of the others. Highlight one and press A, or D-pad left/right, to change it while
 the menu stays open as a preview; B goes back. They are saved in
 `settings.ini` next to the notes (`theme=sunset`, `font=space-mono`,
-`starfield=on`, `buttons=auto`).
+`starfield=on`, `buttons=auto`, `letters=abc`, `commit=1000`).
 
 **Buttons** picks where confirm (A) and back (B) are and which labels the
 hints show: *nintendo* (A on the right), *xbox* (A at the bottom), or *auto*,
 which follows the controller (see Desktop testing; the Switch is always
 nintendo) and shows what it picked. Typing is by button position either way.
+
+**Letters** picks the letter groups (see Entering text): *abc*, in
+phone-keypad order, or *fast*, grouped by how often letters are used.
+**Commit delay** is how long a previewed character waits before it is
+committed: 500, 600, 800, 1000 (default), 1200 or 1500 ms.
 
 The starfield draws stars drifting slowly towards you behind the text,
 with any theme (on the light *day* theme they are dark specks).
@@ -110,29 +115,40 @@ LT/RT/LB are ZL/ZR/L.)
 ### Entering text
 
 Press a character button to preview the first character of its group, and
-press it again within a second to cycle. The character is committed after one
-second without input, or when a character from another group is selected.
-B B, wait, Y, wait types `bd`. For two characters from the same group, wait for
+press it again within the commit delay (one second by default) to cycle. The
+character is committed after the commit delay without input, or when a
+character from another group is selected. In the *abc* layout B B, wait, Y,
+wait types `bd`. For two characters from the same group, wait for
 the first to commit, or tap ZR to commit it straight away. R types a space,
-committing the pending character first: B B, R, Y types `b d`. Whether a press cycles depends on whether the *current*
-character is in the pressed group, so symbol groups that share `"` `'` `.`
-continue each other's cycle.
+committing the pending character first: B B, R, Y types `b d`.
 
-| Button | Letters | ZL held |
-|---|---|---|
-| B | `a b c` | `1 2 3` |
-| Y | `d e f` | `4 5 6` |
-| X | `g h i` | `7 8 9` |
-| A | `j k l` | `0 .` |
-| D-pad down | `m n o` | `. , ? ! _ : ; \|` |
-| D-pad left | `p q r s` | `( [ { < " '` |
-| D-pad up | `t u v` | `- = + * / ^ ~ # % @` |
-| D-pad right | `w x y z` | `) ] } > " '` |
+| Button | Letters: abc | Letters: fast | ZL held |
+|---|---|---|---|
+| B | `a b c` | `e u y` | `1 2 3` |
+| Y | `d e f` | `o d z` | `4 5 6` |
+| X | `g h i` | `i p k` | `7 8 9` |
+| A | `j k l` | `a w x` | `0 # * + = % $` |
+| D-pad down | `m n o` | `t m g` | `. , ? ! : ;` |
+| D-pad left | `p q r s` | `s c f j` | `' " ( [ { <` |
+| D-pad up | `t u v` | `r l v` | `- / _ @ & ~ \` |
+| D-pad right | `w x y z` | `n h b q` | ``) ] } > \| ^ ` `` |
 
-Releasing ZL commits the pending character.
+The *fast* layout was found by optimising on English prose (this README and
+the devlog) for the fewest presses per letter, with a penalty for consecutive
+letters of a word in the same group, which need a wait or a ZR tap. It takes
+about 1.46 presses per letter against 2.14 for *abc*, with a third as many
+same-group pairs (mostly doubled letters such as `ll`). Vowels lead the face
+buttons and consonants the D-pad, so most words alternate thumbs.
+
+With ZL held every printable ASCII symbol is in exactly one group, the most
+used first and none more than seven presses away: A has 0 and then markup and
+maths, D-pad down sentence punctuation, left the quotes and opening brackets,
+right the closing brackets and then the rarest symbols, and up the joiners
+used in words, paths and addresses. Releasing ZL commits the pending
+character.
 
 **Uppercase:** L toggles it, including for the character being previewed, and
-restarts that character's one-second timer. It turns off after the next
+restarts that character's commit timer. It turns off after the next
 committed character. If L is held while characters are committed, it stays on
 while held, and after release it stays on until the next commit (or another
 press of L).

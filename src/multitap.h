@@ -2,9 +2,12 @@
 // full behaviour; in short:
 //
 //   * Each face button / D-pad direction holds a group of characters. Press it
-//     to preview the first one, press again within a second to cycle.
-//   * The pending character is committed after 1 s without input, or when a
-//     character from another group is selected.
+//     to preview the first one, press again before the commit delay to cycle.
+//   * The pending character is committed after the commit delay (1 s by
+//     default, a setting) without input, or when a character from another
+//     group is selected.
+//   * Letters come in two layouts (a setting): abc, phone-keypad order, or
+//     fast, grouped and ordered by how often letters are used.
 //   * Hold ZL (left trigger) for numbers and symbols; hold ZR (right trigger)
 //     for newline (confirm button), backspace (back button), delete word and
 //     delete line on the face buttons, and cursor movement on the D-pad
@@ -28,15 +31,21 @@ struct TextEvent {
 
 class MultiTap {
 public:
-    static constexpr uint32_t kCommitMs = 1000;
-
     enum class Mode { Letters, Symbols, Commands };
+    enum class LetterLayout { Abc, Fast };
     struct Group { Btn button; const char* chars; };
     using Groups = std::array<Group, 8>;
     struct Command { Btn button; TextEvent::Kind kind; const char* text; const char* label; };
     using Commands = std::array<Command, 4>;
 
-    static const Groups& letters();
+    // Settings shared by every MultiTap: the letter layout, and how long a
+    // pending character waits before it is committed.
+    static LetterLayout letterLayout();
+    static void setLetterLayout(LetterLayout l);
+    static uint32_t commitMs();
+    static void setCommitMs(uint32_t ms);
+
+    static const Groups& letters();  // in the current letter layout
     static const Groups& symbols();
     static const Commands& commands();
 
@@ -46,7 +55,7 @@ public:
 
     Mode mode() const { return mode_; }
     bool uppercase() const { return upper_; }
-    // When the pending character's one-second commit timer last restarted.
+    // When the pending character's commit timer last restarted.
     uint32_t lastInput() const { return lastInput_; }
     bool hasPending() const { return pending_ != 0; }
     // The pending character as it would be committed (case applied).
