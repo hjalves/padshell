@@ -43,7 +43,7 @@ nintendo) and shows what it picked. Typing is by button position either way.
 **Letters** picks the letter groups (see Entering text): *abc*, in
 phone-keypad order, or *fast*, grouped by how often letters are used.
 **Commit delay** is how long a previewed character waits before it is
-committed: 500, 600, 800, 1000 (default), 1200 or 1500 ms.
+committed: 250, 300, 400, 500, 600, 800, 1000 (default), 1200 or 1500 ms.
 
 The backgrounds (*none*, *starfield*, *nebula*, *constellations*,
 *fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *orbits*, *ripples* and

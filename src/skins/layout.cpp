@@ -1194,7 +1194,7 @@ private:
 int wrap(int i, int n) { return ((i % n) + n) % n; }
 
 // Commit delays offered in the settings (any value in settings.ini is kept).
-constexpr uint32_t kCommitChoices[] = {500, 600, 800, 1000, 1200, 1500};
+constexpr uint32_t kCommitChoices[] = {250, 300, 400, 500, 600, 800, 1000, 1200, 1500};
 constexpr int kCommitChoiceCount = sizeof kCommitChoices / sizeof *kCommitChoices;
 
 const char* choiceId(PadLayoutChoice c) {
