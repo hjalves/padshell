@@ -46,7 +46,7 @@ phone-keypad order, or *fast*, grouped by how often letters are used.
 committed: 500, 600, 800, 1000 (default), 1200 or 1500 ms.
 
 The backgrounds (*none*, *starfield*, *nebula*, *constellations*,
-*fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *waves*, *ripples* and
+*fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *orbits*, *ripples* and
 *grid*) work with any theme, drawn in its colours, and stay dim behind the
 text. The **starfield** draws stars drifting slowly towards you (on the light
 *day* theme they are dark specks). **Nebula** puts big soft clouds behind it
@@ -60,17 +60,18 @@ flakes bigger and faster, swaying as they go. **Tunnel** flies you
 down a slowly bending wireframe tunnel, its far end fading into the dark. **Aurora**
 is northern lights across the upper half: three bands of curtains rippling
 sideways with rays sliding along them, over still twinkling stars.
-**Waves** is a night sea: rows of rolling wireframe swells under a dim moon
-and stars, nearer rows taller and brighter.
+**Orbits** is a small planetary system seen at a slant: faint orbit rings
+around a glowing star, planets in the theme's colours circling it (the
+outer ones slower), dimmer on the far side of their rings.
 **Ripples** answers your typing: each press sends out a ring in that
 button's colour from where the button sits on a controller laid over the
 screen (D-pad on the left, face buttons on the right, shoulders at the top),
 with a faint ripple now and then while idle. The **grid** is a retro wireframe landscape: a
 flat grid road through a valley of random wireframe mountains, scrolling
 towards you, with mountains rising out of the horizon as they come. Near
-peaks hide what is behind them, the striped "sliced" sun included, and stars
-twinkle in a glowing sky. The wires use the theme's blue (the left button
-colour) and the sky its accent and caps colours.
+peaks hide the ones behind them, and stars twinkle in a glowing sky. The
+wires use the theme's blue (the left button colour) and the sky its accent
+colour.
 
 ![Themes](docs/styles.png)
 

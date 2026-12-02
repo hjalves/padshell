@@ -49,9 +49,9 @@ constexpr int kFontCount = sizeof kFonts / sizeof *kFonts;
 // Current choices (defaults: sunset, Space Mono) and where they are saved.
 int g_theme = 0, g_font = 0;
 // Moving background behind any theme.
-enum class Background { None, Starfield, Nebula, Constellations, Fireflies, Meteors, Snow, Tunnel, Aurora, Waves, Ripples, Grid };
+enum class Background { None, Starfield, Nebula, Constellations, Fireflies, Meteors, Snow, Tunnel, Aurora, Orbits, Ripples, Grid };
 constexpr const char* kBackgroundIds[] = {"none",  "starfield", "nebula", "constellations", "fireflies", "meteors",
-                                          "snow",  "tunnel",    "aurora", "waves",          "ripples",   "grid"};
+                                          "snow",  "tunnel",    "aurora", "orbits",         "ripples",   "grid"};
 constexpr int kBackgroundCount = 12;
 Background g_background = Background::None;
 std::string g_settingsPath;
@@ -73,7 +73,7 @@ public:
             case Background::Snow: snow(g, P); break;
             case Background::Tunnel: tunnel(g, P); break;
             case Background::Aurora: aurora(g, P); break;
-            case Background::Waves: waves(g, P); break;
+            case Background::Orbits: orbits(g, P); break;
             case Background::Ripples: ripples(g, P, v.pad); break;
             case Background::Grid: grid(g, P); break;
         }
@@ -770,43 +770,55 @@ private:
         }
     }
 
-    // Waves: rows of an ocean swell from the horizon to the front, each a
-    // line over travelling sine waves, filled below with the background and
-    // drawn back to front so nearer swells hide the ones behind; a dim moon
-    // and stars above. Lines in the theme's blue, brighter and bigger nearer.
-    static void waves(Gfx& g, const Palette& p) {
+    // Orbits: a small planetary system seen at a slant, off to the right,
+    // over twinkling stars: faint tilted orbit rings around a glowing star,
+    // and a planet on each, the outer ones slower. Planets on the far side of
+    // their ring are dimmer and smaller, so the system reads as 3D.
+    static void orbits(Gfx& g, const Palette& p) {
         const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.6f : 1.0f;
-        const float W = Gfx::W, H = Gfx::H, hy = std::round(H * 0.5f);
-        stars(g, p, hy - 30, true);
-        const Color moon = p.light ? p.muted : p.text;
-        g.radial(W * 0.78f, H * 0.2f, 120, withAlpha(moon, (uint8_t)(26 * k)), withAlpha(moon, 0));
-        g.fillCircle(W * 0.78f, H * 0.2f, 26, withAlpha(moon, (uint8_t)(60 * k)));
+        const float cx = Gfx::W * 0.68f, cy = Gfx::H * 0.56f;
+        constexpr float kTilt = -0.22f, kFlat = 0.38f;  // ring rotation (rad) and height/width
+        const float ct = std::cos(kTilt), st = std::sin(kTilt);
+        auto at = [&](float a, float r) -> SDL_FPoint {  // angle a on a ring of radius r
+            const float x = std::cos(a) * r * 1.3f, y = std::sin(a) * r * kFlat;
+            return {cx + x * ct - y * st, cy + x * st + y * ct};
+        };
+        stars(g, p, Gfx::H, false);
 
-        constexpr int kRows = 22;
-        constexpr float kStep = 10;  // px between samples along a line
-        const SDL_Color fill = sdl(p.bg, 255);
+        const Color sun = mix(p.caps, p.text, 0.3f);
+        g.radial(cx, cy, 90, withAlpha(sun, (uint8_t)(50 * k)), withAlpha(sun, 0));
+        g.fillCircle(cx, cy, 9, withAlpha(sun, (uint8_t)(190 * k)));
+
+        constexpr int kRings = 7, kSeg = 120;
+        const Color ring = mix(p.muted, p.btn[2], 0.4f);
         Mesh m;
-        std::vector<SDL_FPoint> pts;
-        for (int r = 0; r < kRows; ++r) {  // far (0) to near
-            const float d = (float)r / (kRows - 1);              // 0 far .. 1 near
-            const float base = hy + (H - hy + 40) * d * d;       // rows bunch up towards the horizon
-            const float amp = 3 + 34 * d * d, scale = 0.35f + 0.65f * d;
-            pts.clear();
-            for (float x = -kStep; x <= W + kStep; x += kStep) {
-                const float u = (x - W / 2) / scale;  // wavelengths shrink with distance
-                const float y = std::sin(u * 0.011f + t * 0.9f + r * 0.7f) * 0.55f +
-                                std::sin(u * 0.023f - t * 0.6f + r * 1.9f) * 0.3f +
-                                std::sin(u * 0.047f + t * 1.4f + r * 0.4f) * 0.15f;
-                pts.push_back({x, base - amp * y});
+        for (int i = 0; i < kRings; ++i) {
+            const float r = 70 + i * 62 + 14 * hash01(i, 81);
+            for (int s = 0; s < kSeg; ++s) {
+                const float a0 = s * 6.2832f / kSeg, a1 = (s + 1) * 6.2832f / kSeg;
+                // Brighter on the near (lower) half of the ring.
+                const float near0 = 0.5f + 0.5f * std::sin(a0), near1 = 0.5f + 0.5f * std::sin(a1);
+                const SDL_FPoint p0 = at(a0, r), p1 = at(a1, r);
+                m.line(p0.x, p0.y, p1.x, p1.y, 1.0f, sdl(ring, (18 + 30 * near0) * k), sdl(ring, (18 + 30 * near1) * k));
             }
-            m.clear();
-            for (size_t i = 0; i + 1 < pts.size(); ++i)
-                m.quad(pts[i], pts[i + 1], {pts[i + 1].x, H}, {pts[i].x, H}, fill, fill);
-            const Color c = mix(p.btn[2], p.symbols, d * 0.5f);
-            const SDL_Color lc = sdl(c, (20 + 130 * d) * k);
-            for (size_t i = 0; i + 1 < pts.size(); ++i)
-                m.line(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, 1.2f + 0.8f * d, lc, lc);
-            m.draw(g);
+        }
+        m.draw(g);
+
+        for (int i = 0; i < kRings; ++i) {
+            const float r = 70 + i * 62 + 14 * hash01(i, 81);
+            const float speed = 0.9f * std::pow(70 / r, 1.5f);  // rad/s, Kepler-ish
+            const float a = 6.2832f * hash01(i, 82) + t * speed;
+            const float near = 0.5f + 0.5f * std::sin(a);
+            const SDL_FPoint q = at(a, r);
+            const float size = (2.5f + 4.5f * hash01(i, 83)) * (0.75f + 0.35f * near);
+            const Color c = p.btn[(i * 3 + 1) % 8];
+            g.radial(q.x, q.y, size * 3.5f, withAlpha(c, (uint8_t)((25 + 35 * near) * k)), withAlpha(c, 0));
+            g.fillCircle(q.x, q.y, size, withAlpha(c, (uint8_t)((110 + 110 * near) * k)));
+            if (hash01(i, 84) > 0.55f) {  // a moon
+                const float ma = a * 4 + t * 1.3f;
+                g.fillCircle(q.x + std::cos(ma) * (size + 9), q.y + std::sin(ma) * (size + 9) * 0.6f, 1.6f,
+                             withAlpha(p.light ? p.muted : p.text, (uint8_t)((80 + 90 * near) * k)));
+            }
         }
     }
 
@@ -952,11 +964,10 @@ private:
     uint32_t lastPadMs_ = 0, nextAmbient_ = 0;
 
     // A retro wireframe landscape: a valley of random wireframe mountains
-    // around a flat grid road, scrolling towards the viewer under a striped
-    // "sliced" sun, with stars and a glow in the sky. The terrain is filled
-    // with the background and drawn back to front, so near peaks hide what is
-    // behind them (the sun included). Wires in the theme's blue (the left
-    // button colour), sky in its accent and caps colours. Stateless like the
+    // around a flat grid road, scrolling towards the viewer, with stars and
+    // a glow in the sky. The terrain is filled with the background and drawn
+    // back to front, so near peaks hide what is behind them. Wires in the theme's blue (the left
+    // button colour), sky in its accent colour. Stateless like the
     // starfield: the heights hash from world coordinates and everything else
     // comes from the clock. Kept dim so the text stays the brightest thing.
     static void grid(Gfx& g, const Palette& p) {
@@ -971,21 +982,6 @@ private:
         g.gradient({0, (int)hy - 220, (int)W, 220}, withAlpha(sky, 0), withAlpha(sky, 0), withAlpha(sky, alpha(46)),
                    withAlpha(sky, alpha(46)));
 
-        // Sun: rows of a disc on the horizon, from the caps colour (warmed
-        // with the accent, so it doesn't turn brown when dimmed) at the top to
-        // the accent at the bottom; its lower part is cut into slices whose
-        // gaps widen downwards and drift slowly down.
-        const float r = 150, sunCy = hy - 40, top = sunCy - r;
-        for (int y = (int)top; y < (int)hy; y += 2) {
-            const float rel = (y - top) / (hy - top);  // 0 top .. 1 horizon
-            if (rel > 0.45f) {
-                const float gap = (rel - 0.45f) / 0.55f * 10.0f, period = 15.0f;
-                if (std::fmod(hy - y + t * 6.0f, period) < gap) continue;
-            }
-            const float dy = sunCy - y, half = std::sqrt(std::max(0.0f, r * r - dy * dy));
-            const Color c = mix(mix(p.caps, sky, 0.35f), sky, rel);
-            g.fill({(int)(cx - half), y, (int)(2 * half), 2}, withAlpha(c, alpha(120 - 30 * rel)));
-        }
         g.fill({0, (int)hy, (int)W, 2}, withAlpha(sky, alpha(110)));
 
         // Terrain: a grid of columns (x) by rows (z) in world units, the
