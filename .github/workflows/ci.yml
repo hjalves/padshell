@@ -59,8 +59,11 @@ jobs:
     container: docker.io/devkitpro/devkita64:latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # tags, for the version shown in the app
       - name: Build .nro
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           /opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-cmake -S . -B build-switch -DCMAKE_BUILD_TYPE=Release -DPADSHELL_WERROR=ON
           cmake --build build-switch -j"$(nproc)"
       - uses: actions/upload-artifact@v7

@@ -4,6 +4,7 @@
 
 #include "platform.h"
 #include "skin.h"
+#include "version.h"
 
 void Shell::add(std::unique_ptr<App> app) {
     apps_.push_back(std::move(app));
@@ -77,7 +78,7 @@ std::vector<std::string> Shell::launcherItems() const {
             std::string state = "off";
             if (listener_) state = address_.empty() ? "on" : "on \xC2\xB7 " + address_;
             else if (skins::nxlinkListen()) state = "on \xC2\xB7 not listening";
-            return {"nxlink listener: " + state};
+            return {"nxlink listener: " + state, "version: " PADSHELL_VERSION};
         }
         case Page::Apps: break;
     }

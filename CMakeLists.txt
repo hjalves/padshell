@@ -54,6 +54,14 @@ add_executable(padshell
 target_compile_options(padshell PRIVATE ${PADSHELL_WARNINGS})
 target_link_libraries(padshell PRIVATE ZLIB::ZLIB)
 
+# The version shown in the settings, from `git describe` at build time.
+add_custom_target(padshell_version
+  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_CURRENT_SOURCE_DIR} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/generated/version.h
+          -DFALLBACK=${PROJECT_VERSION} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.cmake
+  BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/generated/version.h)
+add_dependencies(padshell padshell_version)
+target_include_directories(padshell PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+
 if(NINTENDO_SWITCH)
   # The IMPORTED_TARGET doesn't carry the --static extras; link them directly.
   target_include_directories(padshell PRIVATE ${SDL_STATIC_INCLUDE_DIRS})

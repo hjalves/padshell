@@ -12,9 +12,11 @@
 #include "platform.h"
 #include "shell.h"
 #include "skin.h"
+#include "version.h"
 
-int main(int, char**) {
+int main(int argc, char** argv) {
     platform::init();
+    SDL_Log("padshell %s, started from %s", PADSHELL_VERSION, argc > 0 && argv[0] ? argv[0] : "?");
     platform::refreshHbmenuCopy();
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0 || TTF_Init() != 0) {
