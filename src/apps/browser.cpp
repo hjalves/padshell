@@ -120,7 +120,7 @@ std::string BrowserApp::homePage() const {
     if (bookmarks_.empty()) s += "No bookmarks yet. Press + on a page to add one.\n";
     for (auto& [url, title] : bookmarks_) s += "=> " + url + " " + title + "\n";
     s += "\n## Controls\n";
-    s += std::string("* D-pad up/down: move between links; ") + btnLabel(kConfirm) + ": open; " + btnLabel(kBack) + ": back\n";
+    s += std::string("* D-pad up/down: move between links; ") + btnLabel(confirmBtn()) + ": open; " + btnLabel(backBtn()) + ": back\n";
     s += "* Sticks: scroll. D-pad left/right: page up/down. L/R: back/forward\n";
     s += std::string("* ") + btnLabel(West) + ": go to an address. " + btnLabel(North) + ": home (this page)\n";
     s += "* +: menu (bookmark, reload, address). -: switch apps\n";
@@ -456,7 +456,7 @@ void BrowserApp::updateIdentityMenu(const Gamepad& pad, Shell& shell) {
     const auto items = identityItems();
     const auto names = ids_.names();
     const int n = (int)items.size();
-    if (pad.hit(Plus) || pad.hit(kBack)) {
+    if (pad.hit(Plus) || pad.hit(backBtn())) {
         if (menu_ == Menu::IdentityDelete) {  // back to the identity menu, on the same identity
             openMenu(Menu::Identity);
             menuSel_ = (int)(std::find(names.begin(), names.end(), idTarget_) - names.begin());
@@ -487,7 +487,7 @@ void BrowserApp::updateIdentityMenu(const Gamepad& pad, Shell& shell) {
         return;
     }
 
-    if (!pad.hit(kConfirm)) return;
+    if (!pad.hit(confirmBtn())) return;
     const Menu which = menu_;
     const std::string choice = items[menuSel_];
     menu_ = Menu::None;
@@ -597,13 +597,13 @@ void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
     }
     const auto items = menuItems();
     const int n = (int)items.size();
-    if (pad.hit(Plus) || pad.hit(kBack)) {
+    if (pad.hit(Plus) || pad.hit(backBtn())) {
         menu_ = Menu::None;
         return;
     }
     if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
     if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
-    if (!pad.hit(kConfirm)) return;
+    if (!pad.hit(confirmBtn())) return;
     const std::string choice = items[menuSel_];
     menu_ = Menu::None;
     if (choice == "identity") openIdentityMenu();
@@ -662,13 +662,13 @@ void BrowserApp::update(const Gamepad& pad, Shell& shell) {
         openMenu(Menu::Page);
         return;
     }
-    if (pad.hit(kBack)) {
+    if (pad.hit(backBtn())) {
         if (fetcher_.busy()) fetcher_.cancel();
         else back();
     }
     if (pad.hit(L)) back();
     if (pad.hit(R)) forward();
-    if (pad.hit(kConfirm)) openSelected();
+    if (pad.hit(confirmBtn())) openSelected();
     if (pad.hit(West)) {
         mode_ = Mode::Address;
         prompt_ = "Go to address:";

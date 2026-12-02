@@ -27,12 +27,17 @@ commit. Tags on the right show caps and the current mode.
 
 ## Settings: theme, font and starfield
 
-Press − and choose *settings*. It has three lines: the colour **theme**, the
-**font**, and the moving **starfield** (on/off), each independent of the
-others. Highlight one and press A, or D-pad left/right, to change it while
+Press − and choose *settings*. It has four lines: the colour **theme**, the
+**font**, the moving **starfield** (on/off), and the **buttons** layout,
+each independent of the others. Highlight one and press A, or D-pad left/right, to change it while
 the menu stays open as a preview; B goes back. They are saved in
 `settings.ini` next to the notes (`theme=sunset`, `font=space-mono`,
-`starfield=on`).
+`starfield=on`, `buttons=auto`).
+
+**Buttons** picks where confirm (A) and back (B) are and which labels the
+hints show: *nintendo* (A on the right), *xbox* (A at the bottom), or *auto*,
+which follows the controller (see Desktop testing; the Switch is always
+nintendo) and shows what it picked. Typing is by button position either way.
 
 The starfield draws stars drifting slowly towards you behind the text,
 with any theme (on the light *day* theme they are dark specks).
@@ -135,8 +140,8 @@ press of L).
 **Commands (hold ZR):** A newline, B backspace, Y delete the word before
 the cursor, X delete the current line, and the D-pad moves the cursor (it
 auto-repeats while held). Newline and backspace follow each controller's
-confirm and back buttons, so on desktop with an Xbox pad they are A (bottom)
-and B (right). Deletion grows around the face buttons: B a character, Y a
+confirm and back buttons, so with an Xbox-style pad on desktop they are A
+(bottom) and B (right). Deletion grows around the face buttons: B a character, Y a
 word (with the spaces after it), X a line.
 Deleting on the last line is the spec's "delete the last segment"
 (`first\nsecond` → `first`, `first\n` → `first`, a single line is
@@ -156,8 +161,13 @@ line and column. The editor works on
 On desktop the keyboard acts as a gamepad, for testing without a controller:
 `I/L/K/J` top/right/bottom/left face button, arrows D-pad, `Q/E` L/R, `Z/C`
 ZL/ZR, `Return` +, `Tab` −, `Esc` quit. `tools/xdo_type.py "text"` types a
-string through it with xdotool. On-screen labels follow the platform (Xbox
-labels on desktop).
+string through it with xdotool.
+
+On desktop, with the *buttons* setting on *auto*, confirm/back and the
+on-screen labels follow the controller in use: Switch Pro Controllers and Joy-Cons (and pads in a Switch mode, such as
+8BitDo's) get the Nintendo layout, A on the right; every other pad, and the
+keyboard, gets the Xbox layout, A at the bottom. Typing is by button position
+either way.
 
 ## Gemini browser
 

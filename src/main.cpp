@@ -48,6 +48,7 @@ int main(int, char**) {
                 case SDL_QUIT: shell.quit(); break;
                 case SDL_CONTROLLERDEVICEADDED: platform::onControllerAdded(e.cdevice.which); break;
                 case SDL_CONTROLLERDEVICEREMOVED: platform::onControllerRemoved(e.cdevice.which); break;
+                case SDL_CONTROLLERBUTTONDOWN: platform::onControllerButton(e.cbutton.which); break;
 #ifndef __SWITCH__
                 case SDL_KEYDOWN:
                     if (e.key.keysym.sym == SDLK_ESCAPE) shell.quit();

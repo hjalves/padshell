@@ -108,8 +108,8 @@ public:
             x += 4 + g.draw(sf, x + 4, y0 + (s - sf.lineH()) / 2, what, P.text) + 24;
         };
         hint({DUp, DDown}, "navigate");
-        hint({kConfirm}, "select");
-        hint({kBack}, "cancel");
+        hint({confirmBtn()}, "select");
+        hint({backBtn()}, "cancel");
         for (const auto& [b, what] : extra) hint({b}, what);
         tag(g, sf, Gfx::W - kM - 70, y0, s, "menu", P.text, P.bg);
     }
@@ -366,8 +366,8 @@ private:
             x += 6 + g.draw(f, x + 6, y + (s - f.lineH()) / 2, what, P.text) + 22;
         };
         hint({DUp, DDown}, "links");
-        hint({kConfirm}, "open");
-        hint({kBack}, v.loading ? "stop" : "back");
+        hint({confirmBtn()}, "open");
+        hint({backBtn()}, v.loading ? "stop" : "back");
         hint({West}, "address");
         hint({North}, "home");
         Font& tf = g.font(P.bold, 18);
@@ -410,7 +410,7 @@ private:
         Font& hf = g.font(P.mono, 18);
         const std::string zr = std::string(btnLabel(ZR)) + " + ";
         std::string hint = "+  send      " + zr + "+  cancel";
-        if (v.multiline) hint += std::string("      ") + zr + btnLabel(kConfirm) + "  new line";
+        if (v.multiline) hint += std::string("      ") + zr + btnLabel(confirmBtn()) + "  new line";
         g.draw(hf, r.x, y, hint, P.muted);
         if (v.requestBytes >= 0) {  // the request's size against the protocol limit
             const std::string n = std::to_string(v.requestBytes) + " / " + std::to_string(v.maxRequestBytes) + " bytes";
@@ -514,11 +514,20 @@ private:
 
 int wrap(int i, int n) { return ((i % n) + n) % n; }
 
+const char* choiceId(PadLayoutChoice c) {
+    switch (c) {
+        case PadLayoutChoice::Xbox: return "xbox";
+        case PadLayoutChoice::Nintendo: return "nintendo";
+        case PadLayoutChoice::Auto: break;
+    }
+    return "auto";
+}
+
 void save() {
     if (g_settingsPath.empty()) return;
     if (FILE* f = std::fopen(g_settingsPath.c_str(), "w")) {
-        std::fprintf(f, "theme=%s\nfont=%s\nstarfield=%s\n", kThemes[g_theme].name, kFonts[g_font].id,
-                     g_starfield ? "on" : "off");
+        std::fprintf(f, "theme=%s\nfont=%s\nstarfield=%s\nbuttons=%s\n", kThemes[g_theme].name, kFonts[g_font].id,
+                     g_starfield ? "on" : "off", choiceId(padLayoutChoice()));
         std::fclose(f);
     }
 }
@@ -553,6 +562,17 @@ void selectFont(int i) { g_font = wrap(i, kFontCount); save(); }
 bool starfield() { return g_starfield; }
 void setStarfield(bool on) { g_starfield = on; save(); }
 
+std::string buttonsName() {
+    const PadLayoutChoice c = padLayoutChoice();
+    if (c != PadLayoutChoice::Auto) return choiceId(c);
+    return std::string("auto (") + (detectedPadLayout() == PadLayout::Nintendo ? "nintendo" : "xbox") + ")";
+}
+
+void cycleButtons(int step) {
+    setPadLayoutChoice((PadLayoutChoice)wrap((int)padLayoutChoice() + step, 3));
+    save();
+}
+
 void loadSettings(const std::string& path) {
     g_settingsPath = path;
     FILE* f = std::fopen(path.c_str(), "r");
@@ -569,6 +589,9 @@ void loadSettings(const std::string& path) {
             }
         } else if (std::strncmp(line, "starfield=", 10) == 0) {
             g_starfield = std::strcmp(line + 10, "on") == 0;
+        } else if (std::strncmp(line, "buttons=", 8) == 0) {
+            for (PadLayoutChoice c : {PadLayoutChoice::Auto, PadLayoutChoice::Xbox, PadLayoutChoice::Nintendo})
+                if (std::strcmp(line + 8, choiceId(c)) == 0) setPadLayoutChoice(c);
         } else if (std::strncmp(line, "font=", 5) == 0) {
             if (int i = findFont(line + 5); i >= 0) g_font = i;
         }

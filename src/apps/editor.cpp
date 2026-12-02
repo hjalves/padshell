@@ -76,10 +76,10 @@ void EditorApp::update(const Gamepad& pad, Shell& shell) {
 
 void EditorApp::updateMenu(const Gamepad& pad, Shell& shell) {
     const int n = (int)kMenuItems.size();
-    if (pad.hit(Plus) || pad.hit(kBack)) { menu_ = false; return; }
+    if (pad.hit(Plus) || pad.hit(backBtn())) { menu_ = false; return; }
     if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
     if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
-    if (!pad.hit(kConfirm)) return;
+    if (!pad.hit(confirmBtn())) return;
     menu_ = false;
     switch (menuSel_) {
         case 0: save(&shell); break;

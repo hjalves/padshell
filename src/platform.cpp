@@ -137,12 +137,44 @@ std::string dataDir() {
     return dir;
 }
 
+namespace {
+
+// Desktop only: Nintendo-made pads (or pads in a Nintendo mode, like 8BitDo's
+// Switch mode) print A on the right, so they get Nintendo confirm/back and
+// labels. The Switch build keeps its fixed Nintendo layout.
+void followLayoutOf(SDL_GameController* c) {
+#ifndef __SWITCH__
+    PadLayout l = PadLayout::Xbox;
+    if (c) {
+        switch (SDL_GameControllerGetType(c)) {
+            case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO:
+            case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+            case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+            case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+                l = PadLayout::Nintendo;
+                break;
+            default: break;
+        }
+    }
+    setDetectedPadLayout(l);
+#else
+    (void)c;
+#endif
+}
+
+}  // namespace
+
 void onControllerAdded(int deviceIndex) {
     if (!SDL_IsGameController(deviceIndex)) return;
     if (SDL_GameController* c = SDL_GameControllerOpen(deviceIndex)) {
         SDL_Log("controller: %s", SDL_GameControllerName(c));
         g_pads.push_back(c);
+        followLayoutOf(c);
     }
+}
+
+void onControllerButton(SDL_JoystickID id) {
+    if (SDL_GameController* c = SDL_GameControllerFromInstanceID(id)) followLayoutOf(c);
 }
 
 void onControllerRemoved(SDL_JoystickID id) {
@@ -152,6 +184,7 @@ void onControllerRemoved(SDL_JoystickID id) {
     if (it != g_pads.end()) {
         SDL_GameControllerClose(*it);
         g_pads.erase(it);
+        followLayoutOf(g_pads.empty() ? nullptr : g_pads.back());
     }
 }
 

@@ -29,7 +29,7 @@ void Shell::switchTo(int index) {
 std::vector<std::string> Shell::launcherItems() const {
     if (settings_)
         return {"theme: " + skins::themeName(skins::themeIndex()), "font: " + skins::fontName(skins::fontIndex()),
-                std::string("starfield: ") + (skins::starfield() ? "on" : "off")};
+                std::string("starfield: ") + (skins::starfield() ? "on" : "off"), "buttons: " + skins::buttonsName()};
     std::vector<std::string> items;
     for (const auto& a : apps_) items.push_back(a->heading());
     items.push_back("settings");
@@ -52,27 +52,28 @@ void Shell::update(const Gamepad& pad) {
     if (settings_) {
         // Settings: each line cycles in place (A or left/right) so the change
         // previews behind the menu; B returns to the launcher.
-        const int n = 3;
+        const int n = 4;
         if (pad.rep(DUp)) sel_ = (sel_ + n - 1) % n;
         if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
-        if (pad.hit(kBack)) {
+        if (pad.hit(backBtn())) {
             settings_ = false;
             sel_ = (int)apps_.size();  // back on "settings"
             return;
         }
-        int step = (pad.hit(kConfirm) || pad.rep(DRight)) ? 1 : pad.rep(DLeft) ? -1 : 0;
+        int step = (pad.hit(confirmBtn()) || pad.rep(DRight)) ? 1 : pad.rep(DLeft) ? -1 : 0;
         if (!step) return;
         if (sel_ == 0) skins::selectTheme(skins::themeIndex() + step);
         if (sel_ == 1) skins::selectFont(skins::fontIndex() + step);
         if (sel_ == 2) skins::setStarfield(!skins::starfield());
+        if (sel_ == 3) skins::cycleButtons(step);
         return;
     }
     // Launcher: apps, then "settings" and "quit".
     const int n = (int)apps_.size() + 2, settingsItem = n - 2, quitItem = n - 1;
     if (pad.rep(DUp)) sel_ = (sel_ + n - 1) % n;
     if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
-    if (pad.hit(kBack)) launcher_ = false;
-    if (!pad.hit(kConfirm)) return;
+    if (pad.hit(backBtn())) launcher_ = false;
+    if (!pad.hit(confirmBtn())) return;
     if (sel_ == settingsItem) {
         settings_ = true;
         sel_ = 0;

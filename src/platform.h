@@ -24,5 +24,8 @@ std::string dataDir();                          // writable, created on demand
 void samplePad(uint32_t& held, float& lx, float& ly, float& rx, float& ry);
 void onControllerAdded(int deviceIndex);
 void onControllerRemoved(SDL_JoystickID id);
+// A pad's button went down: the confirm/back layout and button labels follow
+// the controller in use (see PadLayout in pad.h).
+void onControllerButton(SDL_JoystickID id);
 
 }  // namespace platform

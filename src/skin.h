@@ -108,6 +108,9 @@ std::string fontName(int i);
 void selectFont(int i);
 bool starfield();  // moving starfield behind any theme
 void setStarfield(bool on);
+// Button layout (see PadLayoutChoice in pad.h): auto, xbox or nintendo.
+std::string buttonsName();  // e.g. "auto (nintendo)"
+void cycleButtons(int step);
 void loadSettings(const std::string& path);
 
 // --- helpers shared by skins ---

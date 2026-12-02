@@ -215,14 +215,14 @@ static void testMultiTap() {
         s.press(South);
         s.hold(ZR);
         CHECK(s.out == "a" && s.tap.mode() == MultiTap::Mode::Commands);
-        s.press(kConfirm);  // newline
-        s.press(kBack);     // backspace
+        s.press(confirmBtn());  // newline
+        s.press(backBtn());     // backspace
         s.press(West);      // delete word
         s.press(North);     // delete line
         s.press(DUp);       // D-pad moves the cursor while ZR is held
         CHECK(s.out == "a\n<BS><DW><DL><U>");
         s.hold(ZL);         // both triggers: commands win
-        s.press(kConfirm);
+        s.press(confirmBtn());
         CHECK(s.out == "a\n<BS><DW><DL><U>\n");
     }
     {   // R: space in one press; it commits the pending character first, so
@@ -280,16 +280,16 @@ static void testTextInput() {
         return r;
     };
     in.set("ab");
-    CHECK(chord(kBack) == TextInput::Result::None && in.text() == "a");
-    CHECK(chord(kBack) == TextInput::Result::None && in.text() == "");
-    CHECK(chord(kBack) == TextInput::Result::Cancel);
+    CHECK(chord(backBtn()) == TextInput::Result::None && in.text() == "a");
+    CHECK(chord(backBtn()) == TextInput::Result::None && in.text() == "");
+    CHECK(chord(backBtn()) == TextInput::Result::Cancel);
     in.set("go");
-    CHECK(chord(kConfirm) == TextInput::Result::Submit && in.text() == "go");
+    CHECK(chord(confirmBtn()) == TextInput::Result::Submit && in.text() == "go");
 
     // Multi-line (Gemini status 10): newline inserts a line break instead,
     // the D-pad moves between lines and delete-line removes one line.
     in.set("ab", true);
-    CHECK(chord(kConfirm) == TextInput::Result::None && in.text() == "ab\n");
+    CHECK(chord(confirmBtn()) == TextInput::Result::None && in.text() == "ab\n");
     frame(South);
     frame(0);
     in.flush();
@@ -297,7 +297,7 @@ static void testTextInput() {
     chord(DUp);
     CHECK(chord(North) == TextInput::Result::None && in.text() == "a");
     CHECK(chord(North) == TextInput::Result::None && in.text() == "");
-    CHECK(chord(kBack) == TextInput::Result::Cancel);
+    CHECK(chord(backBtn()) == TextInput::Result::Cancel);
 }
 
 // Encodes a w x h surface (left half red, right half blue) as PNG or JPEG.
@@ -630,10 +630,47 @@ static void testGemtext() {
     CHECK(lines[11].kind == L::Text && lines[11].text == "after");
 }
 
+// Nintendo pads put A on the right: confirm/back, the ZR newline/backspace
+// commands and the on-screen labels all follow the active layout.
+static void testPadLayout() {
+    const PadLayout savedDetected = detectedPadLayout();
+    const PadLayoutChoice savedChoice = padLayoutChoice();
+    setPadLayoutChoice(PadLayoutChoice::Auto);
+    setDetectedPadLayout(PadLayout::Xbox);
+    CHECK(confirmBtn() == South && backBtn() == East);
+    CHECK(std::string(btnLabel(South)) == "A" && std::string(btnLabel(North)) == "Y");
+    CHECK(MultiTap::commands()[0].button == South && MultiTap::commands()[1].button == East);
+
+    setDetectedPadLayout(PadLayout::Nintendo);
+    CHECK(confirmBtn() == East && backBtn() == South);
+    CHECK(std::string(btnLabel(East)) == "A" && std::string(btnLabel(North)) == "X");
+    CHECK(std::string(btnLabel(ZR)) == "ZR");
+    CHECK(MultiTap::commands()[0].button == East && MultiTap::commands()[1].button == South);
+    {   // ZR + right button is a newline, ZR + bottom a backspace.
+        Sim s;
+        s.press(South);
+        s.hold(ZR);
+        s.press(East);
+        s.press(South);
+        CHECK(s.out == "a\n<BS>");
+    }
+
+    // The settings choice overrides what was detected, either way.
+    setPadLayoutChoice(PadLayoutChoice::Xbox);
+    CHECK(padLayout() == PadLayout::Xbox && confirmBtn() == South);
+    setDetectedPadLayout(PadLayout::Xbox);
+    setPadLayoutChoice(PadLayoutChoice::Nintendo);
+    CHECK(padLayout() == PadLayout::Nintendo && confirmBtn() == East);
+
+    setDetectedPadLayout(savedDetected);
+    setPadLayoutChoice(savedChoice);
+}
+
 int main() {
     testBuffer();
     testTracker();
     testMultiTap();
+    testPadLayout();
     testDeleteWord();
     testTextInput();
     testDeleteLastLine();

@@ -39,36 +39,60 @@ struct Gamepad {
     bool rep(Btn b) const { return repeat & b; }
 };
 
-// Menus confirm with the A button and cancel with B, wherever the platform
-// prints them: A is the right button on Switch, the bottom one on Xbox pads.
+// Which convention the face buttons follow. Nintendo pads print A on the
+// right and B at the bottom, Xbox pads the other way round; menus confirm with
+// whichever button is labelled A and on-screen hints show the printed labels.
+// The settings choose it ("buttons": auto, xbox or nintendo). On auto it
+// follows the controller: the Switch build is always Nintendo; on desktop the
+// platform layer detects it from the controller last connected or used
+// (Switch Pro and Joy-Con are Nintendo, everything else, the keyboard
+// included, is Xbox).
+enum class PadLayout { Xbox, Nintendo };
+enum class PadLayoutChoice { Auto, Xbox, Nintendo };
+
+inline PadLayout& detectedPadLayoutRef() {
 #ifdef __SWITCH__
-constexpr Btn kConfirm = East, kBack = South;
+    static PadLayout l = PadLayout::Nintendo;
 #else
-constexpr Btn kConfirm = South, kBack = East;
+    static PadLayout l = PadLayout::Xbox;
 #endif
+    return l;
+}
+inline PadLayoutChoice& padLayoutChoiceRef() {
+    static PadLayoutChoice c = PadLayoutChoice::Auto;
+    return c;
+}
+inline PadLayout detectedPadLayout() { return detectedPadLayoutRef(); }
+inline void setDetectedPadLayout(PadLayout l) { detectedPadLayoutRef() = l; }
+inline PadLayoutChoice padLayoutChoice() { return padLayoutChoiceRef(); }
+inline void setPadLayoutChoice(PadLayoutChoice c) { padLayoutChoiceRef() = c; }
+// The layout in effect: the user's choice, or the detected one on auto.
+inline PadLayout padLayout() {
+    switch (padLayoutChoice()) {
+        case PadLayoutChoice::Xbox: return PadLayout::Xbox;
+        case PadLayoutChoice::Nintendo: return PadLayout::Nintendo;
+        case PadLayoutChoice::Auto: break;
+    }
+    return detectedPadLayout();
+}
+
+// Menus confirm with the A button and cancel with B, wherever the controller
+// prints them: A is the right button on Nintendo pads, the bottom one on Xbox.
+inline Btn confirmBtn() { return padLayout() == PadLayout::Nintendo ? East : South; }
+inline Btn backBtn() { return padLayout() == PadLayout::Nintendo ? South : East; }
 
 // The label printed on the button in each position, for on-screen hints.
 inline const char* btnLabel(Btn b) {
+    const bool nintendo = padLayout() == PadLayout::Nintendo;
     switch (b) {
-#ifdef __SWITCH__
-        case North: return "X";
-        case East: return "A";
-        case South: return "B";
-        case West: return "Y";
-        case L: return "L";
-        case R: return "R";
-        case ZL: return "ZL";
-        case ZR: return "ZR";
-#else
-        case North: return "Y";
-        case East: return "B";
-        case South: return "A";
-        case West: return "X";
-        case L: return "LB";
-        case R: return "RB";
-        case ZL: return "LT";
-        case ZR: return "RT";
-#endif
+        case North: return nintendo ? "X" : "Y";
+        case East: return nintendo ? "A" : "B";
+        case South: return nintendo ? "B" : "A";
+        case West: return nintendo ? "Y" : "X";
+        case L: return nintendo ? "L" : "LB";
+        case R: return nintendo ? "R" : "RB";
+        case ZL: return nintendo ? "ZL" : "LT";
+        case ZR: return nintendo ? "ZR" : "RT";
         case Plus: return "+";
         case Minus: return "-";
         case DUp: return "\u2191";
