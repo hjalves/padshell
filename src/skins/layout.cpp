@@ -23,8 +23,8 @@ using namespace fam;
 
 // Margins, both settings. The top margin places the top bar's text row; the
 // badges row sits as far up from the bottom, so the two move together.
-constexpr int kSideMargins[] = {32, 48, 64, 96, 128};  // wider and the status line runs out of room
-constexpr int kTopMargins[] = {26, 42, 58, 74, 90};
+constexpr int kSideMargins[] = {8, 16, 24, 32, 48, 64, 96, 128};  // wider and the status line runs out of room
+constexpr int kTopMargins[] = {10, 18, 26, 42, 58, 74, 90};
 int g_sideMargin = 64, g_topMargin = 42;  // defaults: just inside a TV's safe area
 
 int mx() { return g_sideMargin; }                        // side margin
