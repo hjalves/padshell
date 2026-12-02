@@ -28,11 +28,12 @@ commit. Tags on the right show caps and the current mode.
 ## Settings
 
 Press − and choose *settings*. It has six lines: the colour **theme**, the
-**font**, the moving **starfield** (on/off), the **buttons** layout, the
+**font**, the moving **background** (none, starfield or grid), the **buttons** layout, the
 **letters** layout and the **commit delay**, each independent of the others. Highlight one and press A, or D-pad left/right, to change it while
 the menu stays open as a preview; B goes back. They are saved in
 `settings.ini` next to the notes (`theme=sunset`, `font=space-mono`,
-`starfield=on`, `buttons=auto`, `letters=abc`, `commit=1000`).
+`background=grid`, `buttons=auto`, `letters=abc`, `commit=1000`; an older
+`starfield=on` still loads as the starfield).
 
 **Buttons** picks where confirm (A) and back (B) are and which labels the
 hints show: *nintendo* (A on the right), *xbox* (A at the bottom), or *auto*,
@@ -44,8 +45,14 @@ phone-keypad order, or *fast*, grouped by how often letters are used.
 **Commit delay** is how long a previewed character waits before it is
 committed: 500, 600, 800, 1000 (default), 1200 or 1500 ms.
 
-The starfield draws stars drifting slowly towards you behind the text,
-with any theme (on the light *day* theme they are dark specks).
+Both backgrounds work with any theme and stay dim behind the text. The
+**starfield** draws stars drifting slowly towards you (on the light *day*
+theme they are dark specks). The **grid** is a retro wireframe landscape: a
+flat grid road through a valley of random wireframe mountains, scrolling
+towards you, with mountains rising out of the horizon as they come. Near
+peaks hide what is behind them, the striped "sliced" sun included, and stars
+twinkle in a glowing sky. The wires use the theme's blue (the left button
+colour) and the sky its accent and caps colours.
 
 ![Themes](docs/styles.png)
 
@@ -70,6 +77,7 @@ with any theme (on the light *day* theme they are dark specks).
 | **ice** | Blue-black, electric periwinkle accent with cyan and mint |
 | **night** | Dim, for dark rooms: everything held at 4.8–8:1 contrast, warm white text, soft amber accent |
 | **space** | Black, white text, pale blue accent and cool colours; made for the starfield |
+| **retrowave** | Deep indigo-black, hot pink accent, cyan and sunset yellow and orange; made for the grid |
 | **day** | Light paper, darkened ink colours for text |
 
 Fonts: **Space Mono** (default), JetBrains Mono, IBM Plex Mono, Fira Mono,

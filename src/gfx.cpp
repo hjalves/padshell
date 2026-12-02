@@ -221,6 +221,10 @@ void Gfx::triangle(float x0, float y0, float x1, float y1, float x2, float y2, C
     SDL_RenderGeometry(r_, nullptr, v, 3, nullptr, 0);
 }
 
+void Gfx::geometry(const SDL_Vertex* v, int nv, const int* idx, int ni) {
+    if (nv > 0 && ni > 0) SDL_RenderGeometry(r_, nullptr, v, nv, idx, ni);
+}
+
 void Gfx::arrow(float cx, float cy, float s, Dir d, Color c) {
     float h = s / 2;
     switch (d) {

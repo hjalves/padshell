@@ -3,13 +3,15 @@
 // their groups, the pending character's cycle, mode tags and a commit timer;
 // plus the Gemini page view.
 //
-// It is the only layout. The colour theme, the font and the starfield are
+// It is the only layout. The colour theme, the font and the background are
 // chosen independently (app menu > settings, saved in settings.ini); the
 // tables and the settings live at the bottom of this file.
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 #include "../image.h"
 #include "../utf8.h"
@@ -30,7 +32,7 @@ const Theme kThemes[] = {
     {"ember", themes::ember},   {"midnight", themes::midnight}, {"moon", themes::moon},     {"ocean", themes::ocean},
     {"carbon", themes::carbon}, {"neon", themes::neon},         {"cyber", themes::cyber},
     {"vapor", themes::vapor},   {"ice", themes::ice},           {"night", themes::night},
-    {"space", themes::space},       {"day", themes::day},
+    {"space", themes::space},   {"retrowave", themes::retrowave}, {"day", themes::day},
 };
 struct FontPair { const char* id; const char* name; const char* regular; const char* bold; };
 const FontPair kFonts[] = {
@@ -46,7 +48,11 @@ constexpr int kFontCount = sizeof kFonts / sizeof *kFonts;
 
 // Current choices (defaults: sunset, Space Mono) and where they are saved.
 int g_theme = 0, g_font = 0;
-bool g_starfield = false;  // moving starfield behind any theme
+// Moving background behind any theme: none, the starfield or the retro grid.
+enum class Background { None, Starfield, Grid };
+constexpr const char* kBackgroundIds[] = {"none", "starfield", "grid"};
+constexpr int kBackgroundCount = 3;
+Background g_background = Background::None;
 std::string g_settingsPath;
 
 class Layout : public Skin {
@@ -56,7 +62,8 @@ public:
     Rect frame(Gfx& g, const ShellView& v) override {
         sync();
         g.clear(P.bg);
-        if (g_starfield) starfield(g, P.light);
+        if (g_background == Background::Starfield) starfield(g, P.light);
+        if (g_background == Background::Grid) grid(g, P);
         Font& brand = g.font(P.bold, 30);
         int x = kM + g.draw(brand, kM, kTopY, "padshell", ink(P.letters, P));
         g.draw(g.font(P.mono, 30), x + 16, kTopY, v.heading, P.muted);
@@ -601,6 +608,144 @@ private:
             g.fill({kM, kStatusY + 44, (int)((Gfx::W - 2 * kM) * t), 4}, buttonColor(pendingButton(v), P));
     }
 
+    // A retro wireframe landscape: a valley of random wireframe mountains
+    // around a flat grid road, scrolling towards the viewer under a striped
+    // "sliced" sun, with stars and a glow in the sky. The terrain is filled
+    // with the background and drawn back to front, so near peaks hide what is
+    // behind them (the sun included). Wires in the theme's blue (the left
+    // button colour), sky in its accent and caps colours. Stateless like the
+    // starfield: the heights hash from world coordinates and everything else
+    // comes from the clock. Kept dim so the text stays the brightest thing.
+    static void grid(Gfx& g, const Palette& p) {
+        const float t = SDL_GetTicks() / 1000.0f;
+        const float W = Gfx::W, H = Gfx::H, cx = W / 2, hy = std::round(H * 0.56f);  // horizon
+        const float k = p.light ? 0.6f : 1.0f;  // gentler on pale themes
+        auto alpha = [k](float a) { return (uint8_t)std::clamp(a * k, 0.0f, 255.0f); };
+        const Color sky = p.letters, wire = p.btn[2];
+
+        // Stars, twinkling slowly.
+        for (int i = 0; i < 90; ++i) {
+            const float sx = hash01(i, 1) * W, sy = hash01(i, 2) * (hy - 40);
+            const float tw = 0.5f + 0.5f * std::sin(t * (0.6f + hash01(i, 3)) + 6.3f * hash01(i, 4));
+            const Color c = p.light ? Color{60, 64, 80, 255} : Color{235, 230, 255, 255};
+            const int size = hash01(i, 5) > 0.85f ? 2 : 1;
+            g.fill({(int)sx, (int)sy, size, size}, withAlpha(c, alpha(30 + 90 * tw * (sy / hy))));
+        }
+        // Sky glow down to the horizon.
+        g.gradient({0, (int)hy - 220, (int)W, 220}, withAlpha(sky, 0), withAlpha(sky, 0), withAlpha(sky, alpha(46)),
+                   withAlpha(sky, alpha(46)));
+
+        // Sun: rows of a disc on the horizon, from the caps colour (warmed
+        // with the accent, so it doesn't turn brown when dimmed) at the top to
+        // the accent at the bottom; its lower part is cut into slices whose
+        // gaps widen downwards and drift slowly down.
+        const float r = 150, sunCy = hy - 40, top = sunCy - r;
+        for (int y = (int)top; y < (int)hy; y += 2) {
+            const float rel = (y - top) / (hy - top);  // 0 top .. 1 horizon
+            if (rel > 0.45f) {
+                const float gap = (rel - 0.45f) / 0.55f * 10.0f, period = 15.0f;
+                if (std::fmod(hy - y + t * 6.0f, period) < gap) continue;
+            }
+            const float dy = sunCy - y, half = std::sqrt(std::max(0.0f, r * r - dy * dy));
+            const Color c = mix(mix(p.caps, sky, 0.35f), sky, rel);
+            g.fill({(int)(cx - half), y, (int)(2 * half), 2}, withAlpha(c, alpha(120 - 30 * rel)));
+        }
+        g.fill({0, (int)hy, (int)W, 2}, withAlpha(sky, alpha(110)));
+
+        // Terrain: a grid of columns (x) by rows (z) in world units, the
+        // camera 1 unit above the road. Depth z projects to
+        // (cx + x * FX / z, hy + (1 - height) * D / z): the road at z = 1 is
+        // the bottom edge, and FX > D widens the view so the far mountains
+        // reach the screen edges.
+        constexpr int kCols = 30, kRows = 30;  // columns each side, rows deep
+        constexpr float kColW = 0.6f, kRowD = 0.5f, kSpeed = 1.2f;  // world units, units/s
+        const float D = H - hy, FX = 1.6f * D, zFar = kRows * kRowD;
+        const float cam = t * kSpeed;            // camera's distance travelled
+        const int row0 = (int)std::floor(cam / kRowD);
+        auto height = [](int col, int row) {
+            const float ax = std::abs(col) * kColW;
+            // Flat road in the middle, mountains rising to the sides.
+            const float valley = std::clamp((ax - 1.1f) / 2.6f, 0.0f, 1.0f);
+            if (valley <= 0) return 0.0f;
+            // Big shapes from smooth value noise, plus jagged per-vertex detail.
+            const float c = valueNoise(col / 3.0f, row / 3.0f);
+            return valley * valley * (0.2f + 3.4f * c * c + 0.6f * hash01(col, row)) * (0.7f + 0.3f * std::min(ax / 8, 1.0f));
+        };
+        struct P2 { float x, y; };
+        std::vector<P2> rowA(2 * kCols + 1), rowB(2 * kCols + 1);  // far, near
+        auto project = [&](int i, std::vector<P2>& out) {  // row i (0 nearest) into out
+            const int row = row0 + i;
+            const float z = row * kRowD - cam + 0.55f;
+            // Mountains rise out of the horizon over the last few rows instead
+            // of popping up as each new row arrives.
+            const float rise = std::clamp((zFar - z) / 4.0f, 0.0f, 1.0f);
+            for (int c = -kCols; c <= kCols; ++c)
+                out[c + kCols] = {cx + c * kColW * FX / z, hy + (1.0f - rise * height(c, row)) * D / z};
+            return z;
+        };
+        std::vector<SDL_Vertex> v;
+        std::vector<int> idx;
+        const SDL_Color fill{p.bg.r, p.bg.g, p.bg.b, 255};
+        auto quad = [&](P2 a, P2 b, P2 c, P2 d, SDL_Color ca, SDL_Color cb) {  // a,b far; c,d near
+            const int n = (int)v.size();
+            v.push_back({{a.x, a.y}, ca, {0, 0}});
+            v.push_back({{b.x, b.y}, ca, {0, 0}});
+            v.push_back({{c.x, c.y}, cb, {0, 0}});
+            v.push_back({{d.x, d.y}, cb, {0, 0}});
+            for (int q : {0, 1, 2, 0, 2, 3}) idx.push_back(n + q);
+        };
+        auto line = [&](P2 a, P2 b, float w, SDL_Color ca, SDL_Color cb) {
+            const float dx = b.x - a.x, dy = b.y - a.y, len = std::sqrt(dx * dx + dy * dy);
+            if (len < 0.5f) return;
+            const float nx = -dy / len * w / 2, ny = dx / len * w / 2;
+            quad({a.x + nx, a.y + ny}, {a.x - nx, a.y - ny}, {b.x - nx, b.y - ny}, {b.x + nx, b.y + ny}, ca, cb);
+        };
+        auto wireAt = [&](float z) {  // fades into the distance
+            const float near = std::clamp(1.0f - z / zFar, 0.0f, 1.0f);
+            return SDL_Color{wire.r, wire.g, wire.b, alpha(150 * near * std::sqrt(near))};
+        };
+        // Strips from far to near: fill, then the far row and the lines
+        // towards the near row, so nearer terrain covers what it hides.
+        float zFarRow = project(kRows, rowA);
+        for (int i = kRows - 1; i >= 0; --i) {
+            const float zNear = project(i, rowB);
+            if (zNear < 0.2f) break;
+            v.clear();
+            idx.clear();
+            for (int c = 0; c < 2 * kCols; ++c) quad(rowA[c], rowA[c + 1], rowB[c + 1], rowB[c], fill, fill);
+            const SDL_Color cf = wireAt(zFarRow), cn = wireAt(zNear);
+            for (int c = 0; c < 2 * kCols; ++c) line(rowA[c], rowA[c + 1], 1.4f, cf, cf);
+            for (int c = 0; c <= 2 * kCols; ++c) line(rowA[c], rowB[c], 1.4f, cf, cn);
+            g.geometry(v.data(), (int)v.size(), idx.data(), (int)idx.size());
+            std::swap(rowA, rowB);
+            zFarRow = zNear;
+        }
+        // The nearest row's own line.
+        v.clear();
+        idx.clear();
+        const SDL_Color cn = wireAt(zFarRow);
+        for (int c = 0; c < 2 * kCols; ++c) line(rowA[c], rowA[c + 1], 1.6f, cn, cn);
+        g.geometry(v.data(), (int)v.size(), idx.data(), (int)idx.size());
+    }
+
+    // Deterministic hash of two integers to [0, 1).
+    static float hash01(int x, int y) {
+        uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        h ^= h >> 16;
+        return (h & 0xFFFFFF) / float(0x1000000);
+    }
+
+    // Smooth value noise in [0, 1): hashed lattice values, smoothstep-blended.
+    static float valueNoise(float x, float y) {
+        const int x0 = (int)std::floor(x), y0 = (int)std::floor(y);
+        float fx = x - x0, fy = y - y0;
+        fx = fx * fx * (3 - 2 * fx);
+        fy = fy * fy * (3 - 2 * fy);
+        const float a = hash01(x0, y0), b = hash01(x0 + 1, y0), c = hash01(x0, y0 + 1), d = hash01(x0 + 1, y0 + 1);
+        return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
+    }
+
     // Stars flying slowly towards the viewer from the centre of the screen.
     // Stateless: each star's depth is a function of the clock, wrapping back
     // to the far plane, so it needs no per-frame state. Kept small and dim so
@@ -677,8 +822,8 @@ const char* choiceId(PadLayoutChoice c) {
 void save() {
     if (g_settingsPath.empty()) return;
     if (FILE* f = std::fopen(g_settingsPath.c_str(), "w")) {
-        std::fprintf(f, "theme=%s\nfont=%s\nstarfield=%s\nbuttons=%s\nletters=%s\ncommit=%u\n", kThemes[g_theme].name,
-                     kFonts[g_font].id, g_starfield ? "on" : "off", choiceId(padLayoutChoice()),
+        std::fprintf(f, "theme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\n", kThemes[g_theme].name,
+                     kFonts[g_font].id, kBackgroundIds[(int)g_background], choiceId(padLayoutChoice()),
                      MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc",
                      (unsigned)MultiTap::commitMs());
         std::fclose(f);
@@ -712,8 +857,11 @@ int fontCount() { return kFontCount; }
 int fontIndex() { return g_font; }
 std::string fontName(int i) { return kFonts[wrap(i, kFontCount)].name; }
 void selectFont(int i) { g_font = wrap(i, kFontCount); save(); }
-bool starfield() { return g_starfield; }
-void setStarfield(bool on) { g_starfield = on; save(); }
+std::string backgroundName() { return kBackgroundIds[(int)g_background]; }
+void cycleBackground(int step) {
+    g_background = (Background)wrap((int)g_background + step, kBackgroundCount);
+    save();
+}
 
 std::string buttonsName() {
     const PadLayoutChoice c = padLayoutChoice();
@@ -760,12 +908,15 @@ void loadSettings(const std::string& path) {
         if (std::strncmp(line, "theme=", 6) == 0) {
             if (std::strcmp(line + 6, "starfield") == 0) {  // older: the starfield was a theme
                 g_theme = findTheme("space");
-                g_starfield = true;
+                g_background = Background::Starfield;
             } else if (int i = findTheme(line + 6); i >= 0) {
                 g_theme = i;
             }
-        } else if (std::strncmp(line, "starfield=", 10) == 0) {
-            g_starfield = std::strcmp(line + 10, "on") == 0;
+        } else if (std::strncmp(line, "starfield=", 10) == 0) {  // older: on/off before the grid
+            g_background = std::strcmp(line + 10, "on") == 0 ? Background::Starfield : Background::None;
+        } else if (std::strncmp(line, "background=", 11) == 0) {
+            for (int i = 0; i < kBackgroundCount; ++i)
+                if (std::strcmp(line + 11, kBackgroundIds[i]) == 0) g_background = (Background)i;
         } else if (std::strncmp(line, "buttons=", 8) == 0) {
             for (PadLayoutChoice c : {PadLayoutChoice::Auto, PadLayoutChoice::Xbox, PadLayoutChoice::Nintendo})
                 if (std::strcmp(line + 8, choiceId(c)) == 0) setPadLayoutChoice(c);

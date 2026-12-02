@@ -29,7 +29,7 @@ void Shell::switchTo(int index) {
 std::vector<std::string> Shell::launcherItems() const {
     if (settings_)
         return {"theme: " + skins::themeName(skins::themeIndex()), "font: " + skins::fontName(skins::fontIndex()),
-                std::string("starfield: ") + (skins::starfield() ? "on" : "off"), "buttons: " + skins::buttonsName(),
+                "background: " + skins::backgroundName(), "buttons: " + skins::buttonsName(),
                 "letters: " + skins::lettersName(), "commit delay: " + skins::commitName()};
     std::vector<std::string> items;
     for (const auto& a : apps_) items.push_back(a->heading());
@@ -65,7 +65,7 @@ void Shell::update(const Gamepad& pad) {
         if (!step) return;
         if (sel_ == 0) skins::selectTheme(skins::themeIndex() + step);
         if (sel_ == 1) skins::selectFont(skins::fontIndex() + step);
-        if (sel_ == 2) skins::setStarfield(!skins::starfield());
+        if (sel_ == 2) skins::cycleBackground(step);
         if (sel_ == 3) skins::cycleButtons(step);
         if (sel_ == 4) skins::cycleLetters(step);
         if (sel_ == 5) skins::cycleCommit(step);

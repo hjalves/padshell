@@ -141,11 +141,18 @@ inline const Palette night{{0, 0, 0}, {14, 12, 11}, {32, 29, 27}, {128, 120, 111
     {{58, 140, 156}, {149, 129, 35}, {207, 73, 174}, {37, 145, 74}, {46, 132, 197}, {144, 107, 209}}, false};
 
 // Deep space: pure black, white text, a pale blue accent and moon's cool
-// colours. Made for the starfield (settings), which works with any theme.
+// colours. Made for the starfield background (settings), which works with any theme.
 inline const Palette space{{0, 0, 0}, {20, 22, 30}, {44, 48, 64}, {180, 188, 205}, {255, 255, 255}, {0, 0, 0},
     {170, 215, 255}, {40, 240, 135}, {255, 75, 100}, {255, 232, 50},
     {{40, 240, 135}, {255, 75, 100}, {60, 175, 255}, {255, 232, 50}, {255, 145, 30}, {165, 130, 255}, {30, 235, 225}, {255, 85, 225}},
     {{150, 215, 255}, {255, 232, 50}, {255, 85, 225}, {40, 240, 135}, {60, 175, 255}, {175, 145, 255}}, false};
+
+// Retrowave: deep indigo-black, hot pink accent, cyan and sunset yellow and
+// orange. Made for the grid background (settings), which works with any theme.
+inline const Palette retrowave{{10, 3, 26}, {36, 12, 62}, {70, 26, 108}, {205, 175, 235}, {255, 242, 252}, {10, 3, 26},
+    {255, 46, 151}, {0, 228, 255}, {255, 64, 64}, {255, 200, 40},
+    {{50, 255, 170}, {255, 60, 96}, {40, 170, 255}, {255, 226, 60}, {255, 140, 40}, {185, 115, 255}, {0, 240, 220}, {255, 80, 225}},
+    {{0, 228, 255}, {255, 226, 60}, {255, 80, 225}, {50, 255, 170}, {255, 140, 40}, {200, 150, 255}}, false};
 
 // Red: red-black, ruby accent; edit mode is magenta to stay distinct from the accent.
 inline const Palette ruby{{10, 0, 2}, {34, 8, 12}, {66, 16, 24}, {210, 160, 165}, {255, 240, 240}, {10, 0, 2},

@@ -1,5 +1,5 @@
 // Owns the apps and the app launcher (press Minus), whose settings page
-// holds the theme, font, starfield, button layout, letter layout and
+// holds the theme, font, background, button layout, letter layout and
 // commit delay. All drawing is done by the skin.
 #pragma once
 #include <memory>

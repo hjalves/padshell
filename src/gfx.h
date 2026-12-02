@@ -89,6 +89,9 @@ public:
     // Soft disc: `inner` at the centre fading to `outer` at the radius.
     void radial(float cx, float cy, float radius, Color inner, Color outer);
     void triangle(float x0, float y0, float x1, float y1, float x2, float y2, Color c);
+    // Coloured triangles in one call (indices into the vertices, three per
+    // triangle, drawn in order), for wireframes and other many-shape drawing.
+    void geometry(const SDL_Vertex* v, int nv, const int* idx, int ni);
     // A solid arrow head of the given size centred on (cx, cy).
     void arrow(float cx, float cy, float size, Dir d, Color c);
 

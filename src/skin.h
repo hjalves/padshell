@@ -130,8 +130,9 @@ int fontCount();
 int fontIndex();
 std::string fontName(int i);
 void selectFont(int i);
-bool starfield();  // moving starfield behind any theme
-void setStarfield(bool on);
+// Moving background behind any theme: "none", "starfield" or "grid".
+std::string backgroundName();
+void cycleBackground(int step);
 // Button layout (see PadLayoutChoice in pad.h): auto, xbox or nintendo.
 std::string buttonsName();  // e.g. "auto (nintendo)"
 void cycleButtons(int step);
