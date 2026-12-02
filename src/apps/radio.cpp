@@ -14,10 +14,15 @@ std::vector<std::string> soma(const std::string& id) {
 }
 const char* kSoma = "SomaFM \xC2\xB7 listener-supported, commercial-free radio \xC2\xB7 somafm.com";
 
-// Some stations append a note to every title, e.g. "{ info: example.com}".
+// Some stations append a note or a code to every title, e.g.
+// "{ info: example.com}" or "[2mlT]".
 std::string cleanTitle(std::string t) {
     const size_t brace = t.rfind(" {");
     if (brace != std::string::npos && !t.empty() && t.back() == '}') t.erase(brace);
+    const size_t bracket = t.rfind(" [");
+    if (bracket != std::string::npos && t.size() - bracket <= 8 && t.back() == ']' &&
+        t.find(' ', bracket + 1) == std::string::npos)
+        t.erase(bracket);
     while (!t.empty() && t.back() == ' ') t.pop_back();
     return t;
 }
@@ -35,6 +40,8 @@ RadioApp::RadioApp()
            "Venice Classic Radio Italia \xC2\xB7 veniceclassicradio.eu",
            {"http://vcr2gra.ondastreaming.eu/stream1", "http://5.196.98.235/stream1",
             "http://116.202.241.212:8020/stream"}},
+          {"Lofi 24/7", "Lo-fi hip-hop beats to relax and study to, around the clock.", "Lofi 24/7 \xC2\xB7 lofi247.com",
+           {"http://usa9.fastcast4u.com/proxy/jamz?mp=/1"}},
       } {}
 
 std::string RadioApp::title() const {

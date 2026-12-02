@@ -301,13 +301,12 @@ public:
         g.draw(small, mx(), y, v.source, P.muted);
         y += 44;
 
-        // Stations: name, and the description under it.
+        // Stations: the name, and under the highlighted one its description.
         Font& name = g.font(P.bold, 32), &desc = g.font(P.mono, 20);
-        // 92 px per station, tighter when there are many.
-        const int rowH = std::min(92, (statusY() - 150 - y) / std::max(1, (int)v.stations.size()));
         const uint32_t t = SDL_GetTicks();
         for (int i = 0; i < (int)v.stations.size(); ++i) {
             const bool sel = i == v.selected, on = i == v.playing;
+            const int rowH = sel ? 92 : 54;
             if (sel) g.fill({mx() - 12, y - 8, w + 24, rowH - 8}, P.surface);
             if (on) g.fill({mx() - 12, y - 8, 6, rowH - 8}, P.letters);
             int x = mx() + 8;
@@ -319,7 +318,7 @@ public:
                     g.fill({x + 16 + b * 9, y + 30 - h, 6, h}, P.letters);
                 }
             }
-            g.draw(desc, mx() + 8, y + 44, fitWidth(desc, v.stations[i].description, w - 16), P.muted);
+            if (sel) g.draw(desc, mx() + 8, y + 44, fitWidth(desc, v.stations[i].description, w - 16), P.muted);
             y += rowH;
         }
 
