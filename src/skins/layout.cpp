@@ -1252,6 +1252,8 @@ int wrap(int i, int n) { return ((i % n) + n) % n; }
 constexpr uint32_t kCommitChoices[] = {250, 300, 400, 500, 600, 800, 1000, 1200, 1500};
 constexpr int kCommitChoiceCount = sizeof kCommitChoices / sizeof *kCommitChoices;
 
+bool g_nxlink = false;  // off by default: it accepts code from anyone on the LAN
+
 const char* choiceId(PadLayoutChoice c) {
     switch (c) {
         case PadLayoutChoice::Xbox: return "xbox";
@@ -1264,10 +1266,10 @@ const char* choiceId(PadLayoutChoice c) {
 void save() {
     if (g_settingsPath.empty()) return;
     if (FILE* f = std::fopen(g_settingsPath.c_str(), "w")) {
-        std::fprintf(f, "theme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\n",
+        std::fprintf(f, "theme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\nnxlink=%s\n",
                      kThemes[g_theme].name, kFonts[g_font].id, kBackgroundIds[(int)g_background],
                      choiceId(padLayoutChoice()), MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc",
-                     (unsigned)MultiTap::commitMs(), g_sideMargin, g_topMargin);
+                     (unsigned)MultiTap::commitMs(), g_sideMargin, g_topMargin, g_nxlink ? "on" : "off");
         std::fclose(f);
     }
 }
@@ -1349,6 +1351,12 @@ void cycleTopMargin(int step) {
     save();
 }
 
+bool nxlinkListen() { return g_nxlink; }
+void setNxlinkListen(bool on) {
+    g_nxlink = on;
+    save();
+}
+
 std::string commitName() { return std::to_string(MultiTap::commitMs()) + " ms"; }
 
 void cycleCommit(int step) {
@@ -1398,6 +1406,8 @@ void loadSettings(const std::string& path) {
         } else if (std::strncmp(line, "commit=", 7) == 0) {
             const long ms = std::strtol(line + 7, nullptr, 10);
             if (ms >= 100 && ms <= 5000) MultiTap::setCommitMs((uint32_t)ms);
+        } else if (std::strncmp(line, "nxlink=", 7) == 0) {
+            g_nxlink = std::strcmp(line + 7, "on") == 0;
         } else if (std::strncmp(line, "font=", 5) == 0) {
             if (int i = findFont(line + 5); i >= 0) g_font = i;
         }

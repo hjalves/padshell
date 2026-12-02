@@ -28,6 +28,7 @@ if(NINTENDO_SWITCH)
   set(PKG_CONFIG_ARGN --static)
 endif()
 pkg_check_modules(SDL REQUIRED IMPORTED_TARGET sdl2 SDL2_ttf SDL2_image)
+find_package(ZLIB REQUIRED)  # nxlink transfers are zlib-compressed
 
 add_executable(padshell
   src/main.cpp
@@ -36,6 +37,7 @@ add_executable(padshell
   src/multitap.cpp
   src/tutor.cpp
   src/qr.cpp
+  src/netload.cpp
   src/platform.cpp
   src/shell.cpp
   src/textbuffer.cpp
@@ -50,6 +52,7 @@ add_executable(padshell
   src/apps/tutor.cpp
 )
 target_compile_options(padshell PRIVATE ${PADSHELL_WARNINGS})
+target_link_libraries(padshell PRIVATE ZLIB::ZLIB)
 
 if(NINTENDO_SWITCH)
   # The IMPORTED_TARGET doesn't carry the --static extras; link them directly.
@@ -95,9 +98,9 @@ else()
             ${CMAKE_CURRENT_SOURCE_DIR}/romfs $<TARGET_FILE_DIR:padshell>/romfs)
 
   enable_testing()
-  add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/tutor.cpp src/qr.cpp src/skin.cpp src/gfx.cpp src/image.cpp
+  add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/tutor.cpp src/qr.cpp src/netload.cpp src/skin.cpp src/gfx.cpp src/image.cpp
     src/gemini/url.cpp src/gemini/gemtext.cpp src/gemini/identity.cpp)
-  target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL m mbedtls)
+  target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL m mbedtls ZLIB::ZLIB Threads::Threads)
   target_compile_options(padshell_tests PRIVATE ${PADSHELL_WARNINGS})
   add_test(NAME padshell_tests COMMAND padshell_tests)
 endif()

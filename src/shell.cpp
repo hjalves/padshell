@@ -2,6 +2,7 @@
 
 #include <ctime>
 
+#include "platform.h"
 #include "skin.h"
 
 void Shell::add(std::unique_ptr<App> app) {
@@ -16,7 +17,43 @@ void Shell::toast(std::string msg) {
 
 void Shell::quit() {
     if (!apps_.empty()) apps_[current_]->onLeave();
+    listener_.reset();  // joins its thread: none may outlive the app
     running_ = false;
+}
+
+void Shell::syncListener() {
+    const bool want = skins::nxlinkListen();
+    if (want == (listener_ != nullptr)) return;
+    if (!want) {
+        listener_.reset();
+        return;
+    }
+    auto l = std::make_unique<netload::Listener>(platform::netloadPath);
+    if (!l->ok()) {
+        toast("nxlink: " + l->error());
+        return;
+    }
+    listener_ = std::move(l);
+    address_ = platform::localAddress();
+}
+
+void Shell::pollListener() {
+    if (!listener_) return;
+    const netload::Progress p = listener_->progress();
+    if (p.active) {
+        const int pct = p.total ? (int)(p.done * 100 / p.total) : 0;
+        toast("receiving " + p.name + " \xC2\xB7 " + std::to_string(pct) + "%");
+    }
+    while (std::optional<netload::Event> ev = listener_->poll()) {
+        if (!ev->ok) {
+            toast("nxlink: " + ev->error);
+        } else if (platform::launchNext(ev->path, ev->args, ev->host)) {
+            quit();  // hbloader starts the new build once we exit
+            return;
+        } else {
+            toast("received " + ev->path);
+        }
+    }
 }
 
 void Shell::switchTo(int index) {
@@ -28,7 +65,7 @@ void Shell::switchTo(int index) {
 
 std::vector<std::string> Shell::launcherItems() const {
     switch (page_) {
-        case Page::Settings: return {"appearance", "input"};
+        case Page::Settings: return {"appearance", "input", "system"};
         case Page::Appearance:
             return {"theme: " + skins::themeName(skins::themeIndex()), "font: " + skins::fontName(skins::fontIndex()),
                     "background: " + skins::backgroundName(), "side margins: " + skins::sideMarginName(),
@@ -36,6 +73,12 @@ std::vector<std::string> Shell::launcherItems() const {
         case Page::Input:
             return {"buttons: " + skins::buttonsName(), "letters: " + skins::lettersName(),
                     "commit delay: " + skins::commitName()};
+        case Page::System: {
+            std::string state = "off";
+            if (listener_) state = address_.empty() ? "on" : "on \xC2\xB7 " + address_;
+            else if (skins::nxlinkListen()) state = "on \xC2\xB7 not listening";
+            return {"nxlink listener: " + state};
+        }
         case Page::Apps: break;
     }
     std::vector<std::string> items;
@@ -47,6 +90,12 @@ std::vector<std::string> Shell::launcherItems() const {
 
 void Shell::update(const Gamepad& pad) {
     pad_ = pad;
+    if (!listenerSynced_) {
+        listenerSynced_ = true;
+        syncListener();
+    }
+    pollListener();
+    if (!running_) return;
     if (pad.hit(Minus)) {
         launcher_ = !launcher_;
         page_ = Page::Apps;
@@ -66,6 +115,18 @@ void Shell::update(const Gamepad& pad) {
     if (pad.rep(DUp)) sel_ = (sel_ + n - 1) % n;
     if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
 
+    if (page_ == Page::System) {
+        if (pad.hit(backBtn())) {
+            sel_ = 2;
+            page_ = Page::Settings;
+            return;
+        }
+        if (sel_ == 0 && (pad.hit(confirmBtn()) || pad.hit(DLeft) || pad.hit(DRight))) {
+            skins::setNxlinkListen(!skins::nxlinkListen());
+            syncListener();
+        }
+        return;
+    }
     if (page_ == Page::Appearance || page_ == Page::Input) {
         // Each line cycles in place (A or left/right) so the change previews
         // behind the menu; B goes back to the settings, on this page's line.
@@ -90,14 +151,14 @@ void Shell::update(const Gamepad& pad) {
         return;
     }
     if (page_ == Page::Settings) {
-        // The two settings pages; B goes back to the launcher, on "settings".
+        // The settings pages; B goes back to the launcher, on "settings".
         if (pad.hit(backBtn())) {
             page_ = Page::Apps;
             sel_ = (int)apps_.size();
             return;
         }
         if (pad.hit(confirmBtn()) || pad.hit(DRight)) {
-            page_ = sel_ == 0 ? Page::Appearance : Page::Input;
+            page_ = sel_ == 0 ? Page::Appearance : sel_ == 1 ? Page::Input : Page::System;
             sel_ = 0;
         }
         return;
@@ -137,6 +198,7 @@ void Shell::render(Gfx& g) {
         const char* title = page_ == Page::Settings     ? "settings"
                             : page_ == Page::Appearance ? "settings \xC2\xB7 appearance"
                             : page_ == Page::Input      ? "settings \xC2\xB7 input"
+                            : page_ == Page::System     ? "settings \xC2\xB7 system"
                                                         : "apps";
         skin.menu(g, title, launcherItems(), sel_);
     }

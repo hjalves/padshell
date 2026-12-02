@@ -4,12 +4,20 @@
 
 #include <algorithm>
 #include <csignal>
+#include <cctype>
+#include <cinttypes>
 #include <cmath>
 #include <cstdlib>
 #include <vector>
 
 #ifdef __SWITCH__
+extern "C" {
+extern int __system_argc;
+extern char** __system_argv;
+}
+#include <arpa/inet.h>
 #include <dirent.h>
+#include <strings.h>
 #include <malloc.h>
 #include <switch.h>
 #include <unistd.h>
@@ -135,6 +143,97 @@ std::string dataDir() {
 #endif
     mkdirs(dir);
     return dir;
+}
+
+#ifdef __SWITCH__
+namespace {
+// "sdmc:/switch/a.nro" and "/switch/A.nro" are the same file (FAT ignores case).
+std::string fileKey(std::string p) {
+    if (p.compare(0, 5, "sdmc:") == 0) p.erase(0, 5);
+    for (char& c : p) c = (char)std::tolower((unsigned char)c);
+    return p;
+}
+}  // namespace
+#endif
+
+std::string netloadPath(const std::string& name) {
+#ifdef __SWITCH__
+    if (name.size() < 5 || strcasecmp(name.c_str() + name.size() - 4, ".nro") != 0) return "";
+    std::string path = "sdmc:/switch/" + name;
+    const std::string self = __system_argc > 0 && __system_argv[0] ? __system_argv[0] : "";
+    if (fileKey(path) == fileKey(self)) {
+        mkdirs("sdmc:/switch/padshell/netload/");
+        path = "sdmc:/switch/padshell/netload/" + name;
+    }
+    return path;
+#else
+    const std::string dir = dataDir() + "netload/";
+    mkdirs(dir);
+    return dir + name;
+#endif
+}
+
+void refreshHbmenuCopy() {
+#ifdef __SWITCH__
+    const std::string self = __system_argc > 0 && __system_argv[0] ? __system_argv[0] : "";
+    const std::string slot = "/switch/padshell/netload/";
+    if (fileKey(self).compare(0, slot.size(), slot) != 0) return;
+    const std::string dst = "sdmc:/switch/" + self.substr(self.find_last_of('/') + 1);
+    const std::string part = dst + ".part";
+    FILE* in = std::fopen(self.c_str(), "rb");
+    FILE* out = in ? std::fopen(part.c_str(), "wb") : nullptr;
+    bool ok = in && out;
+    std::vector<char> buf(512 * 1024);
+    while (ok) {
+        const size_t n = std::fread(buf.data(), 1, buf.size(), in);
+        if (n == 0) {
+            ok = !std::ferror(in);
+            break;
+        }
+        ok = std::fwrite(buf.data(), 1, n, out) == n;
+    }
+    if (in) std::fclose(in);
+    if (out && std::fclose(out) != 0) ok = false;
+    if (ok) {
+        std::remove(dst.c_str());
+        ok = std::rename(part.c_str(), dst.c_str()) == 0;
+    }
+    if (!ok) std::remove(part.c_str());
+    SDL_Log("netload: %s %s", ok ? "updated" : "couldn't update", dst.c_str());
+#endif
+}
+
+bool launchNext(const std::string& path, const std::vector<std::string>& args, uint32_t host) {
+#ifdef __SWITCH__
+    if (!envHasNextLoad()) return false;
+    // Quoted arguments, like hbmenu: the path, nxlink's command line, then
+    // the host for nxlinkStdio() in the next program.
+    char hostArg[24] = "";
+    if (host) std::snprintf(hostArg, sizeof hostArg, "%08" PRIx32 "_NXLINK_", host);
+    const size_t limit = 1000;  // hbloader keeps the command line in a 1 KiB page
+    std::string line = "\"" + path + "\"";
+    for (const std::string& a : args) {
+        if (line.size() + a.size() + 3 + sizeof hostArg + 3 > limit) break;
+        line += " \"" + a + "\"";
+    }
+    if (host) line += std::string(" \"") + hostArg + "\"";
+    return R_SUCCEEDED(envSetNextLoad(path.c_str(), line.c_str()));
+#else
+    (void)path;
+    (void)args;
+    (void)host;
+    return false;
+#endif
+}
+
+std::string localAddress() {
+#ifdef __SWITCH__
+    in_addr a;
+    a.s_addr = (in_addr_t)gethostid();  // libnx: the current IP, network order
+    return a.s_addr ? inet_ntoa(a) : "";
+#else
+    return "";
+#endif
 }
 
 namespace {

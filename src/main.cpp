@@ -15,6 +15,7 @@
 
 int main(int, char**) {
     platform::init();
+    platform::refreshHbmenuCopy();
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0 || TTF_Init() != 0) {
         SDL_Log("init failed: %s", SDL_GetError());

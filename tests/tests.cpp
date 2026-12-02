@@ -3,19 +3,27 @@
 #include <SDL_image.h>
 #include <mbedtls/pk.h>
 #include <mbedtls/x509_crt.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #include <unistd.h>
+#include <zlib.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "../src/gemini/gemtext.h"
 #include "../src/gemini/identity.h"
 #include "../src/gemini/url.h"
 #include "../src/image.h"
 #include "../src/multitap.h"
+#include "../src/netload.h"
 #include "../src/skin.h"
 #include "../src/pad.h"
 #include "../src/qr.h"
@@ -819,6 +827,139 @@ static void testTutor() {
     MultiTap::setLetterLayout(saved);
 }
 
+// The nxlink side of the protocol, as switch-tools' nxlink speaks it.
+// `cut` stops after that many compressed chunks (an interrupted transfer).
+static int nxlinkSend(int port, const std::string& name, const std::string& data,
+                      const std::vector<std::string>& args, int cut = -1) {
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_port = htons((uint16_t)port);
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (connect(fd, (sockaddr*)&a, sizeof a) != 0) return -100;
+    auto u32 = [&](uint32_t v) {
+        unsigned char b[4] = {(unsigned char)v, (unsigned char)(v >> 8), (unsigned char)(v >> 16),
+                              (unsigned char)(v >> 24)};
+        send(fd, b, 4, MSG_NOSIGNAL);
+    };
+    auto r32 = [&]() -> int {
+        unsigned char b[4];
+        size_t got = 0;
+        while (got < 4) {
+            ssize_t n = recv(fd, b + got, 4 - got, 0);
+            if (n <= 0) return -200;
+            got += (size_t)n;
+        }
+        return (int)(b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24);
+    };
+    u32((uint32_t)name.size());
+    send(fd, name.data(), name.size(), MSG_NOSIGNAL);
+    u32((uint32_t)data.size());
+    int response = r32();
+    if (response != 0) {
+        close(fd);
+        return response;
+    }
+    // Compress, then send in 16 KiB chunks like nxlink.
+    uLongf zlen = compressBound(data.size());
+    std::vector<unsigned char> z(zlen);
+    compress(z.data(), &zlen, (const Bytef*)data.data(), data.size());
+    int chunks = 0;
+    for (size_t off = 0; off < zlen; off += 16384, ++chunks) {
+        if (chunks == cut) {
+            close(fd);
+            return -300;
+        }
+        const uint32_t n = (uint32_t)std::min<size_t>(16384, zlen - off);
+        u32(n);
+        send(fd, z.data() + off, n, MSG_NOSIGNAL);
+    }
+    response = r32();
+    std::string cmd;
+    for (const auto& s : args) cmd += s + '\0';
+    u32((uint32_t)cmd.size());
+    send(fd, cmd.data(), cmd.size(), MSG_NOSIGNAL);
+    shutdown(fd, SHUT_WR);
+    char c;
+    while (recv(fd, &c, 1, 0) > 0) {}  // until the listener hangs up
+    close(fd);
+    return response;
+}
+
+static std::optional<netload::Event> waitEvent(netload::Listener& l) {
+    for (int i = 0; i < 500; ++i) {
+        if (auto e = l.poll()) return e;
+        usleep(10000);
+    }
+    return std::nullopt;
+}
+
+static void testNetload() {
+    char tmpl[] = "/tmp/padshell-netload-XXXXXX";
+    const std::string dir = std::string(mkdtemp(tmpl)) + "/";
+    std::vector<std::string> asked;
+    netload::Listener l([&](const std::string& name) -> std::string {
+        asked.push_back(name);
+        return name == "refuse.nro" ? "" : dir + name;
+    }, 0);
+    CHECK(l.ok());
+    if (!l.ok()) return;
+
+    // Incompressible-ish data spanning several chunks.
+    std::string data;
+    uint32_t x = 12345;
+    for (int i = 0; i < 200000; ++i) {
+        x = x * 1103515245 + 12345;
+        data += (char)(x >> 24);
+    }
+    CHECK(nxlinkSend(l.port(), "build-switch/app.nro", data, {"build-switch/app.nro", "--flag"}) == 0);
+    auto e = waitEvent(l);
+    CHECK(e && e->ok);
+    if (e) {
+        CHECK(e->name == "app.nro");  // the directory part is dropped
+        CHECK(e->path == dir + "app.nro");
+        CHECK(e->args.size() == 2 && e->args[1] == "--flag");
+        CHECK(e->host == htonl(INADDR_LOOPBACK));
+    }
+    std::string got;
+    if (FILE* f = std::fopen((dir + "app.nro").c_str(), "rb")) {
+        char buf[4096];
+        size_t n;
+        while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) got.append(buf, n);
+        std::fclose(f);
+    }
+    CHECK(got == data);
+    CHECK(access((dir + "app.nro.part").c_str(), F_OK) != 0);
+
+    // A second send replaces the file.
+    CHECK(nxlinkSend(l.port(), "app.nro", "short", {}) == 0);
+    e = waitEvent(l);
+    CHECK(e && e->ok && e->args.empty());
+    std::FILE* f = std::fopen((dir + "app.nro").c_str(), "rb");
+    char small[16] = {};
+    CHECK(f && std::fread(small, 1, sizeof small, f) == 5 && std::string(small) == "short");
+    if (f) std::fclose(f);
+
+    // Refused by the target callback: nxlink gets -3, nothing is written.
+    CHECK(nxlinkSend(l.port(), "refuse.nro", "x", {}) == -3);
+    e = waitEvent(l);
+    CHECK(e && !e->ok);
+    CHECK(access((dir + "refuse.nro").c_str(), F_OK) != 0);
+
+    // Cut off mid-transfer: an error, and no partial file left behind.
+    CHECK(nxlinkSend(l.port(), "cut.nro", data, {}, 2) == -300);
+    e = waitEvent(l);
+    CHECK(e && !e->ok);
+    CHECK(access((dir + "cut.nro").c_str(), F_OK) != 0);
+    CHECK(access((dir + "cut.nro.part").c_str(), F_OK) != 0);
+
+    // Nonsense names never reach the callback.
+    asked.clear();
+    CHECK(nxlinkSend(l.port(), "dir/..", "x", {}) == -3);
+    e = waitEvent(l);
+    CHECK(e && !e->ok && asked.empty());
+}
+
 int main() {
     testBuffer();
     testTracker();
@@ -838,6 +979,7 @@ int main() {
     testAnsi();
     testImages();
     testIdentities();
+    testNetload();
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);
         return 1;

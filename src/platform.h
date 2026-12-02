@@ -3,7 +3,9 @@
 #pragma once
 #include <SDL.h>
 
+#include <cstdint>
 #include <string>
+#include <vector>
 
 #include "pad.h"
 
@@ -18,6 +20,22 @@ void logMemory();
 
 std::string assetPath(const std::string& rel);  // read-only bundled files
 std::string dataDir();                          // writable, created on demand
+
+// Builds received over nxlink (see netload.h). Where a sent file is saved:
+// on the Switch sdmc:/switch/<name> like hbmenu does, unless that is the
+// running .nro, whose RomFS is still open; then sdmc:/switch/padshell/netload/.
+// Only .nro files are accepted there ("" refuses). On desktop: dataDir()/netload/.
+std::string netloadPath(const std::string& name);
+// Switch: when started from the netload copy, copies it over the file hbmenu
+// lists (sdmc:/switch/<name>), so launching from hbmenu gets the newest build
+// too. Call once at startup; does nothing otherwise.
+void refreshHbmenuCopy();
+// Has hbloader run `path` once padshell exits, with nxlink's command line and,
+// for `nxlink -s`, the sender's address. False when that isn't possible
+// (desktop, or a loader without next-load support).
+bool launchNext(const std::string& path, const std::vector<std::string>& args, uint32_t host);
+// This console's IPv4 address, e.g. "192.168.0.30"; "" when unknown.
+std::string localAddress();
 
 // Samples every connected controller (and, on desktop, the keyboard as a
 // stand-in pad) and returns which logical buttons are held plus stick axes.

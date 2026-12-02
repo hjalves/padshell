@@ -152,6 +152,9 @@ std::string sideMarginName();  // e.g. "64 px"
 void cycleSideMargin(int step);
 std::string topMarginName();
 void cycleTopMargin(int step);
+// Listen for builds sent with nxlink while padshell runs (see netload.h).
+bool nxlinkListen();
+void setNxlinkListen(bool on);
 void loadSettings(const std::string& path);
 
 // --- helpers shared by skins ---
