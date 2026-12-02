@@ -109,6 +109,7 @@ struct RadioView {
     std::vector<Station> stations;
     int selected = 0;
     int playing = -1;        // index of the station playing, -1 when stopped
+    std::string source;      // who runs the highlighted station
     std::string state;       // "connecting", "playing", "reconnecting: ..."
     std::string nowPlaying;  // the stream's title, usually "Artist - Title"
     bool live = false;       // audio is coming out

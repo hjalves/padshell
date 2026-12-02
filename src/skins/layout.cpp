@@ -298,12 +298,13 @@ public:
         const int w = Gfx::W - 2 * mx();
         Font& small = g.font(P.mono, 18);
         int y = a.y + 6;
-        g.draw(small, mx(), y, "SomaFM \xC2\xB7 listener-supported, commercial-free radio \xC2\xB7 somafm.com", P.muted);
+        g.draw(small, mx(), y, v.source, P.muted);
         y += 44;
 
         // Stations: name, and the description under it.
         Font& name = g.font(P.bold, 32), &desc = g.font(P.mono, 20);
-        const int rowH = 92;
+        // 92 px per station, tighter when there are many.
+        const int rowH = std::min(92, (statusY() - 150 - y) / std::max(1, (int)v.stations.size()));
         const uint32_t t = SDL_GetTicks();
         for (int i = 0; i < (int)v.stations.size(); ++i) {
             const bool sel = i == v.selected, on = i == v.playing;
@@ -324,11 +325,22 @@ public:
 
         // What's on.
         if (v.playing >= 0) {
-            y = std::max(y + 16, statusY() - 130);
+            y = std::max(y + 8, statusY() - 140);
             g.draw(small, mx(), y, v.state.empty() ? "now playing" : v.state, v.live ? P.muted : P.caps);
+            // The title on up to two lines, broken at spaces.
             Font& np = g.font(P.bold, 28);
-            const std::string title = v.nowPlaying.empty() ? v.stations[v.playing].name : v.nowPlaying;
-            g.draw(np, mx(), y + 30, fitWidth(np, title, w), P.text);
+            std::string rest = v.nowPlaying.empty() ? v.stations[v.playing].name : v.nowPlaying;
+            for (int line = 0; line < 2 && !rest.empty(); ++line) {
+                std::string out = rest;
+                if (line == 0 && Gfx::measure(np, rest) > w) {
+                    size_t cut = rest.size();
+                    while ((cut = rest.rfind(' ', cut - 1)) != std::string::npos && cut > 0)
+                        if (Gfx::measure(np, rest.substr(0, cut)) <= w) break;
+                    if (cut != std::string::npos && cut > 0) out = rest.substr(0, cut);
+                }
+                rest = out.size() < rest.size() ? rest.substr(out.size() + 1) : "";
+                g.draw(np, mx(), y + 30 + line * 38, fitWidth(np, out, w), P.text);
+            }
         }
 
         // Hints.

@@ -4,25 +4,45 @@
 #include "../shell.h"
 #include "../skin.h"
 
+namespace {
+// SomaFM's 256 kbps MP3 streams, plain HTTP, from its four mirrors.
+std::vector<std::string> soma(const std::string& id) {
+    std::vector<std::string> urls;
+    for (const char* host : {"ice2", "ice4", "ice5", "ice6"})
+        urls.push_back(std::string("http://") + host + ".somafm.com/" + id + "-256-mp3");
+    return urls;
+}
+const char* kSoma = "SomaFM \xC2\xB7 listener-supported, commercial-free radio \xC2\xB7 somafm.com";
+
+// Some stations append a note to every title, e.g. "{ info: example.com}".
+std::string cleanTitle(std::string t) {
+    const size_t brace = t.rfind(" {");
+    if (brace != std::string::npos && !t.empty() && t.back() == '}') t.erase(brace);
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    return t;
+}
+}  // namespace
+
 RadioApp::RadioApp()
     : stations_{
-          {"groovesalad", "Groove Salad", "A nicely chilled plate of ambient/downtempo beats and grooves."},
-          {"dronezone", "Drone Zone",
-           "Served best chilled, safe with most medications. Atmospheric textures with minimal beats."},
-          {"christmas", "Christmas Lounge",
-           "Chilled holiday grooves and classic winter lounge tracks. (Kid and Parent safe!)"},
+          {"Groove Salad", "A nicely chilled plate of ambient/downtempo beats and grooves.", kSoma, soma("groovesalad")},
+          {"Drone Zone", "Served best chilled, safe with most medications. Atmospheric textures with minimal beats.",
+           kSoma, soma("dronezone")},
+          {"Christmas Lounge", "Chilled holiday grooves and classic winter lounge tracks. (Kid and Parent safe!)", kSoma,
+           soma("christmas")},
+          // Its main channel, Classica+, at 128 kbps MP3 from three servers.
+          {"Venice Classic Radio", "Classical music, broadcast from Venice: the Classica+ channel.",
+           "Venice Classic Radio Italia \xC2\xB7 veniceclassicradio.eu",
+           {"http://vcr2gra.ondastreaming.eu/stream1", "http://5.196.98.235/stream1",
+            "http://116.202.241.212:8020/stream"}},
       } {}
 
 std::string RadioApp::title() const {
     return playing_ >= 0 ? "radio \xC2\xB7 " + stations_[playing_].name : "radio";
 }
 
-// SomaFM's 256 kbps MP3 streams, plain HTTP, from its four mirrors.
 void RadioApp::play(int index) {
-    std::vector<std::string> urls;
-    for (const char* host : {"ice2", "ice4", "ice5", "ice6"})
-        urls.push_back(std::string("http://") + host + ".somafm.com/" + stations_[index].id + "-256-mp3");
-    player_.play(std::move(urls));
+    player_.play(stations_[index].urls);
     playing_ = index;
 }
 
@@ -47,6 +67,7 @@ void RadioApp::update(const Gamepad& pad, Shell&) {
 void RadioApp::render(Gfx& g, Rect area) {
     RadioView v;
     for (const Station& s : stations_) v.stations.push_back({s.name, s.description});
+    v.source = stations_[sel_].source;
     v.selected = sel_;
     v.playing = playing_;
     const radio::Status st = player_.status();
@@ -57,7 +78,7 @@ void RadioApp::render(Gfx& g, Rect area) {
         case radio::State::Playing: v.state = "playing"; break;
         case radio::State::Retrying: v.state = "reconnecting: " + st.error; break;
     }
-    v.nowPlaying = st.title;
+    v.nowPlaying = cleanTitle(st.title);
     v.live = st.state == radio::State::Playing;
     skins::current().radio(g, area, v);
 }
