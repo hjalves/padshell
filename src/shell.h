@@ -1,6 +1,6 @@
-// Owns the apps and the app launcher (press Minus), whose settings page
-// holds the theme, font, background, button layout, letter layout and
-// commit delay. Clicking the left stick toggles focus mode, which hides the
+// Owns the apps and the app launcher (press Minus). Its settings come in two
+// pages: appearance (theme, font, background, margins) and input (button
+// layout, letter layout, commit delay). Clicking the left stick toggles focus mode, which hides the
 // top bar and, in notes and on browser pages, the button hints. All drawing
 // is done by the skin.
 #pragma once
@@ -28,7 +28,10 @@ private:
     std::vector<std::unique_ptr<App>> apps_;
     int current_ = 0;
     bool launcher_ = false;
-    bool settings_ = false;  // the launcher's settings page is open
+    // Which launcher page is open: the apps, the settings, or one of the
+    // settings' two pages.
+    enum class Page { Apps, Settings, Appearance, Input };
+    Page page_ = Page::Apps;
     int sel_ = 0;
     bool running_ = true;
     bool focus_ = false;  // focus mode, toggled with the left stick click

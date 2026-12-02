@@ -34,12 +34,15 @@ keep their hints. It isn't saved: padshell always starts without it.
 
 ## Settings
 
-Press − and choose *settings*. It has six lines: the colour **theme**, the
-**font**, the moving **background**, the **buttons** layout, the
-**letters** layout and the **commit delay**, each independent of the others. Highlight one and press A, or D-pad left/right, to change it while
-the menu stays open as a preview; B goes back. They are saved in
+Press − and choose *settings*, then one of its two pages. **Appearance**
+has the colour **theme**, the **font**, the moving **background** and the
+two **margins**; **input** has the **buttons** layout, the **letters**
+layout and the **commit delay**. Each is independent of the others.
+Highlight one and press A, or D-pad left/right, to change it while the menu
+stays open as a preview; B goes back a page. They are saved in
 `settings.ini` next to the notes (`theme=sunset`, `font=space-mono`,
-`background=grid`, `buttons=auto`, `letters=abc`, `commit=1000`; an older
+`background=grid`, `buttons=auto`, `letters=abc`, `commit=1000`,
+`side_margin=64`, `top_margin=42`; an older
 `starfield=on` still loads as the starfield).
 
 **Buttons** picks where confirm (A) and back (B) are and which labels the
@@ -51,6 +54,12 @@ nintendo) and shows what it picked. Typing is by button position either way.
 phone-keypad order, or *fast*, grouped by how often letters are used.
 **Commit delay** is how long a previewed character waits before it is
 committed: 250, 300, 400, 500, 600, 800, 1000 (default), 1200 or 1500 ms.
+
+**Margins** move everything in from the screen edges, for a TV that crops
+them or just for a narrower page. **Side margins** are 32, 48, 64 (default),
+96 or 128 px. **Top & bottom margins** place the top bar 26, 42 (default),
+58, 74 or 90 px from the top, and the button hints as far up from the
+bottom; notes and the tutor show fewer lines when that leaves less room.
 
 The backgrounds (*none*, *starfield*, *nebula*, *constellations*,
 *fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *orbits*, *ripples* and

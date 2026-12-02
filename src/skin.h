@@ -147,6 +147,11 @@ std::string lettersName();
 void cycleLetters(int step);
 std::string commitName();  // e.g. "1000 ms"
 void cycleCommit(int step);
+// Margins: the side margin, and the top one (the bottom follows it).
+std::string sideMarginName();  // e.g. "64 px"
+void cycleSideMargin(int step);
+std::string topMarginName();
+void cycleTopMargin(int step);
 void loadSettings(const std::string& path);
 
 // --- helpers shared by skins ---

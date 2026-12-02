@@ -21,11 +21,17 @@
 namespace {
 using namespace fam;
 
-constexpr int kM = 64;         // side margin
-constexpr int kTopY = 42;      // top bar text row; mirrors the badges row's distance from the bottom
-constexpr int kStatusY = 640;  // badges row; timer below it, just inside the TV-safe bottom margin
-constexpr int kFocusTop = 40;  // where content starts in focus mode, with no top bar
-constexpr int kTimerY = kStatusY + 44;  // commit timer and loading bar, the bottom of the content
+// Margins, both settings. The top margin places the top bar's text row; the
+// badges row sits as far up from the bottom, so the two move together.
+constexpr int kSideMargins[] = {32, 48, 64, 96, 128};  // wider and the status line runs out of room
+constexpr int kTopMargins[] = {26, 42, 58, 74, 90};
+int g_sideMargin = 64, g_topMargin = 42;  // defaults: just inside a TV's safe area
+
+int mx() { return g_sideMargin; }                        // side margin
+int topY() { return g_topMargin; }                       // top bar text row
+int statusY() { return 640 - (g_topMargin - 42); }       // badges row; timer below it
+int focusTop() { return g_topMargin - 2; }               // where content starts in focus mode, with no top bar
+int timerY() { return statusY() + 44; }                  // commit timer and loading bar, the bottom of the content
 
 struct Theme { const char* name; const Palette& palette; };
 const Theme kThemes[] = {
@@ -87,21 +93,21 @@ public:
             if (toast_) {
                 Font& t = g.font(P.mono, 17);
                 const int w = Gfx::measure(t, v.toast);
-                g.fill({Gfx::W - kM - w - 16, 8, w + 32, t.lineH() + 12}, P.surface);
-                g.draw(t, Gfx::W - kM - w, 14, v.toast, ink(P.caps, P));
+                g.fill({Gfx::W - mx() - w - 16, 8, w + 32, t.lineH() + 12}, P.surface);
+                g.draw(t, Gfx::W - mx() - w, 14, v.toast, ink(P.caps, P));
             }
-            return {kM, kFocusTop, Gfx::W - 2 * kM, Gfx::H - kFocusTop};
+            return {mx(), focusTop(), Gfx::W - 2 * mx(), Gfx::H - focusTop()};
         }
         Font& brand = g.font(P.bold, 30);
-        int x = kM + g.draw(brand, kM, kTopY, "padshell", ink(P.letters, P));
-        g.draw(g.font(P.mono, 30), x + 16, kTopY, v.heading, P.muted);
+        int x = mx() + g.draw(brand, mx(), topY(), "padshell", ink(P.letters, P));
+        g.draw(g.font(P.mono, 30), x + 16, topY(), v.heading, P.muted);
         Font& clock = g.font(P.mono, 30);
-        g.draw(clock, Gfx::W - kM - Gfx::measure(clock, v.clock), kTopY, v.clock, P.text);
+        g.draw(clock, Gfx::W - mx() - Gfx::measure(clock, v.clock), topY(), v.clock, P.text);
         if (toast_) {
             Font& t = g.font(P.mono, 15);
-            g.draw(t, Gfx::W - kM - Gfx::measure(t, v.toast), kTopY + 44, v.toast, ink(P.caps, P));
+            g.draw(t, Gfx::W - mx() - Gfx::measure(t, v.toast), topY() + 44, v.toast, ink(P.caps, P));
         }
-        return {kM, kTopY + 44, Gfx::W - 2 * kM, Gfx::H - (kTopY + 44)};
+        return {mx(), topY() + 44, Gfx::W - 2 * mx(), Gfx::H - (topY() + 44)};
     }
 
     void editor(Gfx& g, Rect a, const EditorView& v) override {
@@ -110,19 +116,21 @@ public:
         if (focus_) {
             // Focus mode: three more lines of text and only the commit timer
             // below; the hints come back while ZL or ZR is held.
-            document(g, {kM, kFocusTop, a.w, 11 * 54}, v, P, {&f, 54, 6}, top_);
+            const int rows = std::max(3, (timerY() - 40 - focusTop()) / 54);
+            document(g, {mx(), focusTop(), a.w, rows * 54}, v, P, {&f, 54, 6}, top_);
             if (v.held & (ZL | ZR)) status(g, v);
             else timerBar(g, v);
             return;
         }
         Font& meta = g.font(P.mono, 17);
-        g.draw(meta, kM, kTopY + 44,
+        g.draw(meta, mx(), topY() + 44,
                "ln " + std::to_string(v.cursorLine + 1) + ", col " + std::to_string(v.cursorCol + 1) +
                    " \xC2\xB7 " + std::to_string(v.lineCount()) + (v.lineCount() == 1 ? " line" : " lines") +
                    " \xC2\xB7 " + std::to_string(v.chars()) + " chars" + (v.modified ? " \xC2\xB7 unsaved" : ""),
                P.muted);
 
-        document(g, {kM, kTopY + 97, a.w, 8 * 54}, v, P, {&f, 54, 6}, top_);
+        const int rows = std::max(3, (statusY() - 30 - (topY() + 97)) / 54);  // 8 at the default margins
+        document(g, {mx(), topY() + 97, a.w, rows * 54}, v, P, {&f, 54, 6}, top_);
 
         status(g, v);
     }
@@ -134,7 +142,7 @@ public:
         std::string fresh;
         for (char c : v.fresh) fresh += std::string(fresh.empty() ? "" : " ") + c;
         if (!focus_)
-            g.draw(g.font(P.mono, 17), kM, kTopY + 44,
+            g.draw(g.font(P.mono, 17), mx(), topY() + 44,
                "lesson " + std::to_string(v.lesson) + " of " + std::to_string(v.lessons) + " \xC2\xB7 " + v.layout +
                    " letters \xC2\xB7 new: " + fresh,
                P.muted);
@@ -160,12 +168,14 @@ public:
         }
         int cur = 0;
         while (cur + 1 < (int)rows.size() && v.pos >= rows[cur].second) ++cur;
-        const int maxRows = 4, first = std::max(0, std::min(cur - 1, (int)rows.size() - maxRows));
+        // Up to four rows, fewer when the margins leave less room above the hint.
+        const int maxRows = std::clamp((statusY() - 72 - (topY() + 110)) / pitch, 2, 4);
+        const int first = std::max(0, std::min(cur - 1, (int)rows.size() - maxRows));
         const bool flash = v.errorAge < 450;
-        int y = kTopY + 110;
+        int y = topY() + 110;
         for (int r = first; r < (int)rows.size() && r < first + maxRows; ++r, y += pitch) {
             for (size_t k = rows[r].first; k < rows[r].second; ++k) {
-                const int x = kM + (int)(k - rows[r].first) * cw;
+                const int x = mx() + (int)(k - rows[r].first) * cw;
                 const std::string c(1, t[k]);
                 if (k < v.pos) {
                     g.draw(f, x, y, c, P.muted);
@@ -191,10 +201,10 @@ public:
 
         // Hint after a pause: the button, and the group with the character
         // to reach marked, so the number of presses shows.
-        const int hy = kStatusY - 72, s = 34;
+        const int hy = statusY() - 72, s = 34;
         if (v.hint && v.hintBtn) {
             Font& hf = g.font(P.mono, 24), &hb = g.font(P.bold, 24);
-            int x = kM + g.draw(hf, kM, hy + (s - hf.lineH()) / 2, "next", P.muted) + 16;
+            int x = mx() + g.draw(hf, mx(), hy + (s - hf.lineH()) / 2, "next", P.muted) + 16;
             const Color bc = buttonColor(v.hintBtn, P);
             badge(g, x, hy, s, v.hintBtn, v.hintBtn == R ? P.muted : bc, P.dark, P.bold);
             x += s + 12;
@@ -216,9 +226,9 @@ public:
             }
         }
         // Lesson progress.
-        const int w = Gfx::W - 2 * kM;
-        g.fill({kM, kStatusY - 24, w, 4}, P.surface);
-        if (!t.empty()) g.fill({kM, kStatusY - 24, (int)(w * (double)v.pos / t.size()), 4}, P.letters);
+        const int w = Gfx::W - 2 * mx();
+        g.fill({mx(), statusY() - 24, w, 4}, P.surface);
+        if (!t.empty()) g.fill({mx(), statusY() - 24, (int)(w * (double)v.pos / t.size()), 4}, P.letters);
 
         status(g, v.input);
     }
@@ -226,24 +236,24 @@ public:
     void tutorResults(Gfx& g, const TutorView& v) {
         const tutor::Result& r = v.result;
         Font& big = g.font(P.bold, 44), &f = g.font(P.mono, 30), &fb = g.font(P.bold, 30);
-        int y = kTopY + 120;
-        g.draw(big, kM, y, r.passed ? "lesson passed" : "not yet: aim for 95% accuracy",
+        int y = topY() + 120;
+        g.draw(big, mx(), y, r.passed ? "lesson passed" : "not yet: aim for 95% accuracy",
                ink(r.passed ? P.letters : P.caps, P));
         y += 70;
         if (r.passed && !v.nextFresh.empty()) {
             std::string letters;
             for (char c : v.nextFresh) letters += std::string(letters.empty() ? "" : " ") + c;
-            g.draw(f, kM, y, "next: lesson " + std::to_string(v.lesson + 1) + " adds " + letters, P.text);
+            g.draw(f, mx(), y, "next: lesson " + std::to_string(v.lesson + 1) + " adds " + letters, P.text);
             y += 50;
         } else if (r.passed && v.lastLesson) {
-            g.draw(f, kM, y, "every letter learned", P.text);
+            g.draw(f, mx(), y, "every letter learned", P.text);
             y += 50;
         }
         y += 20;
         char buf[96];
         auto row = [&](const char* label, const std::string& value) {
-            g.draw(f, kM, y, label, P.muted);
-            g.draw(fb, kM + 260, y, value, P.text);
+            g.draw(f, mx(), y, label, P.muted);
+            g.draw(fb, mx() + 260, y, value, P.text);
             y += 52;
         };
         std::snprintf(buf, sizeof buf, "%.0f wpm", r.wpm);
@@ -256,8 +266,8 @@ public:
 
         // Status line: what the buttons do here.
         Font& sf = g.font(P.mono, 20);
-        int x = kM;
-        const int y0 = kStatusY, s = 30;
+        int x = mx();
+        const int y0 = statusY(), s = 30;
         auto hint = [&](Btn b, const std::string& what) {
             badge(g, x, y0, s, b, buttonColor(b, P), P.dark, P.bold);
             x += s + 8 + g.draw(sf, x + s + 8, y0 + (s - sf.lineH()) / 2, what, P.text) + 24;
@@ -273,23 +283,27 @@ public:
     void menu(Gfx& g, const std::string& title, const std::vector<std::string>& items, int sel,
               const MenuHints& extra = {}) override {
         sync();
-        g.fill({0, kTopY + 80, Gfx::W, kStatusY - 16 - (kTopY + 80)}, P.bg);
-        g.draw(g.font(P.mono, 21), kM, kTopY + 107, title, P.muted);
-        Font& f = g.font(P.mono, 38), &fb = g.font(P.bold, 38);
-        int y = kTopY + 160;
-        // 72 px per item, tighter when that would run into the status line.
+        g.fill({0, topY() + 80, Gfx::W, statusY() - 16 - (topY() + 80)}, P.bg);
+        g.draw(g.font(P.mono, 21), mx(), topY() + 107, title, P.muted);
+        int y = topY() + 160;
+        // 72 px per item, tighter when that would run into the status line,
+        // with the text shrinking to fit (38 px at most).
         const int n = std::max(1, (int)items.size());
-        const int pitch = std::min(72, (kStatusY - 16 - y) / n), h = pitch - 8;
+        const int pitch = std::min(72, (statusY() - 16 - y) / n), h = pitch - 8;
+        const int size = std::clamp(h * 3 / 4, 18, 38);
+        Font& f = g.font(P.mono, size), &fb = g.font(P.bold, size);
+        int barW = 600;  // the highlight, wide enough for the longest item
+        for (const auto& it : items) barW = std::max(barW, Gfx::measure(fb, it) + 42);
         for (int i = 0; i < (int)items.size(); ++i) {
             bool on = i == sel;
-            if (on) g.fill({kM, y, 600, h}, P.letters);
-            g.draw(on ? fb : f, kM + 21, y + (h - f.lineH()) / 2, items[i], on ? P.dark : mix(P.text, P.muted, 0.3f));
+            if (on) g.fill({mx(), y, barW, h}, P.letters);
+            g.draw(on ? fb : f, mx() + 21, y + (h - f.lineH()) / 2, items[i], on ? P.dark : mix(P.text, P.muted, 0.3f));
             y += pitch;
         }
         // Status line becomes the menu's hints.
-        g.fill({0, kStatusY - 16, Gfx::W, Gfx::H - kStatusY + 16}, P.bg);
+        g.fill({0, statusY() - 16, Gfx::W, Gfx::H - statusY() + 16}, P.bg);
         Font& sf = g.font(P.mono, 20);
-        int x = kM, y0 = kStatusY, s = 30;
+        int x = mx(), y0 = statusY(), s = 30;
         auto hint = [&](std::initializer_list<Btn> bs, const std::string& what) {
             for (Btn b : bs) {
                 badge(g, x, y0, s, b, buttonColor(b, P), P.dark, P.bold);
@@ -301,7 +315,7 @@ public:
         hint({confirmBtn()}, "select");
         hint({backBtn()}, "cancel");
         for (const auto& [b, what] : extra) hint({b}, what);
-        tag(g, sf, Gfx::W - kM - 70, y0, s, "menu", P.text, P.bg);
+        tag(g, sf, Gfx::W - mx() - 70, y0, s, "menu", P.text, P.bg);
     }
 
     // --- Gemini browser ------------------------------------------------------
@@ -311,7 +325,7 @@ public:
         // Focus mode on a page: no address, status or hints, just the page
         // (and the selected link's address under it). Prompts keep them all.
         if (focus_ && !v.input) {
-            Rect page{kM, kFocusTop, a.w, kTimerY - 20 - kFocusTop - kLinkRowH};  // the link row clear of the bar
+            Rect page{mx(), focusTop(), a.w, timerY() - 20 - focusTop() - kLinkRowH};  // the link row clear of the bar
             pageView(g, page, v);
             if (!v.linkUrl.empty() && !v.image) linkLine(g, {page.x, page.y + page.h + 6, page.w, kLinkRowH}, v.linkUrl);
             loadingBar(g, v);
@@ -319,16 +333,16 @@ public:
         }
         // URL and response status under the top bar.
         Font& meta = g.font(P.mono, 17);
-        const int metaY = kTopY + 44;
+        const int metaY = topY() + 44;
         int sw = Gfx::measure(meta, v.status);
         if (!toast_)  // a toast from the shell takes this spot while it shows
-            g.draw(meta, Gfx::W - kM - sw, metaY, v.status, v.loading ? ink(P.caps, P) : P.muted);
+            g.draw(meta, Gfx::W - mx() - sw, metaY, v.status, v.loading ? ink(P.caps, P) : P.muted);
         std::string url = v.url;
         const int maxUrl = std::max(10, (a.w - sw - 40) / std::max(1, meta.cellW()));
         if ((int)utf8::length(url) > maxUrl) url = "\xE2\x80\xA6" + url.substr(utf8::offset(url, utf8::length(url) - maxUrl + 1));
-        g.draw(meta, kM, metaY, url, P.muted);
+        g.draw(meta, mx(), metaY, url, P.muted);
 
-        Rect page{kM, kTopY + 80, a.w, kStatusY - 24 - (kTopY + 80)};
+        Rect page{mx(), topY() + 80, a.w, statusY() - 24 - (topY() + 80)};
         if (v.input) {
             prompt(g, page, v);
             inputStatus(g, v);
@@ -607,9 +621,9 @@ private:
     }
 
     void pageStatus(Gfx& g, const BrowserView& v) {
-        const int y = kStatusY, s = 30;
+        const int y = statusY(), s = 30;
         Font& f = g.font(P.mono, 20);
-        int x = kM;
+        int x = mx();
         auto hint = [&](std::initializer_list<Btn> bs, const char* what) {
             for (Btn b : bs) {
                 const bool held = v.held & b;
@@ -624,17 +638,17 @@ private:
         hint({West}, "address");
         hint({North}, "home");
         Font& tf = g.font(P.bold, 18);
-        tag(g, tf, Gfx::W - kM - Gfx::measure(tf, "+ menu") - 21, y, s, "+ menu", P.surface, P.muted);
+        tag(g, tf, Gfx::W - mx() - Gfx::measure(tf, "+ menu") - 21, y, s, "+ menu", P.surface, P.muted);
         loadingBar(g, v);
     }
 
     // A sweeping bar while waiting for the server.
     void loadingBar(Gfx& g, const BrowserView& v) {
-        g.fill({kM, kTimerY, Gfx::W - 2 * kM, 4}, P.surface);
+        g.fill({mx(), timerY(), Gfx::W - 2 * mx(), 4}, P.surface);
         if (v.loading) {
-            const int w = (Gfx::W - 2 * kM) / 4;
-            const int x0 = kM + (int)((SDL_GetTicks() % 1400) / 1400.0f * (Gfx::W - 2 * kM - w));
-            g.fill({x0, kTimerY, w, 4}, P.letters);
+            const int w = (Gfx::W - 2 * mx()) / 4;
+            const int x0 = mx() + (int)((SDL_GetTicks() % 1400) / 1400.0f * (Gfx::W - 2 * mx() - w));
+            g.fill({x0, timerY(), w, 4}, P.letters);
         }
     }
 
@@ -650,7 +664,7 @@ private:
         Font& f = g.font(P.mono, 34);
         const int lh = f.lineH() + 10;
         // A multi-line field takes up to six rows, leaving room for the hint.
-        const int rows = v.multiline ? std::clamp((kStatusY - 60 - y) / lh, 1, 6) : 1;
+        const int rows = v.multiline ? std::clamp((statusY() - 60 - y) / lh, 1, 6) : 1;
         g.fill({r.x - 12, y - 6, r.w + 24, rows * lh + 12}, P.surface);
         EditorView field = v.field;
         std::vector<std::string> masked;
@@ -678,42 +692,42 @@ private:
     }
 
     void inputStatus(Gfx& g, const BrowserView& v) {
-        const int y = kStatusY, s = 30;
+        const int y = statusY(), s = 30;
         Font& f = g.font(P.mono, 20);
         const EditorView& e = v.field;
         if (e.tap->hasPending()) {
             Btn b = pendingButton(e);
-            badge(g, kM, y - 4, 38, b, buttonColor(b, P), P.dark, P.bold);
-            cycle(g, kM + 38 + 12, y - 4, 38, e, P);
+            badge(g, mx(), y - 4, 38, b, buttonColor(b, P), P.dark, P.bold);
+            cycle(g, mx() + 38 + 12, y - 4, 38, e, P);
         } else {
-            groupsLine(g, kM, y, s, f, e, P);
+            groupsLine(g, mx(), y, s, f, e, P);
         }
-        modeTags(g, Gfx::W - kM, y, s, g.font(P.bold, 18), e, P);
-        g.fill({kM, kStatusY + 44, Gfx::W - 2 * kM, 4}, P.surface);
+        modeTags(g, Gfx::W - mx(), y, s, g.font(P.bold, 18), e, P);
+        g.fill({mx(), statusY() + 44, Gfx::W - 2 * mx(), 4}, P.surface);
         if (float t = timerLeft(e); t > 0)
-            g.fill({kM, kStatusY + 44, (int)((Gfx::W - 2 * kM) * t), 4}, buttonColor(pendingButton(e), P));
+            g.fill({mx(), statusY() + 44, (int)((Gfx::W - 2 * mx()) * t), 4}, buttonColor(pendingButton(e), P));
     }
 
     void status(Gfx& g, const EditorView& v) {
-        const int y = kStatusY, s = 30;
+        const int y = statusY(), s = 30;
         Font& f = g.font(P.mono, 20);
         if (v.tap->hasPending()) {
             Btn b = pendingButton(v);
-            badge(g, kM, y - 4, 38, b, buttonColor(b, P), P.dark, P.bold);
-            cycle(g, kM + 38 + 12, y - 4, 38, v, P);
+            badge(g, mx(), y - 4, 38, b, buttonColor(b, P), P.dark, P.bold);
+            cycle(g, mx() + 38 + 12, y - 4, 38, v, P);
         } else {
-            groupsLine(g, kM, y, s, f, v, P);
+            groupsLine(g, mx(), y, s, f, v, P);
         }
-        modeTags(g, Gfx::W - kM, y, s, g.font(P.bold, 18), v, P);
+        modeTags(g, Gfx::W - mx(), y, s, g.font(P.bold, 18), v, P);
 
         timerBar(g, v);
     }
 
     // The commit timer: how long the previewed character waits.
     void timerBar(Gfx& g, const EditorView& v) {
-        g.fill({kM, kTimerY, Gfx::W - 2 * kM, 4}, P.surface);
+        g.fill({mx(), timerY(), Gfx::W - 2 * mx(), 4}, P.surface);
         if (float t = timerLeft(v); t > 0)
-            g.fill({kM, kTimerY, (int)((Gfx::W - 2 * kM) * t), 4}, buttonColor(pendingButton(v), P));
+            g.fill({mx(), timerY(), (int)((Gfx::W - 2 * mx()) * t), 4}, buttonColor(pendingButton(v), P));
     }
 
     // Still stars twinkling slowly above `bottom`, dimmer towards the top
@@ -1250,10 +1264,10 @@ const char* choiceId(PadLayoutChoice c) {
 void save() {
     if (g_settingsPath.empty()) return;
     if (FILE* f = std::fopen(g_settingsPath.c_str(), "w")) {
-        std::fprintf(f, "theme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\n", kThemes[g_theme].name,
-                     kFonts[g_font].id, kBackgroundIds[(int)g_background], choiceId(padLayoutChoice()),
-                     MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc",
-                     (unsigned)MultiTap::commitMs());
+        std::fprintf(f, "theme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\n",
+                     kThemes[g_theme].name, kFonts[g_font].id, kBackgroundIds[(int)g_background],
+                     choiceId(padLayoutChoice()), MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc",
+                     (unsigned)MultiTap::commitMs(), g_sideMargin, g_topMargin);
         std::fclose(f);
     }
 }
@@ -1309,6 +1323,32 @@ void cycleLetters(int step) {
     save();
 }
 
+// Steps `value` to the next or previous of `choices`, wrapping.
+template <size_t N>
+int stepChoice(const int (&choices)[N], int value, int step) {
+    int i = 0;
+    while (i < (int)N && choices[i] != value) ++i;
+    if (i == (int)N) i = 0;
+    return choices[wrap(i + step, (int)N)];
+}
+template <size_t N>
+bool isChoice(const int (&choices)[N], long value) {
+    for (int c : choices)
+        if (c == value) return true;
+    return false;
+}
+
+std::string sideMarginName() { return std::to_string(g_sideMargin) + " px"; }
+void cycleSideMargin(int step) {
+    g_sideMargin = stepChoice(kSideMargins, g_sideMargin, step);
+    save();
+}
+std::string topMarginName() { return std::to_string(g_topMargin) + " px"; }
+void cycleTopMargin(int step) {
+    g_topMargin = stepChoice(kTopMargins, g_topMargin, step);
+    save();
+}
+
 std::string commitName() { return std::to_string(MultiTap::commitMs()) + " ms"; }
 
 void cycleCommit(int step) {
@@ -1351,6 +1391,10 @@ void loadSettings(const std::string& path) {
         } else if (std::strncmp(line, "letters=", 8) == 0) {
             MultiTap::setLetterLayout(std::strcmp(line + 8, "fast") == 0 ? MultiTap::LetterLayout::Fast
                                                                           : MultiTap::LetterLayout::Abc);
+        } else if (std::strncmp(line, "side_margin=", 12) == 0) {
+            if (const long px = std::strtol(line + 12, nullptr, 10); isChoice(kSideMargins, px)) g_sideMargin = (int)px;
+        } else if (std::strncmp(line, "top_margin=", 11) == 0) {
+            if (const long px = std::strtol(line + 11, nullptr, 10); isChoice(kTopMargins, px)) g_topMargin = (int)px;
         } else if (std::strncmp(line, "commit=", 7) == 0) {
             const long ms = std::strtol(line + 7, nullptr, 10);
             if (ms >= 100 && ms <= 5000) MultiTap::setCommitMs((uint32_t)ms);

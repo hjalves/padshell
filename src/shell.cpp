@@ -27,10 +27,17 @@ void Shell::switchTo(int index) {
 }
 
 std::vector<std::string> Shell::launcherItems() const {
-    if (settings_)
-        return {"theme: " + skins::themeName(skins::themeIndex()), "font: " + skins::fontName(skins::fontIndex()),
-                "background: " + skins::backgroundName(), "buttons: " + skins::buttonsName(),
-                "letters: " + skins::lettersName(), "commit delay: " + skins::commitName()};
+    switch (page_) {
+        case Page::Settings: return {"appearance", "input"};
+        case Page::Appearance:
+            return {"theme: " + skins::themeName(skins::themeIndex()), "font: " + skins::fontName(skins::fontIndex()),
+                    "background: " + skins::backgroundName(), "side margins: " + skins::sideMarginName(),
+                    "top & bottom margins: " + skins::topMarginName()};
+        case Page::Input:
+            return {"buttons: " + skins::buttonsName(), "letters: " + skins::lettersName(),
+                    "commit delay: " + skins::commitName()};
+        case Page::Apps: break;
+    }
     std::vector<std::string> items;
     for (const auto& a : apps_) items.push_back(a->heading());
     items.push_back("settings");
@@ -42,7 +49,7 @@ void Shell::update(const Gamepad& pad) {
     pad_ = pad;
     if (pad.hit(Minus)) {
         launcher_ = !launcher_;
-        settings_ = false;
+        page_ = Page::Apps;
         sel_ = current_;
         return;
     }
@@ -55,35 +62,52 @@ void Shell::update(const Gamepad& pad) {
         apps_[current_]->update(pad, *this);
         return;
     }
-    if (settings_) {
-        // Settings: each line cycles in place (A or left/right) so the change
-        // previews behind the menu; B returns to the launcher.
-        const int n = 6;
-        if (pad.rep(DUp)) sel_ = (sel_ + n - 1) % n;
-        if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
+    const int n = (int)launcherItems().size();
+    if (pad.rep(DUp)) sel_ = (sel_ + n - 1) % n;
+    if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
+
+    if (page_ == Page::Appearance || page_ == Page::Input) {
+        // Each line cycles in place (A or left/right) so the change previews
+        // behind the menu; B goes back to the settings, on this page's line.
         if (pad.hit(backBtn())) {
-            settings_ = false;
-            sel_ = (int)apps_.size();  // back on "settings"
+            sel_ = page_ == Page::Appearance ? 0 : 1;
+            page_ = Page::Settings;
             return;
         }
-        int step = (pad.hit(confirmBtn()) || pad.rep(DRight)) ? 1 : pad.rep(DLeft) ? -1 : 0;
+        const int step = (pad.hit(confirmBtn()) || pad.rep(DRight)) ? 1 : pad.rep(DLeft) ? -1 : 0;
         if (!step) return;
-        if (sel_ == 0) skins::selectTheme(skins::themeIndex() + step);
-        if (sel_ == 1) skins::selectFont(skins::fontIndex() + step);
-        if (sel_ == 2) skins::cycleBackground(step);
-        if (sel_ == 3) skins::cycleButtons(step);
-        if (sel_ == 4) skins::cycleLetters(step);
-        if (sel_ == 5) skins::cycleCommit(step);
+        if (page_ == Page::Appearance) {
+            if (sel_ == 0) skins::selectTheme(skins::themeIndex() + step);
+            if (sel_ == 1) skins::selectFont(skins::fontIndex() + step);
+            if (sel_ == 2) skins::cycleBackground(step);
+            if (sel_ == 3) skins::cycleSideMargin(step);
+            if (sel_ == 4) skins::cycleTopMargin(step);
+        } else {
+            if (sel_ == 0) skins::cycleButtons(step);
+            if (sel_ == 1) skins::cycleLetters(step);
+            if (sel_ == 2) skins::cycleCommit(step);
+        }
+        return;
+    }
+    if (page_ == Page::Settings) {
+        // The two settings pages; B goes back to the launcher, on "settings".
+        if (pad.hit(backBtn())) {
+            page_ = Page::Apps;
+            sel_ = (int)apps_.size();
+            return;
+        }
+        if (pad.hit(confirmBtn()) || pad.hit(DRight)) {
+            page_ = sel_ == 0 ? Page::Appearance : Page::Input;
+            sel_ = 0;
+        }
         return;
     }
     // Launcher: apps, then "settings" and "quit".
-    const int n = (int)apps_.size() + 2, settingsItem = n - 2, quitItem = n - 1;
-    if (pad.rep(DUp)) sel_ = (sel_ + n - 1) % n;
-    if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
+    const int settingsItem = n - 2, quitItem = n - 1;
     if (pad.hit(backBtn())) launcher_ = false;
     if (!pad.hit(confirmBtn())) return;
     if (sel_ == settingsItem) {
-        settings_ = true;
+        page_ = Page::Settings;
         sel_ = 0;
         return;
     }
@@ -109,6 +133,12 @@ void Shell::render(Gfx& g) {
 
     Rect area = skin.frame(g, v);
     if (!apps_.empty()) apps_[current_]->render(g, area);
-    if (launcher_) skin.menu(g, settings_ ? "settings" : "apps", launcherItems(), sel_);
+    if (launcher_) {
+        const char* title = page_ == Page::Settings     ? "settings"
+                            : page_ == Page::Appearance ? "settings \xC2\xB7 appearance"
+                            : page_ == Page::Input      ? "settings \xC2\xB7 input"
+                                                        : "apps";
+        skin.menu(g, title, launcherItems(), sel_);
+    }
     skin.finish(g);
 }
