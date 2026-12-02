@@ -96,7 +96,6 @@ colour.
 | **ice** | Blue-black, electric periwinkle accent with cyan and mint |
 | **night** | Dim, for dark rooms: everything held at 4.8–8:1 contrast, warm white text, soft amber accent |
 | **space** | Black, white text, pale blue accent and cool colours; made for the starfield |
-| **retrowave** | Deep indigo-black, hot pink accent, cyan and sunset yellow and orange; made for the grid |
 | **day** | Light paper, darkened ink colours for text |
 
 Fonts: **Space Mono** (default), JetBrains Mono, IBM Plex Mono, Fira Mono,

@@ -32,7 +32,7 @@ const Theme kThemes[] = {
     {"ember", themes::ember},   {"midnight", themes::midnight}, {"moon", themes::moon},     {"ocean", themes::ocean},
     {"carbon", themes::carbon}, {"neon", themes::neon},         {"cyber", themes::cyber},
     {"vapor", themes::vapor},   {"ice", themes::ice},           {"night", themes::night},
-    {"space", themes::space},   {"retrowave", themes::retrowave}, {"day", themes::day},
+    {"space", themes::space},   {"day", themes::day},
 };
 struct FontPair { const char* id; const char* name; const char* regular; const char* bold; };
 const FontPair kFonts[] = {
