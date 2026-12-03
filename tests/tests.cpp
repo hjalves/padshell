@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/fall.h"
 #include "../src/gemini/gemtext.h"
 #include "../src/gemini/identity.h"
 #include "../src/gemini/url.h"
@@ -1010,6 +1011,55 @@ static void testRadioParsing() {
     CHECK(audio.size() == 3);
 }
 
+static void testFall() {
+    // Only words made of the letters fall; the pool is padded with drills.
+    fall::Game g;
+    g.start({"tea", "eat", "ate", "tee", "zebra", "a"}, "aet", 1, 1000);
+    uint32_t t = 1000;
+    while (g.words().empty() && t < 5000) g.update(t += 50);
+    CHECK(g.words().size() == 1);
+    for (const auto& w : g.words()) CHECK(w.text.find_first_not_of("aet") == std::string::npos && w.text.size() >= 2);
+
+    // Typing a word clears it: points for its length times the level.
+    const std::string word = g.words()[0].text;
+    CHECK(!g.type('z', t));  // no word starts with z: a miss
+    CHECK(g.lastMiss() == t);
+    for (char c : word) CHECK(g.type(c, t));
+    CHECK(g.words().empty() && g.cleared() == 1 && g.score() == (int)word.size() * 10);
+    CHECK(g.pops().size() == 1 && g.target() == -1);
+
+    // The first letter locks onto the lowest word starting with it; then a
+    // wrong letter misses without losing the target.
+    g.start({"tea", "tee"}, "aet", 2, 0);
+    t = 0;
+    while (g.words().size() < 2 && t < 20000) g.update(t += 50);
+    CHECK(g.words().size() == 2);
+    const int lowest = g.words()[0].y > g.words()[1].y ? 0 : 1;
+    if (g.words()[0].text[0] == g.words()[1].text[0]) {
+        CHECK(g.type(g.words()[lowest].text[0], t) && g.target() == lowest);
+        CHECK(!g.type('z', t) && g.target() == lowest);
+    }
+
+    // Words that land cost lives; at none the game is over and stops.
+    g.start({"tea"}, "aet", 3, 0);
+    t = 0;
+    while (!g.over() && t < 200000) g.update(t += 100);
+    CHECK(g.over() && g.lives() == 0 && g.words().empty() && g.endedAt() > 0);
+    CHECK(!g.type('t', t));
+
+    // A long pause (a menu) doesn't let words fall further than a tenth of a second.
+    g.start({"tea"}, "aet", 4, 0);
+    t = 0;
+    while (g.words().empty()) g.update(t += 50);
+    const float y = g.words()[0].y;
+    g.update(t += 60000);
+    CHECK(g.words()[0].y - y < 0.1f / fall::Game::fallSeconds(1) + 1e-4f);
+
+    // Faster and more often with each level, within bounds.
+    CHECK(fall::Game::fallSeconds(2) < fall::Game::fallSeconds(1) && fall::Game::fallSeconds(50) >= 6);
+    CHECK(fall::Game::spawnSeconds(2) < fall::Game::spawnSeconds(1) && fall::Game::spawnSeconds(50) >= 1.3f);
+}
+
 int main() {
     testBuffer();
     testTracker();
@@ -1017,6 +1067,7 @@ int main() {
     testPadLayout();
     testLetterSettings();
     testTutor();
+    testFall();
     testQr();
     testDeleteWord();
     testTextInput();

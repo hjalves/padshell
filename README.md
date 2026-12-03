@@ -264,6 +264,15 @@ lights up above the status line, with its group and the number of presses.
 The **hints** setting in the tutor menu (+) turns this off (A or
 left/right), for practising from memory.
 
+**Falling words**, in the tutor menu, is a game with the letters learned so
+far (those of the lesson in use). Words drift down the screen; type one
+before it lands. Its first letter locks onto the lowest word starting with
+it, and the rest must follow. A word that lands costs one of three lives.
+Every eight words the level rises, and words fall faster and come more
+often. Points are the word's length times ten times the level. + pauses it
+in the menu; after the game, A plays again and B goes back to the lesson.
+The best score is kept in `tutor.ini` (`fall_best=`).
+
 At the end of a lesson it shows speed (words per minute), accuracy, presses
 per letter against the fewest possible, and how many hints were shown. A
 lesson passes at 95% accuracy. A then goes on to the next lesson, or after a

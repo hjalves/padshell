@@ -4,6 +4,7 @@
 
 #include "../app.h"
 #include "../multitap.h"
+#include "../fall.h"
 #include "../tutor.h"
 
 // Typing tutor: lessons that introduce the letters of the current layout (abc or
@@ -11,7 +12,8 @@
 // next character's button lights up after a pause, unless hints are off; a
 // lesson passes at 95% accuracy. Every lesson is open; tutor.ini remembers
 // the lesson in use for each layout and the hints setting. Plus opens the
-// tutor menu: the lessons (a submenu) and the hints setting.
+// tutor menu: the lessons (a submenu), falling words (a game with the
+// letters learned so far) and the hints setting.
 class TutorApp : public App {
 public:
     TutorApp(std::string dataDir, const std::string& wordsPath);
@@ -22,13 +24,15 @@ public:
     void render(Gfx& g, Rect area) override;
 
 private:
-    enum class Screen { Typing, Results, Menu };
+    enum class Screen { Typing, Results, Menu, Fall };
 
     void syncLayout(uint32_t ms);  // follow a change of the letters setting
     void startLesson(int index, uint32_t ms);
     void updateTyping(const Gamepad& pad);
     void updateResults(const Gamepad& pad);
     void updateMenu(const Gamepad& pad);
+    void startFall(uint32_t ms);
+    void updateFall(const Gamepad& pad);
     int& current();  // lesson in use in the current layout (0-based)
     void loadProgress();
     void saveProgress() const;
@@ -51,4 +55,9 @@ private:
     uint32_t held_ = 0, now_ = 0;
     bool hint_ = false;
     bool hints_ = true;  // the setting: show hints after a pause (tutor.ini hints=)
+    // Falling words: the game, the best score (tutor.ini fall_best=), and the
+    // best before this game, for "new best!".
+    fall::Game fall_;
+    int fallBest_ = 0, fallBestBefore_ = 0;
+    std::string fallLetters_;
 };

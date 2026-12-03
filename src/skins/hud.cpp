@@ -146,6 +146,14 @@ public:
 
     // --- Typing tutor ----------------------------------------------------------
 
+    void fall(Gfx& g, Rect, const FallView& v) override {
+        P = palette();
+        const Rect pr = panelRect();
+        panel(g, pr, "INTERCEPT");
+        fallScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, v, P);
+        if (!v.game->over()) status(g, v.input);
+    }
+
     void tutor(Gfx& g, Rect, const TutorView& v) override {
         P = palette();
         if (!focus_ && toast_.empty()) {

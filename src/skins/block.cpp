@@ -111,6 +111,15 @@ public:
 
     // --- Typing tutor ----------------------------------------------------------
 
+    void fall(Gfx& g, Rect, const FallView& v) override {
+        P = palette();
+        const Rect b = boxRect();
+        box(g, b, P.surface, 7, shadowAccent());
+        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "falling words", P.letters, P.dark, 2, 3);
+        fallScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
+        if (!v.game->over()) status(g, v.input);
+    }
+
     void tutor(Gfx& g, Rect, const TutorView& v) override {
         P = palette();
         const Rect b = boxRect();

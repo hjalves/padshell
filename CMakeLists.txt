@@ -36,6 +36,7 @@ add_executable(padshell
   src/image.cpp
   src/multitap.cpp
   src/tutor.cpp
+  src/fall.cpp
   src/qr.cpp
   src/netload.cpp
   src/platform.cpp
@@ -48,6 +49,7 @@ add_executable(padshell
   src/skin.cpp
   src/skins/backgrounds.cpp
   src/skins/block.cpp
+  src/skins/fallscene.cpp
   src/skins/flat.cpp
   src/skins/hud.cpp
   src/skins/page.cpp
@@ -113,7 +115,7 @@ else()
             ${CMAKE_CURRENT_SOURCE_DIR}/romfs $<TARGET_FILE_DIR:padshell>/romfs)
 
   enable_testing()
-  add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/tutor.cpp src/qr.cpp src/netload.cpp src/radio.cpp src/skin.cpp src/gfx.cpp src/image.cpp
+  add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/tutor.cpp src/fall.cpp src/qr.cpp src/netload.cpp src/radio.cpp src/skin.cpp src/gfx.cpp src/image.cpp
     src/gemini/url.cpp src/gemini/gemtext.cpp src/gemini/identity.cpp)
   target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL m mbedtls ZLIB::ZLIB Threads::Threads)
   target_compile_options(padshell_tests PRIVATE ${PADSHELL_WARNINGS})

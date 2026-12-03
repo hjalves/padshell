@@ -9,6 +9,7 @@
 #include "gfx.h"
 #include "multitap.h"
 #include "pad.h"
+#include "fall.h"
 #include "tutor.h"
 
 struct ShellView {
@@ -105,6 +106,15 @@ struct TutorView {
     EditorView input;      // multi-tap state and held buttons, for the status line
 };
 
+// Falling words, the tutor's game: the game itself, and its best score.
+struct FallView {
+    const fall::Game* game = nullptr;
+    uint32_t now = 0;      // ms, for flashes and the "+points" pops
+    int best = 0;          // best score before this game
+    std::string letters;   // the letters in play
+    EditorView input;      // multi-tap state and held buttons, for the status line
+};
+
 // The radio: the station list, which one plays, and what's on.
 struct RadioView {
     struct Station { std::string name, description; };
@@ -126,6 +136,7 @@ public:
     virtual void editor(Gfx& g, Rect area, const EditorView& v) = 0;
     virtual void browser(Gfx&, Rect, const BrowserView&) {}
     virtual void tutor(Gfx&, Rect, const TutorView&) {}
+    virtual void fall(Gfx&, Rect, const FallView&) {}
     virtual void radio(Gfx&, Rect, const RadioView&) {}
     // A modal list (app launcher, editor menu), drawn over everything.
     // Extra button hints for a menu's status line, after select and cancel.

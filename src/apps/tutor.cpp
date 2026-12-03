@@ -1,6 +1,7 @@
 #include "tutor.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -49,6 +50,7 @@ void TutorApp::loadProgress() {
         if (std::sscanf(line, "fast=%d", &n) == 1 && n >= 1) current_[1] = n - 1;
         if (std::sscanf(line, "plan=%d", &n) == 1) plan = n;
         if (std::strncmp(line, "hints=off", 9) == 0) hints_ = false;
+        if (std::sscanf(line, "fall_best=%d", &n) == 1 && n > 0) fallBest_ = n;
     }
     std::fclose(f);
     if (plan < tutor::kPlan) {
@@ -66,8 +68,8 @@ void TutorApp::loadProgress() {
 
 void TutorApp::saveProgress() const {
     if (FILE* f = std::fopen(progressPath_.c_str(), "w")) {
-        std::fprintf(f, "plan=%d\nabc=%d\nfast=%d\nhints=%s\n", tutor::kPlan, current_[0] + 1, current_[1] + 1,
-                     hints_ ? "on" : "off");
+        std::fprintf(f, "plan=%d\nabc=%d\nfast=%d\nhints=%s\nfall_best=%d\n", tutor::kPlan, current_[0] + 1,
+                     current_[1] + 1, hints_ ? "on" : "off", fallBest_);
         std::fclose(f);
     }
 }
@@ -109,6 +111,7 @@ void TutorApp::update(const Gamepad& pad, Shell&) {
         return;
     }
     if (screen_ == Screen::Results) updateResults(pad);
+    else if (screen_ == Screen::Fall) updateFall(pad);
     else updateTyping(pad);
 }
 
@@ -139,9 +142,9 @@ void TutorApp::updateResults(const Gamepad& pad) {
     else if (pad.hit(backBtn())) startLesson(!aNext && hasNext ? lesson_ + 1 : lesson_, pad.ms);
 }
 
-// The tutor menu: "lessons", which opens the list of lessons, and the hints
-// setting, which A (or left/right) switches in place. B in the lessons goes
-// back to the tutor menu; + closes either.
+// The tutor menu: "lessons", which opens the list of lessons, "falling
+// words", the game, and the hints setting, which A (or left/right) switches
+// in place. B in the lessons goes back to the tutor menu; + closes either.
 void TutorApp::updateMenu(const Gamepad& pad) {
     if (pad.hit(Plus) || (pad.hit(backBtn()) && !lessonsMenu_)) {
         screen_ = beforeMenu_;
@@ -152,7 +155,7 @@ void TutorApp::updateMenu(const Gamepad& pad) {
         menuSel_ = 0;
         return;
     }
-    const int n = lessonsMenu_ ? (int)lessons_.size() : 2;
+    const int n = lessonsMenu_ ? (int)lessons_.size() : 3;
     if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
     if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
     if (lessonsMenu_) {
@@ -162,9 +165,40 @@ void TutorApp::updateMenu(const Gamepad& pad) {
     if (menuSel_ == 0 && (pad.hit(confirmBtn()) || pad.hit(DRight))) {
         lessonsMenu_ = true;
         menuSel_ = lesson_;
-    } else if (menuSel_ == 1 && (pad.hit(confirmBtn()) || pad.hit(DLeft) || pad.hit(DRight))) {
+    } else if (menuSel_ == 1 && pad.hit(confirmBtn())) {
+        startFall(pad.ms);
+    } else if (menuSel_ == 2 && (pad.hit(confirmBtn()) || pad.hit(DLeft) || pad.hit(DRight))) {
         hints_ = !hints_;
         hint_ = false;
+        saveProgress();
+    }
+}
+
+// Falling words with the letters of the lesson in use: what's been learned.
+void TutorApp::startFall(uint32_t ms) {
+    fallLetters_ = lessons_[lesson_].letters;
+    fall_.start(words_, fallLetters_, ms * 2654435761u + 7, ms);
+    fallBestBefore_ = fallBest_;
+    tap_ = MultiTap{};
+    screen_ = Screen::Fall;
+}
+
+void TutorApp::updateFall(const Gamepad& pad) {
+    if (fall_.over()) {
+        // A guard after the end, so a last press doesn't skip the card.
+        if (pad.ms - fall_.endedAt() < kResultsGuardMs + 200) return;
+        if (pad.hit(confirmBtn())) startFall(pad.ms);
+        else if (pad.hit(backBtn())) startLesson(lesson_, pad.ms);  // the lesson, afresh: its timing starts over
+        return;
+    }
+    std::vector<TextEvent> ev;
+    tap_.update(pad, ev);
+    for (const TextEvent& e : ev)
+        if (e.kind == TextEvent::Insert)
+            for (char c : e.text) fall_.type((char)std::tolower((unsigned char)c), pad.ms);
+    fall_.update(pad.ms);
+    if (fall_.over() && fall_.score() > fallBest_) {
+        fallBest_ = fall_.score();
         saveProgress();
     }
 }
@@ -197,7 +231,17 @@ void TutorApp::render(Gfx& g, Rect area) {
     v.input.held = held_;
 
     Skin& skin = skins::current();
-    skin.tutor(g, area, v);
+    if (screen_ == Screen::Fall || (screen_ == Screen::Menu && beforeMenu_ == Screen::Fall)) {
+        FallView fv;
+        fv.game = &fall_;
+        fv.now = now_;
+        fv.best = fallBestBefore_;
+        fv.letters = fallLetters_;
+        fv.input = v.input;
+        skin.fall(g, area, fv);
+    } else {
+        skin.tutor(g, area, v);
+    }
     if (screen_ != Screen::Menu) return;
     std::vector<std::string> items;
     if (lessonsMenu_) {
@@ -207,6 +251,7 @@ void TutorApp::render(Gfx& g, Rect area) {
         return;
     }
     items.push_back("lessons: " + std::to_string(lesson_ + 1) + " of " + std::to_string(lessons_.size()));
+    items.push_back(fallBest_ ? "falling words  (best " + std::to_string(fallBest_) + ")" : "falling words");
     items.push_back(std::string("hints: ") + (hints_ ? "on" : "off"));
     skin.menu(g, "tutor", items, menuSel_);
 }

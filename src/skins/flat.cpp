@@ -177,6 +177,14 @@ public:
         status(g, v.input);
     }
 
+    void fall(Gfx& g, Rect a, const FallView& v) override {
+        sync();
+        if (!focus_) g.draw(g.font(P.mono, 17), mx(), topY() + 44, "falling words \xC2\xB7 type them before they land", P.muted);
+        const int top = focus_ ? a.y : topY() + 90;
+        fallScene(g, {mx(), top, Gfx::W - 2 * mx(), statusY() - 24 - top}, v, P);
+        if (!v.game->over()) status(g, v.input);
+    }
+
     void tutorResults(Gfx& g, const TutorView& v) {
         const tutor::Result& r = v.result;
         Font& big = g.font(P.bold, 44), &f = g.font(P.mono, 30), &fb = g.font(P.bold, 30);
