@@ -248,10 +248,11 @@ either way.
 
 **tutor** teaches the letter layout chosen in the settings (*abc* or *fast*),
 using the same multi-tap input as notes. Each layout has eight lessons. The
-first three use only the four face buttons: their one-press letters, then
-their second presses, then the rest of their letters. The fourth adds the
-D-pad's one-press letters, and each later one adds three letters, ordered by
-presses needed and then by how common they are, until all 26 are in. A
+first two bring in every one-press letter: the four face buttons' (in
+*fast*, e a o i), then the D-pad's (t n s r). The next two finish the face
+buttons, their second presses and then the rest of their letters, and each
+later lesson adds three letters, ordered by presses needed and then by how
+common they are, until all 26 are in. A
 lesson is a line or two of common English words using only the letters
 learned so far, at least half of them with the new ones; where too few words
 fit (the first lessons), short letter drills fill in. The words are in `romfs/tutor/words.txt`.

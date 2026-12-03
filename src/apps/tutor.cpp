@@ -15,8 +15,6 @@ constexpr uint32_t kTypingButtons = South | East | West | North | DDown | DLeft 
 // Ignore input this long after the results appear, so a last press while
 // typing doesn't skip them.
 constexpr uint32_t kResultsGuardMs = 600;
-// Lesson plan version in tutor.ini: 2 added the face-button warm-up.
-constexpr int kPlan = 2;
 
 const char* layoutId(MultiTap::LetterLayout l) { return l == MultiTap::LetterLayout::Fast ? "fast" : "abc"; }
 
@@ -52,13 +50,14 @@ void TutorApp::loadProgress() {
         if (std::sscanf(line, "plan=%d", &n) == 1) plan = n;
     }
     std::fclose(f);
-    if (plan < kPlan) {
-        // Saved before the face-button warm-up lessons: past the first lesson,
-        // keep to the same letters; on the first, start on the warm-up.
+    if (plan < tutor::kPlan) {
+        // Saved against an older lesson plan: move to the first lesson that
+        // has the same letters. The first lesson stays the first (plan 1 had
+        // no face-button start; it's where to begin either way).
         for (int i = 0; i < 2; ++i) {
             if (current_[i] == 0) continue;
             const auto& groups = MultiTap::letters(i ? MultiTap::LetterLayout::Fast : MultiTap::LetterLayout::Abc);
-            current_[i] = tutor::sameProgress(tutor::lessons(groups, false), current_[i], tutor::lessons(groups));
+            current_[i] = tutor::sameProgress(tutor::lessons(groups, plan), current_[i], tutor::lessons(groups));
         }
         saveProgress();
     }
@@ -66,7 +65,7 @@ void TutorApp::loadProgress() {
 
 void TutorApp::saveProgress() const {
     if (FILE* f = std::fopen(progressPath_.c_str(), "w")) {
-        std::fprintf(f, "plan=%d\nabc=%d\nfast=%d\n", kPlan, current_[0] + 1, current_[1] + 1);
+        std::fprintf(f, "plan=%d\nabc=%d\nfast=%d\n", tutor::kPlan, current_[0] + 1, current_[1] + 1);
         std::fclose(f);
     }
 }

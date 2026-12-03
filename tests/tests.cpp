@@ -778,17 +778,26 @@ static void testTutor() {
         CHECK(ls.front().fresh.size() == 4);  // the face buttons' one-press letters
         CHECK(ls.back().letters.size() == 26);
         for (char c : ls.front().fresh) CHECK(tutor::pressesFor(MultiTap::letters(), c) == 1);
+        // The second lesson has every other one-press letter: the D-pad's.
+        CHECK(ls[1].fresh.size() == 4);
+        for (char c : ls[1].fresh) CHECK(tutor::pressesFor(MultiTap::letters(), c) == 1);
     }
     MultiTap::setLetterLayout(MultiTap::LetterLayout::Fast);
     const auto ls = tutor::lessons(MultiTap::letters());
     CHECK(ls[0].fresh == "eaoi");  // face buttons, one press each, most common first
-    CHECK(ls[2].letters.size() == 12);  // all the face-button letters
-    CHECK(ls[3].fresh == "tnsr");  // then the D-pad's one-press letters
+    CHECK(ls[1].fresh == "tnsr");  // then the D-pad's one-press letters
+    CHECK(ls[2].fresh == "duwp");  // the face buttons' second presses
+    CHECK(ls[3].letters.size() == 16);  // and the rest of their letters
     CHECK(ls[4].fresh == "hlc");
-    // Progress saved against the old plan keeps the same letters.
-    const auto old = tutor::lessons(MultiTap::letters(), false);
-    CHECK(old.size() == 7 && old[0].fresh == "etaoinsr");
-    CHECK(tutor::sameProgress(old, 0, ls) == 3);
+    // Progress saved against an older plan moves to a lesson with the same letters.
+    const auto plan1 = tutor::lessons(MultiTap::letters(), 1);
+    CHECK(plan1.size() == 7 && plan1[0].fresh == "etaoinsr");
+    CHECK(tutor::sameProgress(plan1, 0, ls) == 1);
+    const auto plan2 = tutor::lessons(MultiTap::letters(), 2);
+    CHECK(plan2[1].fresh == "duwp" && plan2[3].fresh == "tnsr");
+    CHECK(tutor::sameProgress(plan2, 1, ls) == 2);  // learning duwp: the lesson that adds them
+    CHECK(tutor::sameProgress(plan2, 3, ls) == 3);  // past tnsr: all four warm-ups done
+    CHECK(tutor::sameProgress(plan2, 4, ls) == 4);
     CHECK(tutor::buttonFor(MultiTap::letters(), 'h') == DRight && tutor::pressesFor(MultiTap::letters(), 'h') == 2);
     CHECK(tutor::buttonFor(MultiTap::letters(), ' ') == R && tutor::pressesFor(MultiTap::letters(), ' ') == 1);
 

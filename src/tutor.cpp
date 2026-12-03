@@ -34,7 +34,7 @@ bool onlyFrom(const std::string& w, const std::string& letters) {
 
 }  // namespace
 
-std::vector<Lesson> lessons(const MultiTap::Groups& groups, bool faceFirst) {
+std::vector<Lesson> lessons(const MultiTap::Groups& groups, int plan) {
     struct Entry { char c; int pos; bool face; };
     std::vector<Entry> all;
     for (const auto& g : groups) {
@@ -53,15 +53,28 @@ std::vector<Lesson> lessons(const MultiTap::Groups& groups, bool faceFirst) {
         letters += fresh;
         out.push_back({letters, std::move(fresh)});
     };
-    // Warm-up on the four face buttons alone: their one-press letters, then
-    // their second presses, then their third (and any later) presses.
-    if (faceFirst)
-        for (int pos = 0; pos < 3; ++pos) {
-            std::string fresh;
-            for (const Entry& e : all)
-                if (e.face && (e.pos == pos || (pos == 2 && e.pos > 2))) fresh += e.c;
-            add(fresh);
-        }
+    // The face buttons' letters that take `pos` presses (pos 2: any later).
+    auto face = [&](int pos) {
+        std::string fresh;
+        for (const Entry& e : all)
+            if (e.face && (e.pos == pos || (pos == 2 && e.pos > 2))) fresh += e.c;
+        return fresh;
+    };
+    // The other one-press letters (the D-pad's).
+    auto otherOnePress = [&] {
+        std::string fresh;
+        for (const Entry& e : all)
+            if (!e.face && e.pos == 0) fresh += e.c;
+        return fresh;
+    };
+    if (plan >= 3) {
+        add(face(0));
+        add(otherOnePress());
+        add(face(1));
+        add(face(2));
+    } else if (plan == 2) {
+        for (int pos = 0; pos < 3; ++pos) add(face(pos));
+    }
     std::vector<Entry> rest;
     for (const Entry& e : all)
         if (letters.find(e.c) == std::string::npos) rest.push_back(e);
