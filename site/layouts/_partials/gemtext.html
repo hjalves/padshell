@@ -20,6 +20,7 @@
 {{- $para := slice -}}
 {{- $links := slice -}}
 {{- $inFence := false -}}
+{{- $prevBlank := true -}}
 {{- $lines := split (replace .RawContent "\r" "") "\n" -}}
 {{- range $lines | append "" -}}
   {{- $line := . -}}
@@ -61,19 +62,30 @@
         {{- range findRESubmatch $reInline $block }}{{ $links = $links | append (printf "=> %s %s" (index . 2) (index . 1)) }}{{ end -}}
         {{- $block = replaceRE $reInline "$1" $block | replaceRE "\\*\\*|__|`" "" | replaceRE `(^|[\s(])\*([^*\s][^*]*)\*` "$1$2" -}}
       {{- end -}}
+      {{- /* a heading or => line after a list or quote: close it first */ -}}
+      {{- if and $out (not (or (hasPrefix $block "* ") (hasPrefix $block ">"))) -}}
+        {{- $last := index $out (sub (len $out) 1) -}}
+        {{- if or (hasPrefix $last "* ") (hasPrefix $last ">") }}{{ range $links }}{{ $out = $out | append . }}{{ end }}{{ $links = slice }}{{ $out = $out | append "" }}{{ end -}}
+      {{- end -}}
       {{- $out = $out | append $block -}}
       {{- /* keep consecutive list items / quote lines together */ -}}
       {{- if not (or (hasPrefix $block "* ") (hasPrefix $block ">")) }}{{ range $links }}{{ $out = $out | append . }}{{ end }}{{ $links = slice }}{{ $out = $out | append "" }}{{ end -}}
     {{- else -}}
-      {{- /* paragraph text: close a pending list/quote first */ -}}
-      {{- if and (not $para) $out -}}
-        {{- $last := index $out (sub (len $out) 1) -}}
-        {{- if or (hasPrefix $last "* ") (hasPrefix $last ">") }}{{ range $links }}{{ $out = $out | append . }}{{ end }}{{ $links = slice }}{{ $out = $out | append "" }}{{ end -}}
-      {{- end -}}
+      {{- $text := replaceRE $reInline "$1" $trim | replaceRE "\\*\\*|__|`" "" | replaceRE `(^|[\s(])\*([^*\s][^*]*)\*` "$1$2" -}}
+      {{- $last := "" -}}
+      {{- if $out }}{{ $last = index $out (sub (len $out) 1) }}{{ end -}}
       {{- range findRESubmatch $reInline $trim }}{{ $links = $links | append (printf "=> %s %s" (index . 2) (index . 1)) }}{{ end -}}
-      {{- $para = $para | append (replaceRE $reInline "$1" $trim | replaceRE "\\*\\*|__|`" "" | replaceRE `(^|[\s(])\*([^*\s][^*]*)\*` "$1$2") -}}
+      {{- if and (not $para) (not $prevBlank) (or (hasPrefix $last "* ") (hasPrefix $last ">")) -}}
+        {{- /* the next line of a wrapped list item or quote: join it */ -}}
+        {{- $out = (first (sub (len $out) 1) $out) | append (printf "%s %s" $last $text) -}}
+      {{- else -}}
+        {{- /* paragraph text: close a pending list/quote first */ -}}
+        {{- if and (not $para) (or (hasPrefix $last "* ") (hasPrefix $last ">")) }}{{ range $links }}{{ $out = $out | append . }}{{ end }}{{ $links = slice }}{{ $out = $out | append "" }}{{ end -}}
+        {{- $para = $para | append $text -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
+  {{- $prevBlank = eq $trim "" -}}
 {{- end -}}
 {{- /* end of input: close a trailing list/quote */ -}}
 {{- range $links }}{{ $out = $out | append . }}{{ end -}}
