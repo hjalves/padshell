@@ -1076,10 +1076,69 @@ static void testFall() {
     CHECK(fall::Game::spawnSeconds(2) < fall::Game::spawnSeconds(1) && fall::Game::spawnSeconds(50) >= 1.3f);
 }
 
+static void testHoldUppercase() {
+    const uint32_t savedCommit = MultiTap::commitMs();
+    {   // Held past kHoldMs: the pending letter goes in as a capital at once.
+        Sim s;
+        s.hold(South);
+        for (int i = 0; i < 20; ++i) s.frame();  // ~336 ms: not yet
+        CHECK(s.out.empty() && s.tap.hasPending());
+        for (int i = 0; i < 6; ++i) s.frame();   // past 400 ms
+        CHECK(s.out == "A" && !s.tap.hasPending());
+        s.release(South);
+        s.wait(2000);
+        CHECK(s.out == "A");  // nothing more on release
+        // Cycle first, then hold the last press: that letter, capitalised.
+        s.press(South);
+        s.hold(South);
+        for (int i = 0; i < 30; ++i) s.frame();
+        CHECK(s.out == "AB");
+        s.release(South);
+        // The same button right after starts a fresh letter.
+        s.press(South);
+        s.wait(1100);
+        CHECK(s.out == "ABa");
+    }
+    {   // Quick taps still cycle and commit in lowercase.
+        Sim s;
+        s.press(West, 2);
+        s.wait(1100);
+        CHECK(s.out == "e");
+    }
+    {   // With a commit delay shorter than the hold, a held letter doesn't
+        // commit in lowercase first; released early, it commits as usual.
+        MultiTap::setCommitMs(250);
+        Sim s;
+        s.hold(South);
+        for (int i = 0; i < 18; ++i) s.frame();  // ~300 ms: past the commit delay
+        CHECK(s.out.empty());
+        s.release(South);
+        s.wait(300);
+        CHECK(s.out == "a");
+        s.hold(South);
+        for (int i = 0; i < 30; ++i) s.frame();
+        CHECK(s.out == "aA");
+        s.release(South);
+    }
+    {   // Symbols have no case: holding one does nothing special.
+        MultiTap::setCommitMs(savedCommit);
+        Sim s;
+        s.hold(ZL);
+        s.hold(South);
+        for (int i = 0; i < 30; ++i) s.frame();
+        CHECK(s.out.empty());
+        s.release(South);
+        s.release(ZL);
+        CHECK(s.out == "1");
+    }
+    MultiTap::setCommitMs(savedCommit);
+}
+
 int main() {
     testBuffer();
     testTracker();
     testMultiTap();
+    testHoldUppercase();
     testPadLayout();
     testLetterSettings();
     testTutor();

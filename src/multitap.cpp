@@ -81,9 +81,10 @@ int MultiTap::pendingIndex() const {
     return (int)(std::strchr(group_, pending_) - group_);
 }
 
-void MultiTap::commit(std::vector<TextEvent>& out, bool shoulderHeld) {
+void MultiTap::commit(std::vector<TextEvent>& out, bool shoulderHeld, bool forceUpper) {
     if (!pending_) return;
-    out.push_back({TextEvent::Insert, display(pending_)});
+    out.push_back({TextEvent::Insert, forceUpper ? std::string(1, (char)std::toupper((unsigned char)pending_))
+                                                 : display(pending_)});
     pending_ = 0;
     group_ = nullptr;
     // Uppercase is one-shot, unless the shoulder is held through the commit.
@@ -108,7 +109,16 @@ void MultiTap::press(const Group& g, std::vector<TextEvent>& out, bool shoulderH
 void MultiTap::update(const Gamepad& pad, std::vector<TextEvent>& out) {
     const bool shoulder = pad.down(L);
 
-    if (pending_ && pad.ms - lastInput_ >= commitMs()) commit(out, shoulder);
+    // A letter's button held down: after kHoldMs the letter goes in as a
+    // capital at once. Until then the timer doesn't commit it, so a short
+    // commit delay can't type it in lowercase first.
+    const bool holding = pending_ && holdBtn_ && pad.down(holdBtn_) && !(pad.pressed & holdBtn_);
+    if (holding && pad.ms - lastInput_ >= kHoldMs && std::isalpha((unsigned char)pending_)) {
+        commit(out, shoulder, true);
+        holdBtn_ = (Btn)0;
+    } else if (pending_ && !holding && pad.ms - lastInput_ >= commitMs()) {
+        commit(out, shoulder);
+    }
 
     if (pad.hit(L)) {
         upper_ = !upper_;
@@ -149,5 +159,6 @@ void MultiTap::update(const Gamepad& pad, std::vector<TextEvent>& out) {
         if (!pad.hit(g.button)) continue;
         press(g, out, shoulder);
         lastInput_ = pad.ms;
+        holdBtn_ = g.button;
     }
 }

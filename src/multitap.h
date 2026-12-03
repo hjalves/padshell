@@ -13,6 +13,8 @@
 //     and redo (top) on the face buttons, and cursor movement on the D-pad.
 //     Backspace, undo, redo and the cursor auto-repeat. ZR wins over ZL.
 //   * L (left shoulder) toggles uppercase for the next committed character.
+//     Holding a letter's button for kHoldMs types the pending letter in
+//     uppercase at once; while held, it doesn't commit by the timer.
 //   * R (right shoulder) types a space, committing the pending character.
 //
 // The logic is pure (time comes from Gamepad::ms) so it can be unit tested.
@@ -36,6 +38,7 @@ public:
     struct Group { Btn button; const char* chars; };
     using Groups = std::array<Group, 8>;
     struct Command { Btn button; TextEvent::Kind kind; const char* text; const char* label; };
+    static constexpr uint32_t kHoldMs = 400;  // hold a letter this long for uppercase
     using Commands = std::array<Command, 4>;
 
     // Settings shared by every MultiTap: the letter layout, and how long a
@@ -68,11 +71,12 @@ public:
 
 private:
     void press(const Group& g, std::vector<TextEvent>& out, bool shoulderHeld);
-    void commit(std::vector<TextEvent>& out, bool shoulderHeld);
+    void commit(std::vector<TextEvent>& out, bool shoulderHeld, bool forceUpper = false);
 
     Mode mode_ = Mode::Letters;
     char pending_ = 0;            // base (lowercase) character, 0 = none
     const char* group_ = nullptr;
     uint32_t lastInput_ = 0;
     bool upper_ = false;
+    Btn holdBtn_ = (Btn)0;   // button of the last character press, for hold-for-uppercase
 };

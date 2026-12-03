@@ -165,7 +165,7 @@ LT/RT/LB are ZL/ZR/L.)
 | B / A / Y / X, D-pad | character groups |
 | ZL (hold) | numbers and symbols (green cursor) |
 | ZR (hold) | newline, backspace, undo (Y), redo (X); D-pad moves the cursor (red cursor). Backspace, undo and redo auto-repeat |
-| L | toggle uppercase |
+| L | toggle uppercase (or hold a letter's button) |
 | R | space (auto-repeats while held) |
 | + | editor menu (save, quit). In menus: A select, B cancel, D-pad up/down move |
 | − | app menu |
@@ -210,7 +210,9 @@ character.
 restarts that character's commit timer. It turns off after the next
 committed character. If L is held while characters are committed, it stays on
 while held, and after release it stays on until the next commit (or another
-press of L).
+press of L). Or hold a letter's button for 0.4 s: the letter being previewed
+goes in as a capital at once. While the button is held the letter doesn't
+commit by the timer, so a short commit delay can't type it in lowercase first.
 
 **Commands (hold ZR):** A newline, B backspace (it auto-repeats while held,
 like space on R), Y delete the word before the cursor, X delete the current
