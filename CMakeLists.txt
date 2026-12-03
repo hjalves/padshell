@@ -51,6 +51,7 @@ add_executable(padshell
   src/skins/block.cpp
   src/skins/fallscene.cpp
   src/skins/flat.cpp
+  src/skins/homescene.cpp
   src/skins/hud.cpp
   src/skins/page.cpp
   src/skins/settings.cpp

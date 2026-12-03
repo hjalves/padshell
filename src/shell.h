@@ -30,8 +30,8 @@ private:
     void pollListener();
 
     std::vector<std::unique_ptr<App>> apps_;
-    int current_ = 0;
-    bool launcher_ = true;  // padshell starts on the launcher
+    int current_ = -1;  // the app in front; -1 for none (the home screen, at launch)
+    bool launcher_ = false;
     // Which launcher page is open: the apps, the settings, or one of the
     // settings' pages.
     enum class Page { Apps, Settings, Appearance, Input, System };

@@ -48,8 +48,10 @@ public:
         fillPoly(g, {{(float)mx(), cy - 9}, {mx() + 11.0f, cy}, {(float)mx(), cy + 9}}, ink(P.letters, P));
         int x = mx() + 22;
         x += g.draw(brand, x, y, "PADSHELL", ink(P.letters, P));
-        x += g.draw(brand, x + 10, y, "//", P.raised) + 20;
-        g.draw(brand, x, y, upper(v.heading), P.text);
+        if (!v.heading.empty()) {  // no app on the home screen
+            x += g.draw(brand, x + 10, y, "//", P.raised) + 20;
+            g.draw(brand, x, y, upper(v.heading), P.text);
+        }
         // Clock, with a pulsing dot before it.
         Font& clock = g.font(P.bold, 26);
         const int cw = Gfx::measure(clock, v.clock);
@@ -145,6 +147,13 @@ public:
     }
 
     // --- Typing tutor ----------------------------------------------------------
+
+    void home(Gfx& g, Rect, const HomeView& v) override {
+        P = palette();
+        const Rect pr = panelRect();
+        panel(g, pr, "STANDBY");
+        homeScene(g, pr, v, P);
+    }
 
     void fall(Gfx& g, Rect, const FallView& v) override {
         P = palette();

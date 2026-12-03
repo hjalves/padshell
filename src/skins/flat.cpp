@@ -177,6 +177,11 @@ public:
         status(g, v.input);
     }
 
+    void home(Gfx& g, Rect a, const HomeView& v) override {
+        sync();
+        homeScene(g, {mx(), a.y, Gfx::W - 2 * mx(), statusY() - a.y}, v, P);
+    }
+
     void fall(Gfx& g, Rect a, const FallView& v) override {
         sync();
         if (!focus_) g.draw(g.font(P.mono, 17), mx(), topY() + 44, "falling words \xC2\xB7 type them before they land", P.muted);

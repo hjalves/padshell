@@ -447,8 +447,8 @@ tools/              build script, xdotool typing helper for desktop testing
 
 Subclass `App` (`title`, `heading`, `update`, `render`, and optionally
 `onEnter`/`onLeave`), then register it in `main.cpp` with `shell.add(...)`;
-padshell starts on the app launcher, over the first app added (B closes
-the launcher onto it). Apps draw through the skin (`skin.h`)
+padshell starts on a home screen with no app open, showing its version;
+− or A opens the launcher to pick one. Apps draw through the skin (`skin.h`)
 and those that need text input use `MultiTap` or the single-line
 `TextInput`.
 

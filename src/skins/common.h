@@ -118,6 +118,9 @@ int tutorRow(const std::vector<std::pair<size_t, size_t>>& rows, size_t pos);
 // Presses of `b` that reach `c` in the letters (1-based), or 0.
 int pressesFor(Btn b, char c);
 
+// The home screen in `r`: padshell, the version, and how to reach the apps.
+void homeScene(Gfx& g, Rect r, const HomeView& v, const Palette& p);
+
 // The falling words game in `field`: score, level and lives along the top,
 // the words, the ground, and the game-over card. The skins draw their own
 // frame around it and the status line under it.

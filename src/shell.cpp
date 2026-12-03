@@ -1,15 +1,15 @@
 #include "shell.h"
 
+#include <algorithm>
 #include <ctime>
 
 #include "platform.h"
 #include "skin.h"
 #include "version.h"
 
-void Shell::add(std::unique_ptr<App> app) {
-    apps_.push_back(std::move(app));
-    if (apps_.size() == 1) apps_[0]->onEnter();
-}
+// No app is open at launch (the home screen); the first is entered when
+// picked from the launcher.
+void Shell::add(std::unique_ptr<App> app) { apps_.push_back(std::move(app)); }
 
 void Shell::toast(std::string msg) {
     toast_ = std::move(msg);
@@ -17,7 +17,7 @@ void Shell::toast(std::string msg) {
 }
 
 void Shell::quit() {
-    if (!apps_.empty()) apps_[current_]->onLeave();
+    if (current_ >= 0) apps_[current_]->onLeave();
     for (auto& a : apps_) a->onQuit();  // before SDL_Quit: e.g. the radio's audio
     listener_.reset();  // joins its thread: none may outlive the app
     running_ = false;
@@ -60,7 +60,7 @@ void Shell::pollListener() {
 
 void Shell::switchTo(int index) {
     if (index == current_) return;
-    apps_[current_]->onLeave();
+    if (current_ >= 0) apps_[current_]->onLeave();
     current_ = index;
     apps_[current_]->onEnter();
 }
@@ -102,7 +102,7 @@ void Shell::update(const Gamepad& pad) {
     if (pad.hit(Minus)) {
         launcher_ = !launcher_;
         page_ = Page::Apps;
-        sel_ = current_;
+        sel_ = std::max(current_, 0);
         return;
     }
     if (pad.hit(LStick) && !launcher_) {
@@ -111,7 +111,8 @@ void Shell::update(const Gamepad& pad) {
         return;
     }
     if (!launcher_) {
-        apps_[current_]->update(pad, *this);
+        if (current_ >= 0) apps_[current_]->update(pad, *this);
+        else if (pad.hit(confirmBtn())) launcher_ = true;  // home: A opens the launcher too
         return;
     }
     const int n = (int)launcherItems().size();
@@ -184,7 +185,7 @@ void Shell::update(const Gamepad& pad) {
 void Shell::render(Gfx& g) {
     Skin& skin = skins::current();
     ShellView v;
-    if (!apps_.empty()) {
+    if (current_ >= 0) {
         v.heading = apps_[current_]->heading();
         v.title = apps_[current_]->title();
     }
@@ -194,11 +195,17 @@ void Shell::render(Gfx& g) {
     v.clock = clock;
     if (SDL_GetTicks() < toastUntil_) v.toast = toast_;
     v.pad = &pad_;
-    v.focus = focus_ && !launcher_;
-    if (!platform::battery(v.battery, v.charging)) v.battery = -1;  // the launcher shows the full frame
+    v.focus = focus_ && !launcher_;  // the launcher shows the full frame
+    if (!platform::battery(v.battery, v.charging)) v.battery = -1;
 
     Rect area = skin.frame(g, v);
-    if (!apps_.empty()) apps_[current_]->render(g, area);
+    if (current_ >= 0) {
+        apps_[current_]->render(g, area);
+    } else {
+        HomeView home;
+        home.version = PADSHELL_VERSION;
+        skin.home(g, area, home);
+    }
     if (launcher_) {
         const char* title = page_ == Page::Settings     ? "settings"
                             : page_ == Page::Appearance ? "settings \xC2\xB7 appearance"

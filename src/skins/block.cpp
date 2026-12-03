@@ -33,7 +33,7 @@ public:
         const int y = tagY();
         int x = mx();
         x += tag(g, f, x, y, "PADSHELL", P.letters, P.dark) + 14;
-        tag(g, f, x, y, v.heading, P.surface, P.text);
+        if (!v.heading.empty()) tag(g, f, x, y, v.heading, P.surface, P.text);  // no app on the home screen
         int right = Gfx::W - mx() - tagRight(g, f, Gfx::W - mx(), y, v.clock, P.surface, P.text) - 14;
         // The battery: a tag with a small cell, filled green while charging, red when low.
         if (v.battery >= 0) {
@@ -110,6 +110,13 @@ public:
     }
 
     // --- Typing tutor ----------------------------------------------------------
+
+    void home(Gfx& g, Rect, const HomeView& v) override {
+        P = palette();
+        const Rect b = boxRect();
+        box(g, b, P.surface, 7, shadowAccent());
+        homeScene(g, b, v, P);
+    }
 
     void fall(Gfx& g, Rect, const FallView& v) override {
         P = palette();

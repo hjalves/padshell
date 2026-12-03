@@ -106,6 +106,11 @@ struct TutorView {
     EditorView input;      // multi-tap state and held buttons, for the status line
 };
 
+// The home screen, shown at launch before any app is open.
+struct HomeView {
+    std::string version;  // e.g. "0.0.4"
+};
+
 // Falling words, the tutor's game: the game itself, and its best score.
 struct FallView {
     const fall::Game* game = nullptr;
@@ -137,6 +142,7 @@ public:
     virtual void browser(Gfx&, Rect, const BrowserView&) {}
     virtual void tutor(Gfx&, Rect, const TutorView&) {}
     virtual void fall(Gfx&, Rect, const FallView&) {}
+    virtual void home(Gfx&, Rect, const HomeView&) {}
     virtual void radio(Gfx&, Rect, const RadioView&) {}
     // A modal list (app launcher, editor menu), drawn over everything.
     // Extra button hints for a menu's status line, after select and cancel.
