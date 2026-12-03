@@ -36,7 +36,7 @@ public:
     Rect frame(Gfx& g, const ShellView& v) override {
         P = palette();
         g.clear(P.bg);
-        background(g, P, v.pad);
+        background(g, P);
         scanLine(g);
         focus_ = v.focus;
         toast_ = v.toast;

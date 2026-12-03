@@ -29,7 +29,7 @@ int focusTop();   // where content starts in focus mode, with no top bar
 int timerY();     // commit timer and loading bar, the bottom of the content
 
 // The chosen moving background, in the palette's colours (nothing for "none").
-void background(Gfx& g, const Palette& p, const Gamepad* pad);
+void background(Gfx& g, const Palette& p);
 
 // Deterministic hash of two integers to [0, 1).
 inline float hash01(int x, int y) {

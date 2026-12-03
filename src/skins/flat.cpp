@@ -27,7 +27,7 @@ public:
     Rect frame(Gfx& g, const ShellView& v) override {
         sync();
         g.clear(P.bg);
-        background(g, P, v.pad);
+        background(g, P);
         focus_ = v.focus;
         toast_ = !v.toast.empty();
         if (focus_) {

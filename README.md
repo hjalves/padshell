@@ -64,7 +64,7 @@ them or just for a narrower page. **Side margins** are 32, 48, 64 (default),
 bottom; notes and the tutor show fewer lines when that leaves less room.
 
 The backgrounds (*none*, *starfield*, *constellations*,
-*fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *orbits*, *ripples* and
+*fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *orbits* and
 *grid*) work with any theme, drawn in its colours, and stay dim behind the
 text. The **starfield** draws stars drifting slowly towards you (on the light
 *day* theme they are dark specks).
@@ -80,10 +80,7 @@ sideways with rays sliding along them, over still twinkling stars.
 **Orbits** is a small planetary system seen at a slant: faint orbit rings
 around a glowing star, planets in the theme's colours circling it (the
 outer ones slower), dimmer on the far side of their rings.
-**Ripples** answers your typing: each press sends out a ring in that
-button's colour from where the button sits on a controller laid over the
-screen (D-pad on the left, face buttons on the right, shoulders at the top),
-with a faint ripple now and then while idle. The **grid** is a retro wireframe landscape: a
+The **grid** is a retro wireframe landscape: a
 flat grid road through a valley of random wireframe mountains, scrolling
 towards you, with mountains rising out of the horizon as they come. Near
 peaks hide the ones behind them, and stars twinkle in a glowing sky. The

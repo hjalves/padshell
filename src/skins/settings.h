@@ -3,7 +3,7 @@
 
 namespace fam {
 // Moving background behind any theme.
-enum class Background { None, Starfield, Constellations, Fireflies, Meteors, Snow, Tunnel, Aurora, Orbits, Ripples, Grid };
+enum class Background { None, Starfield, Constellations, Fireflies, Meteors, Snow, Tunnel, Aurora, Orbits, Grid };
 Background background();
 }  // namespace fam
 

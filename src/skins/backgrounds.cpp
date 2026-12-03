@@ -1,6 +1,5 @@
 // The moving backgrounds, shared by every skin: stateless functions of the
-// clock and hashed constants, except the ripples, which follow button
-// presses. All are drawn in the theme's colours and stay dim behind the text.
+// clock and hashed constants. All are drawn in the theme's colours and stay dim behind the text.
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -13,7 +12,7 @@ namespace {
 
 class Backdrop {
 public:
-    void draw(Gfx& g, const Palette& p, const Gamepad* pad) {
+    void draw(Gfx& g, const Palette& p) {
         switch (background()) {
             case Background::None: break;
             case Background::Starfield: starfield(g, p.light); break;
@@ -24,7 +23,6 @@ public:
             case Background::Tunnel: tunnel(g, p); break;
             case Background::Aurora: aurora(g, p); break;
             case Background::Orbits: orbits(g, p); break;
-            case Background::Ripples: ripples(g, p, pad); break;
             case Background::Grid: grid(g, p); break;
         }
     }
@@ -281,54 +279,6 @@ private:
         m.draw(g);
     }
 
-    // Rings spreading from each button press, in that button's colour, from
-    // where the button sits on a controller laid over the screen (D-pad on
-    // the left, face buttons on the right, shoulders at the top). Faint
-    // ambient ripples now and then keep it alive when idle. The only
-    // background with state: the ripples in flight.
-    void ripples(Gfx& g, const Palette& p, const Gamepad* pad) {
-        const uint32_t now = SDL_GetTicks();
-        const float W = Gfx::W, H = Gfx::H;
-        if (pad && pad->ms != lastPadMs_) {
-            lastPadMs_ = pad->ms;
-            struct Spot { Btn b; float x, y; };
-            const float lx = W * 0.24f, rx = W * 0.76f, cy = H * 0.52f, d = 110;
-            const Spot spots[] = {
-                {DUp, lx, cy - d}, {DDown, lx, cy + d}, {DLeft, lx - d, cy}, {DRight, lx + d, cy},
-                {North, rx, cy - d}, {South, rx, cy + d}, {West, rx - d, cy}, {East, rx + d, cy},
-                {L, lx, H * 0.16f}, {R, rx, H * 0.16f},
-            };
-            for (const Spot& s : spots) {
-                if (!(pad->pressed & s.b)) continue;
-                const float jx = (hash01((int)pad->ms, s.b) - 0.5f) * 60, jy = (hash01(s.b, (int)pad->ms) - 0.5f) * 60;
-                const Color c = (s.b == L || s.b == R) ? p.letters : buttonColor(s.b, p);
-                ripples_.push_back({s.x + jx, s.y + jy, now, c, 300, 1.0f});
-            }
-        }
-        if (now >= nextAmbient_) {
-            const int seed = (int)(now / 7);
-            ripples_.push_back({hash01(seed, 1) * W, hash01(seed, 2) * H, now, p.muted, 220, 0.45f});
-            nextAmbient_ = now + 1800 + (uint32_t)(hash01(seed, 3) * 2400);
-        }
-        if (ripples_.size() > 48) ripples_.erase(ripples_.begin(), ripples_.end() - 48);
-
-        constexpr float kLife = 2600;  // ms
-        const float k = p.light ? 0.6f : 1.0f;
-        std::erase_if(ripples_, [&](const Ripple& r) { return now - r.start >= kLife; });
-        for (const Ripple& r : ripples_) {
-            const float prog = (now - r.start) / kLife;            // 0 .. 1
-            const float radius = 12 + r.size * std::sqrt(prog);    // fast, then slowing
-            const float fade = (1 - prog) * (1 - prog);
-            const uint8_t a = (uint8_t)(120 * fade * r.strength * k);
-            g.ring(r.x, r.y, radius, 1.5f + 3.0f * (1 - prog), withAlpha(r.c, a));
-            if (radius > 50) g.ring(r.x, r.y, radius * 0.62f, 1.5f, withAlpha(r.c, (uint8_t)(a * 0.5f)));
-        }
-    }
-
-    struct Ripple { float x, y; uint32_t start; Color c; float size, strength; };
-    std::vector<Ripple> ripples_;
-    uint32_t lastPadMs_ = 0, nextAmbient_ = 0;
-
     // A retro wireframe landscape: a valley of random wireframe mountains
     // around a flat grid road, scrolling towards the viewer, with stars and
     // a glow in the sky. The terrain is filled with the background and drawn
@@ -485,9 +435,9 @@ private:
 
 }  // namespace
 
-void background(Gfx& g, const Palette& p, const Gamepad* pad) {
+void background(Gfx& g, const Palette& p) {
     static Backdrop b;
-    b.draw(g, p, pad);
+    b.draw(g, p);
 }
 
 }  // namespace fam
