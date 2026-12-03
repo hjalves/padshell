@@ -1,7 +1,6 @@
 ---
 title: "padshell 0.0.4: a radio, and skins"
 date: 2026-12-03T12:00:00Z
-draft: true
 summary: "A radio app that keeps playing while you type and browse, and two new skins that change the look of the whole shell."
 ---
 padshell 0.0.4 is out. It adds a fourth app, an internet radio, and lets
