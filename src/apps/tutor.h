@@ -11,7 +11,7 @@
 // next character's button lights up after a pause, unless hints are off; a
 // lesson passes at 95% accuracy. Every lesson is open; tutor.ini remembers
 // the lesson in use for each layout and the hints setting. Plus opens the
-// list of lessons, with the hints setting at the end.
+// tutor menu: the lessons (a submenu) and the hints setting.
 class TutorApp : public App {
 public:
     TutorApp(std::string dataDir, const std::string& wordsPath);
@@ -43,6 +43,7 @@ private:
 
     Screen screen_ = Screen::Typing, beforeMenu_ = Screen::Typing;
     int menuSel_ = 0;
+    bool lessonsMenu_ = false;  // in the lessons submenu, not the tutor menu
     tutor::Session session_;
     tutor::Result result_;
     uint32_t resultsAt_ = 0;

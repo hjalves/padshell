@@ -261,14 +261,15 @@ Type the text; the character being cycled shows under the current one in its
 button's colour. A wrong character flashes red and doesn't advance, so there
 is nothing to delete. After a pause of 1.5 s the next character's button
 lights up above the status line, with its group and the number of presses.
-The last line of the + list, **hints**, turns this off (A or left/right),
-for practising from memory.
+The **hints** setting in the tutor menu (+) turns this off (A or
+left/right), for practising from memory.
 
 At the end of a lesson it shows speed (words per minute), accuracy, presses
 per letter against the fewest possible, and how many hints were shown. A
 lesson passes at 95% accuracy. A then goes on to the next lesson, or after a
-miss tries again, and B does the other; + lists the lessons, and any of them
-can be picked at any time. The lesson in use is remembered for each layout in
+miss tries again, and B does the other. + opens the tutor menu: *lessons*
+lists them, and any of them can be picked at any time (B goes back to the
+menu). The lesson in use is remembered for each layout in
 `tutor.ini` next to the notes (`abc=3`, `fast=1`), with the hints setting
 (`hints=on`). Progress saved against an older order of the lessons moves to
 the lesson with the same letters.

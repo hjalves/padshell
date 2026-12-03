@@ -670,7 +670,7 @@ private:
         const bool aNext = r.passed && !v.lastLesson;
         hint(confirmBtn(), aNext ? "next lesson" : "try again");
         if (!v.lastLesson) hint(backBtn(), aNext ? "try again" : "next lesson");
-        hint(Plus, "lessons");
+        hint(Plus, "menu");
     }
 };
 

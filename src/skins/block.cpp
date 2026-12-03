@@ -504,7 +504,7 @@ private:
         const bool aNext = r.passed && !v.lastLesson;
         std::vector<std::pair<std::vector<Btn>, std::string>> hs = {{{confirmBtn()}, aNext ? "next lesson" : "try again"}};
         if (!v.lastLesson) hs.push_back({{backBtn()}, aNext ? "try again" : "next lesson"});
-        hs.push_back({{Plus}, "lessons"});
+        hs.push_back({{Plus}, "menu"});
         keyLine(g, hs, 0);
     }
 };

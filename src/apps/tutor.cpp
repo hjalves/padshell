@@ -103,7 +103,8 @@ void TutorApp::update(const Gamepad& pad, Shell&) {
     if (pad.hit(Plus)) {
         beforeMenu_ = screen_;
         screen_ = Screen::Menu;
-        menuSel_ = lesson_;
+        lessonsMenu_ = false;
+        menuSel_ = 0;
         tap_ = MultiTap{};
         return;
     }
@@ -138,25 +139,34 @@ void TutorApp::updateResults(const Gamepad& pad) {
     else if (pad.hit(backBtn())) startLesson(!aNext && hasNext ? lesson_ + 1 : lesson_, pad.ms);
 }
 
-// The lessons, then the hints setting, which A (or left/right) switches in
-// place.
+// The tutor menu: "lessons", which opens the list of lessons, and the hints
+// setting, which A (or left/right) switches in place. B in the lessons goes
+// back to the tutor menu; + closes either.
 void TutorApp::updateMenu(const Gamepad& pad) {
-    const int lessons = (int)lessons_.size(), n = lessons + 1;
-    if (pad.hit(Plus) || pad.hit(backBtn())) {
+    if (pad.hit(Plus) || (pad.hit(backBtn()) && !lessonsMenu_)) {
         screen_ = beforeMenu_;
         return;
     }
-    if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
-    if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
-    if (menuSel_ == lessons) {
-        if (pad.hit(confirmBtn()) || pad.hit(DLeft) || pad.hit(DRight)) {
-            hints_ = !hints_;
-            hint_ = false;
-            saveProgress();
-        }
+    if (lessonsMenu_ && pad.hit(backBtn())) {
+        lessonsMenu_ = false;
+        menuSel_ = 0;
         return;
     }
-    if (pad.hit(confirmBtn())) startLesson(menuSel_, pad.ms);
+    const int n = lessonsMenu_ ? (int)lessons_.size() : 2;
+    if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
+    if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
+    if (lessonsMenu_) {
+        if (pad.hit(confirmBtn())) startLesson(menuSel_, pad.ms);
+        return;
+    }
+    if (menuSel_ == 0 && (pad.hit(confirmBtn()) || pad.hit(DRight))) {
+        lessonsMenu_ = true;
+        menuSel_ = lesson_;
+    } else if (menuSel_ == 1 && (pad.hit(confirmBtn()) || pad.hit(DLeft) || pad.hit(DRight))) {
+        hints_ = !hints_;
+        hint_ = false;
+        saveProgress();
+    }
 }
 
 void TutorApp::render(Gfx& g, Rect area) {
@@ -190,9 +200,13 @@ void TutorApp::render(Gfx& g, Rect area) {
     skin.tutor(g, area, v);
     if (screen_ != Screen::Menu) return;
     std::vector<std::string> items;
-    for (int i = 0; i < (int)lessons_.size(); ++i) {
-        items.push_back("lesson " + std::to_string(i + 1) + "  +" + lessons_[i].fresh);
+    if (lessonsMenu_) {
+        for (int i = 0; i < (int)lessons_.size(); ++i)
+            items.push_back("lesson " + std::to_string(i + 1) + "  +" + lessons_[i].fresh);
+        skin.menu(g, std::string("tutor \xC2\xB7 lessons \xC2\xB7 ") + layoutId(layout_) + " letters", items, menuSel_);
+        return;
     }
+    items.push_back("lessons: " + std::to_string(lesson_ + 1) + " of " + std::to_string(lessons_.size()));
     items.push_back(std::string("hints: ") + (hints_ ? "on" : "off"));
-    skin.menu(g, std::string("lessons \xC2\xB7 ") + layoutId(layout_) + " letters", items, menuSel_);
+    skin.menu(g, "tutor", items, menuSel_);
 }
