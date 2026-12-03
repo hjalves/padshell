@@ -251,7 +251,7 @@ public:
         for (int i = 0; i < (int)v.stations.size() && y < pr.y + pr.h - npH - 40; ++i) {
             const bool sel = i == v.selected, on = i == v.playing;
             const int h = 46;
-            char num[8];
+            char num[12];  // fits any int, as gcc checks
             std::snprintf(num, sizeof num, "%02d", i + 1);
             if (sel) fillPoly(g, chamfer({x, y, barW, h}, 10), P.letters);
             g.draw(nf, x + 16, y + (h - nf.lineH()) / 2, num, sel ? P.dark : P.muted);
@@ -318,7 +318,7 @@ public:
         for (int i = 0; i < (int)items.size(); ++i, y += pitch) {
             const bool on = i == sel;
             const int x = pr.x + 24;
-            char num[8];
+            char num[12];  // fits any int, as gcc checks
             std::snprintf(num, sizeof num, "%02d", i + 1);
             if (on) {
                 fillPoly(g, chamfer({x, y, barW, h}, 10), P.letters);
