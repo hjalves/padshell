@@ -52,6 +52,7 @@ add_executable(padshell
   src/skins/flat.cpp
   src/skins/hud.cpp
   src/skins/page.cpp
+  src/skins/rail.cpp
   src/skins/settings.cpp
   src/apps/editor.cpp
   src/apps/browser.cpp

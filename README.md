@@ -24,7 +24,7 @@ coloured by kind, and a status line of flat button badges with their groups.
 While a character is being selected it appears at the cursor in its button's
 colour, the status line shows its cycle, and a bar counts down to the
 commit. Tags on the right show caps and the current mode. That is the
-default skin, *flat*; *hud*, *calm* and *block* (see Settings) arrange the
+default skin, *flat*; *hud*, *calm*, *block* and *rail* (see Settings) arrange the
 same things differently.
 
 **Focus mode** (click the left stick; again to leave) hides the top bar.
@@ -110,6 +110,10 @@ margins apply to every skin.
   document in a big box with its counts on tabs across the top edge, and
   button keys that sink into their shadow while held. The commit timer and
   lesson progress are bars in outlined tracks.
+* **rail**: a sidebar layout. A full-height rail at the left holds the
+  brand, a big clock, the battery, the counts, the mode and a legend of the
+  keys, one per row; the document gets the rest of the screen, top to
+  bottom. The commit timer drains down the rail's right edge.
 
 ![Themes](docs/styles.png)
 
@@ -154,7 +158,7 @@ Conventions shared by every theme (`src/skins/family.h`):
   green while ZL is held and red while ZR is held. The "ABC" tag lights up
   for caps.
 
-Each skin is a file in `src/skins/` (`flat.cpp`, `hud.cpp`, `calm.cpp`, `block.cpp`) listed in `kSkins` in `settings.cpp`. A theme is a `Palette` in
+Each skin is a file in `src/skins/` (`flat.cpp`, `hud.cpp`, `calm.cpp`, `block.cpp`, `rail.cpp`) listed in `kSkins` in `settings.cpp`. A theme is a `Palette` in
 `themes::` (`family.h`) listed in `kThemes` there, and a font is a
 Regular/Bold pair listed in `kFonts`. What the skins share is in
 `common.h`: the palette, the margins, the backgrounds (`backgrounds.cpp`)
@@ -421,7 +425,7 @@ src/
   image.*           image size sniffing, decoding (SDL_image) and downscaling
   shell.*           app launcher and app switching (drawing is done by skins)
   skin.*            skin interface, registry and shared helpers
-  skins/            the skins (flat, hud, calm, block), their themes
+  skins/            the skins (flat, hud, calm, block, rail), their themes
                     (family.h), settings, backgrounds and page view
   app.h             interface every app implements
   apps/editor.*     the text editor

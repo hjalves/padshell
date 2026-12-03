@@ -209,7 +209,8 @@ public:
         Font& f = g.font(P.mono, 30), &fb = g.font(P.bold, 30), &df = g.font(P.mono, 18);
         const int x0 = b.x + 26, rw = b.w - 60, h = 50;
         int y = b.y + 28;
-        for (int i = 0; i < (int)v.stations.size() && y + h < b.y + b.h - npH - 20; ++i) {
+        const int first = firstStation(v.selected, (int)v.stations.size(), (b.h - npH - 48) / (h + 10));
+        for (int i = first; i < (int)v.stations.size() && y + h < b.y + b.h - npH - 20; ++i) {
             const bool sel = i == v.selected, on = i == v.playing;
             if (sel) box(g, {x0, y, rw, h}, P.letters, 5, shadowKey());
             const Color fg = sel ? P.dark : on ? ink(P.letters, P) : P.text;

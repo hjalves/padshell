@@ -161,6 +161,13 @@ void batteryIcon(Gfx& g, Rect body, int pct, Color outline, Color fill, int t = 
 inline Color batteryColor(const Palette& p, int pct, bool charging, Color normal) {
     return charging ? p.symbols : pct <= 15 ? p.commands : normal;
 }
+// The first station to list when `fit` rows fit, the highlighted one taking
+// a second row for its description: keeps the highlighted one in view.
+inline int firstStation(int selected, int count, int fit) {
+    const int shown = std::max(1, fit - 1);
+    if (count <= shown) return 0;
+    return std::clamp(selected - (shown - 1), 0, count - shown);
+}
 // Height of bar `b` of the playing station's level meter, 0 to 1: just
 // for life, out of step with each other.
 inline float levelBar(int b) {

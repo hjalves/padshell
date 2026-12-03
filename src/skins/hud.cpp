@@ -248,7 +248,8 @@ public:
         Font& f = g.font(P.mono, 28), &fb = g.font(P.bold, 28), &nf = g.font(P.bold, 15), &df = g.font(P.mono, 18);
         const int x = pr.x + 24, barW = pr.w - 48;
         int y = pr.y + 28;
-        for (int i = 0; i < (int)v.stations.size() && y < pr.y + pr.h - npH - 40; ++i) {
+        const int first = firstStation(v.selected, (int)v.stations.size(), (pr.h - npH - 68) / 52);
+        for (int i = first; i < (int)v.stations.size() && y < pr.y + pr.h - npH - 40; ++i) {
             const bool sel = i == v.selected, on = i == v.playing;
             const int h = 46;
             char num[12];  // fits any int, as gcc checks

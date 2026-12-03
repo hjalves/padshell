@@ -13,3 +13,4 @@ Skin* makeFlat();
 Skin* makeHud();
 Skin* makeBlock();
 Skin* makeCalm();
+Skin* makeRail();

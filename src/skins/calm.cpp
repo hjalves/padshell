@@ -194,7 +194,8 @@ public:
         Font& f = g.font(P.mono, 34), &fb = g.font(P.bold, 34), &df = g.font(P.mono, 20);
         const int npH = v.playing >= 0 ? 120 : 0;
         int y = c.y + 16;
-        for (int i = 0; i < (int)v.stations.size() && y < statusY() - 40 - npH; ++i) {
+        const int first = firstStation(v.selected, (int)v.stations.size(), (statusY() - 56 - npH - c.y) / (f.lineH() + 14));
+        for (int i = first; i < (int)v.stations.size() && y < statusY() - 40 - npH; ++i) {
             const bool sel = i == v.selected, on = i == v.playing;
             const Color col = on ? ink(P.letters, P) : sel ? P.text : fade(P.muted, 0.8f);
             const int x = c.x + g.draw(sel ? fb : f, c.x, y, v.stations[i].name, col);

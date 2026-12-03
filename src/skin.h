@@ -139,7 +139,7 @@ public:
 namespace skins {
 Skin& current();
 
-// The skin (the whole visual design: flat, hud, calm or block), saved in
+// The skin (the whole visual design: flat, hud, calm, block or rail), saved in
 // settings.ini like the rest. Cycling wraps around and saves.
 std::string skinName();
 void cycleSkin(int step);
