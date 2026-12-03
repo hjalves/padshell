@@ -8,9 +8,10 @@
 
 // Typing tutor: lessons that introduce the letters of the current layout (abc or
 // fast, a setting) a few at a time, typed with the real multi-tap input. The
-// next character's button lights up after a pause; a lesson passes at 95%
-// accuracy. Every lesson is open; tutor.ini remembers the lesson in use for
-// each layout. Plus opens the list of lessons.
+// next character's button lights up after a pause, unless hints are off; a
+// lesson passes at 95% accuracy. Every lesson is open; tutor.ini remembers
+// the lesson in use for each layout and the hints setting. Plus opens the
+// list of lessons, with the hints setting at the end.
 class TutorApp : public App {
 public:
     TutorApp(std::string dataDir, const std::string& wordsPath);
@@ -48,4 +49,5 @@ private:
     MultiTap tap_;
     uint32_t held_ = 0, now_ = 0;
     bool hint_ = false;
+    bool hints_ = true;  // the setting: show hints after a pause (tutor.ini hints=)
 };

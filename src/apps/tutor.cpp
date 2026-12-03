@@ -48,6 +48,7 @@ void TutorApp::loadProgress() {
         if (std::sscanf(line, "abc=%d", &n) == 1 && n >= 1) current_[0] = n - 1;
         if (std::sscanf(line, "fast=%d", &n) == 1 && n >= 1) current_[1] = n - 1;
         if (std::sscanf(line, "plan=%d", &n) == 1) plan = n;
+        if (std::strncmp(line, "hints=off", 9) == 0) hints_ = false;
     }
     std::fclose(f);
     if (plan < tutor::kPlan) {
@@ -65,7 +66,8 @@ void TutorApp::loadProgress() {
 
 void TutorApp::saveProgress() const {
     if (FILE* f = std::fopen(progressPath_.c_str(), "w")) {
-        std::fprintf(f, "plan=%d\nabc=%d\nfast=%d\n", tutor::kPlan, current_[0] + 1, current_[1] + 1);
+        std::fprintf(f, "plan=%d\nabc=%d\nfast=%d\nhints=%s\n", tutor::kPlan, current_[0] + 1, current_[1] + 1,
+                     hints_ ? "on" : "off");
         std::fclose(f);
     }
 }
@@ -117,7 +119,7 @@ void TutorApp::updateTyping(const Gamepad& pad) {
     for (const TextEvent& e : ev)
         if (e.kind == TextEvent::Insert) session_.type(e.text, pad.ms);
 
-    hint_ = session_.hintDue(pad.ms);
+    hint_ = hints_ && session_.hintDue(pad.ms);
     if (hint_) session_.hintShown();
 
     if (!session_.done()) return;
@@ -136,14 +138,24 @@ void TutorApp::updateResults(const Gamepad& pad) {
     else if (pad.hit(backBtn())) startLesson(!aNext && hasNext ? lesson_ + 1 : lesson_, pad.ms);
 }
 
+// The lessons, then the hints setting, which A (or left/right) switches in
+// place.
 void TutorApp::updateMenu(const Gamepad& pad) {
-    const int n = (int)lessons_.size();
+    const int lessons = (int)lessons_.size(), n = lessons + 1;
     if (pad.hit(Plus) || pad.hit(backBtn())) {
         screen_ = beforeMenu_;
         return;
     }
     if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
     if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
+    if (menuSel_ == lessons) {
+        if (pad.hit(confirmBtn()) || pad.hit(DLeft) || pad.hit(DRight)) {
+            hints_ = !hints_;
+            hint_ = false;
+            saveProgress();
+        }
+        return;
+    }
     if (pad.hit(confirmBtn())) startLesson(menuSel_, pad.ms);
 }
 
@@ -181,5 +193,6 @@ void TutorApp::render(Gfx& g, Rect area) {
     for (int i = 0; i < (int)lessons_.size(); ++i) {
         items.push_back("lesson " + std::to_string(i + 1) + "  +" + lessons_[i].fresh);
     }
+    items.push_back(std::string("hints: ") + (hints_ ? "on" : "off"));
     skin.menu(g, std::string("lessons \xC2\xB7 ") + layoutId(layout_) + " letters", items, menuSel_);
 }
