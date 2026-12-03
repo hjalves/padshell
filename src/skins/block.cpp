@@ -26,13 +26,8 @@ public:
         g.clear(P.bg);
         background(g, P);
         focus_ = v.focus;
-        if (focus_) {
-            if (!v.toast.empty()) {
-                Font& f = g.font(P.bold, 17);
-                tagRight(g, f, Gfx::W - mx(), 10, v.toast, P.caps, P.dark);
-            }
-            return {mx(), focusTop(), Gfx::W - 2 * mx(), Gfx::H - focusTop()};
-        }
+        toast_ = v.toast;
+        if (focus_) return {mx(), focusTop(), Gfx::W - 2 * mx(), Gfx::H - focusTop()};  // toast in finish()
         // Tags: brand, app; clock on the right, a toast before it.
         Font& f = g.font(P.bold, 20);
         const int y = tagY();
@@ -281,6 +276,12 @@ private:
     Palette P = themes::sunset;
     int top_ = 0, fieldTop_ = 0;
     bool focus_ = false;
+    std::string toast_;
+
+    // In focus mode the toast floats over the app's box, so it's drawn last.
+    void finish(Gfx& g) override {
+        if (focus_ && !toast_.empty()) tagRight(g, g.font(P.bold, 17), Gfx::W - mx(), 10, toast_, P.caps, P.dark);
+    }
 
     // Outlines: the text colour (a little softer on dark themes).
     Color border() const { return P.light ? P.text : mix(P.text, P.bg, 0.12f); }

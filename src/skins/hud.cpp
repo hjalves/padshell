@@ -40,10 +40,7 @@ public:
         scanLine(g);
         focus_ = v.focus;
         toast_ = v.toast;
-        if (focus_) {
-            if (!toast_.empty()) alert(g, Gfx::W - mx(), 12, toast_);
-            return {mx(), focusTop(), Gfx::W - 2 * mx(), Gfx::H - focusTop()};
-        }
+        if (focus_) return {mx(), focusTop(), Gfx::W - 2 * mx(), Gfx::H - focusTop()};  // toast in finish()
         // Brand: a chevron, PADSHELL // APP.
         const int y = topY();
         Font& brand = g.font(P.bold, 24);
@@ -351,6 +348,11 @@ private:
     int top_ = 0, fieldTop_ = 0;
     bool focus_ = false;
     std::string toast_;
+
+    // In focus mode the toast floats over the app's panel, so it's drawn last.
+    void finish(Gfx& g) override {
+        if (focus_ && !toast_.empty()) alert(g, Gfx::W - mx(), 12, toast_);
+    }
 
     int telemetryY() const { return topY() + 48; }
 
