@@ -139,8 +139,8 @@ public:
 namespace skins {
 Skin& current();
 
-// The skin (the whole visual design: flat, hud, calm, block or rail), saved in
-// settings.ini like the rest. Cycling wraps around and saves.
+// The skin (the whole visual design: flat, hud, calm, block, rail or
+// swiss), saved in settings.ini like the rest. Cycling wraps around and saves.
 std::string skinName();
 void cycleSkin(int step);
 // The colour theme and the font are chosen independently of the skin in the app menu and

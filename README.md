@@ -24,8 +24,8 @@ coloured by kind, and a status line of flat button badges with their groups.
 While a character is being selected it appears at the cursor in its button's
 colour, the status line shows its cycle, and a bar counts down to the
 commit. Tags on the right show caps and the current mode. That is the
-default skin, *flat*; *hud*, *calm*, *block* and *rail* (see Settings) arrange the
-same things differently.
+default skin, *flat*; *hud*, *calm*, *block*, *rail* and *swiss*
+(see Settings) arrange the same things differently.
 
 **Focus mode** (click the left stick; again to leave) hides the top bar.
 In notes it also hides the counts and the status line, leaving three more
@@ -114,6 +114,11 @@ margins apply to every skin.
   brand, a big clock, the battery, the counts, the mode and a legend of the
   keys, one per row; the document gets the rest of the screen, top to
   bottom. The commit timer drains down the rail's right edge.
+* **swiss**: a typographic poster. Small uppercase labels over large
+  values, a heavy rule under the header, the counts in a column beside the
+  document, and the hints as equal columns along the foot, the mode a solid
+  block at the end. Menus and stations are numbered rows; the chosen one is
+  filled with colour. The commit timer is a thick rule that shortens.
 
 ![Themes](docs/styles.png)
 
@@ -158,7 +163,7 @@ Conventions shared by every theme (`src/skins/family.h`):
   green while ZL is held and red while ZR is held. The "ABC" tag lights up
   for caps.
 
-Each skin is a file in `src/skins/` (`flat.cpp`, `hud.cpp`, `calm.cpp`, `block.cpp`, `rail.cpp`) listed in `kSkins` in `settings.cpp`. A theme is a `Palette` in
+Each skin is a file in `src/skins/` (`flat.cpp`, `hud.cpp`, `calm.cpp`, `block.cpp`, `rail.cpp`, `swiss.cpp`) listed in `kSkins` in `settings.cpp`. A theme is a `Palette` in
 `themes::` (`family.h`) listed in `kThemes` there, and a font is a
 Regular/Bold pair listed in `kFonts`. What the skins share is in
 `common.h`: the palette, the margins, the backgrounds (`backgrounds.cpp`)
@@ -425,7 +430,7 @@ src/
   image.*           image size sniffing, decoding (SDL_image) and downscaling
   shell.*           app launcher and app switching (drawing is done by skins)
   skin.*            skin interface, registry and shared helpers
-  skins/            the skins (flat, hud, calm, block, rail), their themes
+  skins/            the skins (flat, hud, calm, block, rail, swiss), their themes
                     (family.h), settings, backgrounds and page view
   app.h             interface every app implements
   apps/editor.*     the text editor
