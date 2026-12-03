@@ -9,9 +9,9 @@
 //   * Letters come in two layouts (a setting): abc, phone-keypad order, or
 //     fast, grouped and ordered by how often letters are used.
 //   * Hold ZL (left trigger) for numbers and symbols; hold ZR (right trigger)
-//     for newline (confirm button), backspace (back button), delete word and
-//     delete line on the face buttons, and cursor movement on the D-pad
-//     (auto-repeats). ZR wins over ZL.
+//     for newline (confirm button), backspace (back button), undo (left)
+//     and redo (top) on the face buttons, and cursor movement on the D-pad.
+//     Backspace, undo, redo and the cursor auto-repeat. ZR wins over ZL.
 //   * L (left shoulder) toggles uppercase for the next committed character.
 //   * R (right shoulder) types a space, committing the pending character.
 //
@@ -24,7 +24,7 @@
 #include "pad.h"
 
 struct TextEvent {
-    enum Kind { Insert, Newline, Backspace, DeleteWord, DeleteLine, Left, Right, Up, Down };
+    enum Kind { Insert, Newline, Backspace, Undo, Redo, Left, Right, Up, Down };
     Kind kind;
     std::string text;  // for Insert
 };

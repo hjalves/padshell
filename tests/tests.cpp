@@ -111,7 +111,7 @@ struct Sim {
     PadTracker tracker;
     uint32_t now = 0;
     uint32_t held = 0;
-    std::string out;  // committed text, with \n, <BS> and <DL> markers
+    std::string out;  // committed text, with \n and markers like <BS> and <UN>
 
     void frame(uint32_t dt = 16) {
         now += dt;
@@ -122,8 +122,8 @@ struct Sim {
                 case TextEvent::Insert: out += e.text; break;
                 case TextEvent::Newline: out += "\n"; break;
                 case TextEvent::Backspace: out += "<BS>"; break;
-                case TextEvent::DeleteWord: out += "<DW>"; break;
-                case TextEvent::DeleteLine: out += "<DL>"; break;
+                case TextEvent::Undo: out += "<UN>"; break;
+                case TextEvent::Redo: out += "<RE>"; break;
                 case TextEvent::Left: out += "<L>"; break;
                 case TextEvent::Right: out += "<R>"; break;
                 case TextEvent::Up: out += "<U>"; break;
@@ -242,10 +242,10 @@ static void testMultiTap() {
         CHECK(s.out == "a" && s.tap.mode() == MultiTap::Mode::Commands);
         s.press(confirmBtn());  // newline
         s.press(backBtn());     // backspace
-        s.press(West);      // delete word
-        s.press(North);     // delete line
+        s.press(West);      // undo
+        s.press(North);     // redo
         s.press(DUp);       // D-pad moves the cursor while ZR is held
-        CHECK(s.out == "a\n<BS><DW><DL><U>");
+        CHECK(s.out == "a\n<BS><UN><RE><U>");
         // Holding backspace repeats after the delay, like space on R.
         Sim h;
         h.hold(ZR);
@@ -259,7 +259,7 @@ static void testMultiTap() {
         CHECK(n >= 5);
         s.hold(ZL);         // both triggers: commands win
         s.press(confirmBtn());
-        CHECK(s.out == "a\n<BS><DW><DL><U>\n");
+        CHECK(s.out == "a\n<BS><UN><RE><U>\n");
     }
     {   // R: space in one press; it commits the pending character first, so
         // the same group can be typed twice in a row without waiting.
@@ -277,28 +277,54 @@ static void testMultiTap() {
     }
 }
 
-static void testDeleteWord() {
+static void testUndo() {
     TextBuffer b;
-    b.setText("one two  three");
+    CHECK(!b.undo() && !b.redo());  // nothing yet
+    // Typing goes back a word at a time, the word with its spaces.
+    for (const char* c : {"o", "n", "e", " ", "t", "w", "o", " ", " ", "x"}) b.insert(c);
+    CHECK(b.text() == "one two  x");
+    CHECK(b.undo() && b.text() == "one two  ");
+    CHECK(b.undo() && b.text() == "one ");
+    CHECK(b.undo() && b.text().empty());
+    CHECK(!b.undo());
+    // Redo walks forward again, cursor included; a new edit drops the rest.
+    CHECK(b.redo() && b.text() == "one " && b.col() == 4);
+    CHECK(b.redo() && b.text() == "one two  ");
+    b.insert("y");
+    CHECK(!b.redo() && b.text() == "one two  y");
+
+    // A run of backspaces is one step; each newline is its own.
+    b.setText("hello");
+    CHECK(!b.undo());  // setText starts a fresh history
     b.moveToEnd();
-    b.deleteWord();
-    CHECK(b.text() == "one two  ");
-    b.deleteWord();  // trailing spaces go with the word before them
-    CHECK(b.text() == "one ");
-    b.setText("caf\xC3\xA9 na\xC3\xAFve");  // UTF-8 words
-    b.moveToEnd();
-    b.deleteWord();
-    CHECK(b.text() == "caf\xC3\xA9 ");
-    b.setText("ab\ncd");  // at the start of a line: join with the previous one
-    b.moveToEnd();
-    b.home();
-    b.deleteWord();
-    CHECK(b.text() == "abcd" && b.line() == 0 && b.col() == 2);
-    b.setText("x y");  // in the middle of a line
-    b.moveToEnd();
+    for (int i = 0; i < 3; ++i) b.backspace();
+    CHECK(b.text() == "he");
+    b.newline();
+    b.insert("x");
+    CHECK(b.text() == "he\nx");
+    CHECK(b.undo() && b.text() == "he\n");
+    CHECK(b.undo() && b.text() == "he" && b.line() == 0 && b.col() == 2);
+    CHECK(b.undo() && b.text() == "hello" && b.col() == 5);
+    CHECK(!b.undo());
+
+    // Moving the cursor ends a step, even mid-word.
+    b.setText("");
+    b.insert("a");
+    b.insert("b");
     b.left();
-    b.deleteWord();
-    CHECK(b.text() == "y");
+    b.insert("c");
+    CHECK(b.text() == "acb");
+    CHECK(b.undo() && b.text() == "ab");
+    CHECK(b.undo() && b.text().empty());
+
+    // Nothing to delete is no step; UTF-8 survives the round trip.
+    b.setText("");
+    b.backspace();
+    CHECK(!b.undo());
+    b.insert("caf\xC3\xA9");
+    b.backspace();
+    CHECK(b.text() == "caf" && b.undo() && b.text() == "caf\xC3\xA9");
+    CHECK(b.modified());
 }
 
 static void testTextInput() {
@@ -335,17 +361,17 @@ static void testTextInput() {
     CHECK(chord(confirmBtn()) == TextInput::Result::Submit && in.text() == "go");
 
     // Multi-line (Gemini status 10): newline inserts a line break instead,
-    // the D-pad moves between lines and delete-line removes one line.
+    // the D-pad moves between lines, and undo and redo work in the field.
     in.set("ab", true);
     CHECK(chord(confirmBtn()) == TextInput::Result::None && in.text() == "ab\n");
     frame(South);
     frame(0);
     in.flush();
     CHECK(in.text() == "ab\na");
-    chord(DUp);
-    CHECK(chord(North) == TextInput::Result::None && in.text() == "a");
-    CHECK(chord(North) == TextInput::Result::None && in.text() == "");
-    CHECK(chord(backBtn()) == TextInput::Result::Cancel);
+    CHECK(chord(West) == TextInput::Result::None && in.text() == "ab\n");   // undo the a
+    CHECK(chord(West) == TextInput::Result::None && in.text() == "ab");     // and the newline
+    CHECK(chord(West) == TextInput::Result::None && in.text() == "ab");     // set() text stays
+    CHECK(chord(North) == TextInput::Result::None && in.text() == "ab\n");  // redo
 }
 
 // Encodes a w x h surface (left half red, right half blue) as PNG or JPEG.
@@ -596,16 +622,6 @@ static void testEditingAtCursor() {
     b.newline();
     CHECK(b.text() == "hello\n world" && b.line() == 1 && b.column() == 0);
 
-    // Deleting a middle line keeps the others; on the last line it matches
-    // the spec's delete-last-segment.
-    b.setText("one\ntwo\nthree");
-    b.down();              // line 2
-    b.deleteCurrentLine();
-    CHECK(b.text() == "one\nthree" && b.line() == 1 && b.column() == 0);
-    b.deleteCurrentLine(); // last line
-    CHECK(b.text() == "one" && b.line() == 0 && b.column() == 3);
-    b.deleteCurrentLine(); // single line: cleared
-    CHECK(b.text().empty());
 }
 
 static void testLayout() {
@@ -1069,7 +1085,7 @@ int main() {
     testTutor();
     testFall();
     testQr();
-    testDeleteWord();
+    testUndo();
     testTextInput();
     testDeleteLastLine();
     testCursorMoves();

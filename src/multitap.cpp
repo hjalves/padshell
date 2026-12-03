@@ -54,15 +54,15 @@ const MultiTap::Groups& MultiTap::symbols() {
 const MultiTap::Commands& MultiTap::commands() {
     // Newline on the confirm button and backspace on the back button, so
     // they keep their usual meaning on each controller (Xbox A/B at the
-    // bottom/right, Nintendo A/B at the right/bottom). Deletion grows
-    // around the face buttons: back = character, left = word, top = line.
+    // bottom/right, Nintendo A/B at the right/bottom). Undo on the left
+    // face button (Switch Y), redo on the top one (Switch X).
     // One table per layout, since the layout can change with the controller.
     auto make = [](Btn confirm, Btn back) {
         return Commands{{
             {confirm, TextEvent::Newline, "", "newline"},
             {back, TextEvent::Backspace, "", "backspace"},
-            {West, TextEvent::DeleteWord, "", "delete word"},
-            {North, TextEvent::DeleteLine, "", "delete line"},
+            {West, TextEvent::Undo, "", "undo"},
+            {North, TextEvent::Redo, "", "redo"},
         }};
     };
     static const Commands xbox = make(South, East);
@@ -129,8 +129,9 @@ void MultiTap::update(const Gamepad& pad, std::vector<TextEvent>& out) {
 
     if (mode_ == Mode::Commands) {
         for (const Command& c : commands()) {
-            // Backspace auto-repeats while held, like space on R.
-            if (!(c.kind == TextEvent::Backspace ? pad.rep(c.button) : pad.hit(c.button))) continue;
+            // Backspace, undo and redo auto-repeat while held, like space on R.
+            const bool repeats = c.kind != TextEvent::Newline;
+            if (!(repeats ? pad.rep(c.button) : pad.hit(c.button))) continue;
             commit(out, shoulder);
             out.push_back({c.kind, c.text});
         }

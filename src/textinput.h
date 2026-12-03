@@ -49,11 +49,8 @@ public:
                         buf_.backspace();
                     }
                     break;
-                case TextEvent::DeleteWord: buf_.deleteWord(); break;
-                case TextEvent::DeleteLine:
-                    if (multiline_) buf_.deleteCurrentLine();
-                    else buf_.setText("");
-                    break;
+                case TextEvent::Undo: buf_.undo(); break;
+                case TextEvent::Redo: buf_.redo(); break;
                 case TextEvent::Left: buf_.left(); break;
                 case TextEvent::Right: buf_.right(); break;
                 case TextEvent::Up: multiline_ ? buf_.up() : buf_.home(); break;

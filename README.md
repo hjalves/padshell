@@ -164,7 +164,7 @@ LT/RT/LB are ZL/ZR/L.)
 |---|---|
 | B / A / Y / X, D-pad | character groups |
 | ZL (hold) | numbers and symbols (green cursor) |
-| ZR (hold) | newline, backspace (auto-repeats), delete word, delete line; D-pad moves the cursor (red cursor) |
+| ZR (hold) | newline, backspace, undo (Y), redo (X); D-pad moves the cursor (red cursor). Backspace, undo and redo auto-repeat |
 | L | toggle uppercase |
 | R | space (auto-repeats while held) |
 | + | editor menu (save, quit). In menus: A select, B cancel, D-pad up/down move |

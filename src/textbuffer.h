@@ -1,5 +1,6 @@
-// Editable text: a vector of UTF-8 lines plus a cursor. Deliberately simple;
-// swap for a gap buffer / piece table if files ever get large.
+// Editable text: a vector of UTF-8 lines plus a cursor, with undo and redo.
+// Deliberately simple; swap for a gap buffer / piece table if files ever get
+// large.
 #pragma once
 #include <string>
 #include <string_view>
@@ -14,16 +15,17 @@ public:
     void newline();
     void backspace();
     void deleteForward();
-    // Deletes the word before the cursor and the spaces after it, like
-    // Ctrl+Backspace; at the start of a line it joins it to the previous one.
-    void deleteWord();
     // Removes the last newline-separated segment: "a\nb" -> "a", "a\n" -> "a",
     // "a" -> "". Leaves the cursor at the end.
     void deleteLastLine();
-    // Removes the line the cursor is on, with its line break. On the last line
-    // this is deleteLastLine(); otherwise the cursor moves to the start of
-    // the line that takes its place.
-    void deleteCurrentLine();
+
+    // Undo and redo, in steps: typing goes back a word at a time (a word
+    // with the spaces after it), a run of deletions at once, and each
+    // newline on its own. Moving the cursor ends a step. load() and
+    // setText() start a fresh history. Each returns false when there is
+    // nothing to undo or redo.
+    bool undo();
+    bool redo();
 
     void left();
     void right();
@@ -49,6 +51,23 @@ public:
 
 private:
     void moveVertical(int delta);
+    void breakNewline();  // newline() without recording an undo step
+
+    // What the last edit was, to tell whether the next one continues its
+    // undo step.
+    enum class Edit { None, Typing, Space, Delete, Other };
+    // Called before a change: saves the state to go back to, unless the
+    // change continues the last step. Clears the redo history.
+    void record(Edit kind);
+    struct State {
+        std::vector<std::string> lines;
+        int line;
+        size_t col;
+    };
+    State state() const { return {lines_, line_, col_}; }
+    void restore(State s);
+    std::vector<State> undo_, redo_;
+    Edit last_ = Edit::None;
 
     std::vector<std::string> lines_;
     int line_ = 0;

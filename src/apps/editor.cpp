@@ -47,8 +47,8 @@ void EditorApp::apply(const std::vector<TextEvent>& events) {
             case TextEvent::Insert: buf_.insert(e.text); break;
             case TextEvent::Newline: buf_.newline(); break;
             case TextEvent::Backspace: buf_.backspace(); break;
-            case TextEvent::DeleteWord: buf_.deleteWord(); break;
-            case TextEvent::DeleteLine: buf_.deleteCurrentLine(); break;
+            case TextEvent::Undo: buf_.undo(); break;
+            case TextEvent::Redo: buf_.redo(); break;
             case TextEvent::Left: buf_.left(); break;
             case TextEvent::Right: buf_.right(); break;
             case TextEvent::Up: buf_.up(); break;
