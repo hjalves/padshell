@@ -23,7 +23,9 @@ A slim top bar (brand, counts, clock), a large document with characters
 coloured by kind, and a status line of flat button badges with their groups.
 While a character is being selected it appears at the cursor in its button's
 colour, the status line shows its cycle, and a bar counts down to the
-commit. Tags on the right show caps and the current mode.
+commit. Tags on the right show caps and the current mode. That is the
+default skin, *flat*; *hud*, *calm* and *block* (see Settings) arrange the
+same things differently.
 
 **Focus mode** (click the left stick; again to leave) hides the top bar.
 In notes it also hides the counts and the status line, leaving three more
@@ -35,15 +37,15 @@ keep their hints. It isn't saved: padshell always starts without it.
 ## Settings
 
 Press − and choose *settings*, then one of its two pages. **Appearance**
-has the colour **theme**, the **font**, the moving **background** and the
-two **margins**; **input** has the **buttons** layout, the **letters**
+has the **skin**, the colour **theme**, the **font**, the moving
+**background** and the two **margins**; **input** has the **buttons** layout, the **letters**
 layout and the **commit delay**. Each is independent of the others.
 Highlight one and press A, or D-pad left/right, to change it while the menu
 stays open as a preview; B goes back a page. They are saved in
-`settings.ini` next to the notes (`theme=sunset`, `font=space-mono`,
+`settings.ini` next to the notes (`skin=flat`, `theme=sunset`, `font=space-mono`,
 `background=grid`, `buttons=auto`, `letters=abc`, `commit=1000`,
-`side_margin=64`, `top_margin=42`; an older
-`starfield=on` still loads as the starfield).
+`side_margin=64`, `top_margin=42`; an older `starfield=on` still loads as
+the starfield, `skin=layout` as flat and `skin=zen` as calm).
 
 **Buttons** picks where confirm (A) and back (B) are and which labels the
 hints show: *nintendo* (A on the right), *xbox* (A at the bottom), or *auto*,
@@ -61,12 +63,11 @@ them or just for a narrower page. **Side margins** are 32, 48, 64 (default),
 58, 74 or 90 px from the top, and the button hints as far up from the
 bottom; notes and the tutor show fewer lines when that leaves less room.
 
-The backgrounds (*none*, *starfield*, *nebula*, *constellations*,
+The backgrounds (*none*, *starfield*, *constellations*,
 *fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *orbits*, *ripples* and
 *grid*) work with any theme, drawn in its colours, and stay dim behind the
 text. The **starfield** draws stars drifting slowly towards you (on the light
-*day* theme they are dark specks). **Nebula** puts big soft clouds behind it
-that drift, breathe and slowly shift between the theme's colours.
+*day* theme they are dark specks).
 **Constellations** links slowly wandering stars with faint lines whenever
 two come close, so figures form and come apart. **Fireflies** are warm
 points of light that wander on looping paths and glow and fade on their
@@ -88,6 +89,27 @@ towards you, with mountains rising out of the horizon as they come. Near
 peaks hide the ones behind them, and stars twinkle in a glowing sky. The
 wires use the theme's blue (the left button colour) and the sky its accent
 colour.
+
+**Skin** is the whole visual design; the theme, font, background and
+margins apply to every skin.
+
+* **flat** (default): a slim top bar with the brand, app and clock, the
+  document under a line of counts, and a status line of flat square button
+  badges with their groups, mode tags and a commit bar.
+* **hud**: a sci-fi cockpit display. Thin cut-corner frames with accent
+  brackets, uppercase telemetry (LN, COL, CHARS, URL, STATUS), slanted
+  button chips, bracketed mode tags and segmented gauges for the commit
+  timer, loading and lesson progress, with a faint scan line sweeping down.
+* **calm**: quiet type on the whole screen. No bars: the clock, app,
+  counts and position are faint words in the corners. The text runs the
+  full width between the margins and scrolls, eased, only as far as keeps
+  the cursor in view; the button hints sit dimly along the foot,
+  brightening while a button is held or a character is pending.
+* **block**: neo-brutalist. Every element is a box with a thick outline and
+  a hard offset shadow: chunky tags for the brand, app and clock, the
+  document in a big box with its counts on tabs across the top edge, and
+  button keys that sink into their shadow while held. The commit timer and
+  lesson progress are bars in outlined tracks.
 
 ![Themes](docs/styles.png)
 
@@ -132,11 +154,13 @@ Conventions shared by every theme (`src/skins/family.h`):
   green while ZL is held and red while ZR is held. The "ABC" tag lights up
   for caps.
 
-The layout is `src/skins/layout.cpp`; a theme is a `Palette` in
-`themes::` (`family.h`) listed in `kThemes` in `layout.cpp`, and a font is a
-Regular/Bold pair listed in `kFonts` there. Skins receive a read-only view of the shell
-and editor state (`src/skin.h`), so a new layout needs no changes to the
-editor or input code.
+Each skin is a file in `src/skins/` (`flat.cpp`, `hud.cpp`, `calm.cpp`, `block.cpp`) listed in `kSkins` in `settings.cpp`. A theme is a `Palette` in
+`themes::` (`family.h`) listed in `kThemes` there, and a font is a
+Regular/Bold pair listed in `kFonts`. What the skins share is in
+`common.h`: the palette, the margins, the backgrounds (`backgrounds.cpp`)
+and the Gemini page view (`page.cpp`), which each skin dresses through a
+`PageLook`. Skins receive a read-only view of the shell and editor state
+(`src/skin.h`), so a new skin needs no changes to the editor or input code.
 
 ## Controls
 
@@ -397,7 +421,8 @@ src/
   image.*           image size sniffing, decoding (SDL_image) and downscaling
   shell.*           app launcher and app switching (drawing is done by skins)
   skin.*            skin interface, registry and shared helpers
-  skins/            the layout (layout.cpp) and its themes (family.h)
+  skins/            the skins (flat, hud, calm, block), their themes
+                    (family.h), settings, backgrounds and page view
   app.h             interface every app implements
   apps/editor.*     the text editor
   apps/browser.*    the Gemini browser

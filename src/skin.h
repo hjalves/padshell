@@ -139,7 +139,11 @@ public:
 namespace skins {
 Skin& current();
 
-// The colour theme and the font are chosen independently in the app menu and
+// The skin (the whole visual design: flat, hud, calm or block), saved in
+// settings.ini like the rest. Cycling wraps around and saves.
+std::string skinName();
+void cycleSkin(int step);
+// The colour theme and the font are chosen independently of the skin in the app menu and
 // saved in settings.ini. Selecting wraps around and saves.
 int themeCount();
 int themeIndex();
@@ -149,9 +153,9 @@ int fontCount();
 int fontIndex();
 std::string fontName(int i);
 void selectFont(int i);
-// Moving background behind any theme: "none", "starfield", "nebula",
-// "constellations", "fireflies", "meteors", "snow", "tunnel", "aurora",
-// "orbits", "ripples" or "grid".
+// Moving background behind any theme: "none", "starfield", "constellations",
+// "fireflies", "meteors", "snow", "tunnel", "aurora", "orbits", "ripples" or
+// "grid".
 std::string backgroundName();
 void cycleBackground(int step);
 // Button layout (see PadLayoutChoice in pad.h): auto, xbox or nintendo.

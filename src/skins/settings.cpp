@@ -1,0 +1,254 @@
+// The settings every skin shares (skin, theme, font, background, margins,
+// buttons, letters, commit delay, nxlink), their tables, and settings.ini.
+#include "settings.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+#include "common.h"
+
+namespace {
+using namespace fam;
+
+// Margins, both settings. The top margin places the top bar's text row; the
+// badges row sits as far up from the bottom, so the two move together.
+constexpr int kSideMargins[] = {8, 16, 24, 32, 48, 64, 96, 128};  // wider and the status line runs out of room
+constexpr int kTopMargins[] = {10, 18, 26, 42, 58, 74, 90};
+int g_sideMargin = 64, g_topMargin = 42;  // defaults: just inside a TV's safe area
+
+
+struct Theme { const char* name; const Palette& palette; };
+const Theme kThemes[] = {
+    {"sunset", themes::sunset}, {"dusk", themes::dusk},         {"lava", themes::lava},
+    {"gold", themes::gold},     {"tropic", themes::tropic},     {"rose", themes::rose},
+    {"ruby", themes::ruby},     {"emerald", themes::emerald},
+    {"ember", themes::ember},   {"midnight", themes::midnight}, {"moon", themes::moon},     {"ocean", themes::ocean},
+    {"carbon", themes::carbon}, {"neon", themes::neon},         {"cyber", themes::cyber},
+    {"vapor", themes::vapor},   {"ice", themes::ice},           {"night", themes::night},
+    {"space", themes::space},   {"day", themes::day},
+};
+struct FontPair { const char* id; const char* name; const char* regular; const char* bold; };
+const FontPair kFonts[] = {
+    {"space-mono", "Space Mono", "SpaceMono-Regular.ttf", "SpaceMono-Bold.ttf"},
+    {"jetbrains-mono", "JetBrains Mono", "JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf"},
+    {"ibm-plex-mono", "IBM Plex Mono", "IBMPlexMono-Regular.ttf", "IBMPlexMono-Bold.ttf"},
+    {"fira-mono", "Fira Mono", "FiraMono-Regular.ttf", "FiraMono-Bold.ttf"},
+    {"dejavu-sans-mono", "DejaVu Sans Mono", "DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf"},
+    {"courier-prime", "Courier Prime", "CourierPrime-Regular.ttf", "CourierPrime-Bold.ttf"},
+};
+constexpr int kThemeCount = sizeof kThemes / sizeof *kThemes;
+constexpr int kFontCount = sizeof kFonts / sizeof *kFonts;
+
+// The skins, in the order the setting cycles through them.
+struct SkinEntry { const char* id; Skin* (*make)(); };
+const SkinEntry kSkins[] = {{"flat", makeFlat}, {"hud", makeHud}, {"calm", makeCalm}, {"block", makeBlock}};
+constexpr int kSkinCount = sizeof kSkins / sizeof *kSkins;
+
+// Current choices (defaults: flat, sunset, Space Mono) and where they are saved.
+int g_skin = 0, g_theme = 0, g_font = 0;
+constexpr const char* kBackgroundIds[] = {"none", "starfield", "constellations", "fireflies", "meteors", "snow",
+                                          "tunnel", "aurora", "orbits", "ripples", "grid"};
+constexpr int kBackgroundCount = 11;
+Background g_background = Background::None;
+std::string g_settingsPath;
+
+int wrap(int i, int n) { return ((i % n) + n) % n; }
+
+// Commit delays offered in the settings (any value in settings.ini is kept).
+constexpr uint32_t kCommitChoices[] = {250, 300, 400, 500, 600, 800, 1000, 1200, 1500};
+constexpr int kCommitChoiceCount = sizeof kCommitChoices / sizeof *kCommitChoices;
+
+bool g_nxlink = false;  // off by default: it accepts code from anyone on the LAN
+
+const char* choiceId(PadLayoutChoice c) {
+    switch (c) {
+        case PadLayoutChoice::Xbox: return "xbox";
+        case PadLayoutChoice::Nintendo: return "nintendo";
+        case PadLayoutChoice::Auto: break;
+    }
+    return "auto";
+}
+
+void save() {
+    if (g_settingsPath.empty()) return;
+    if (FILE* f = std::fopen(g_settingsPath.c_str(), "w")) {
+        std::fprintf(f, "skin=%s\ntheme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\nnxlink=%s\n",
+                     kSkins[g_skin].id, kThemes[g_theme].name, kFonts[g_font].id, kBackgroundIds[(int)g_background],
+                     choiceId(padLayoutChoice()), MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc",
+                     (unsigned)MultiTap::commitMs(), g_sideMargin, g_topMargin, g_nxlink ? "on" : "off");
+        std::fclose(f);
+    }
+}
+
+int findTheme(const char* name) {
+    for (int i = 0; i < kThemeCount; ++i)
+        if (std::strcmp(kThemes[i].name, name) == 0) return i;
+    return -1;
+}
+
+int findFont(const char* id) {
+    for (int i = 0; i < kFontCount; ++i)
+        if (std::strcmp(kFonts[i].id, id) == 0) return i;
+    return -1;
+}
+}  // namespace
+
+namespace fam {
+const Palette& palette() {
+    static Palette p;
+    p = kThemes[g_theme].palette;
+    p.mono = kFonts[g_font].regular;
+    p.bold = kFonts[g_font].bold;
+    return p;
+}
+int mx() { return g_sideMargin; }
+int topY() { return g_topMargin; }
+int statusY() { return 640 - (g_topMargin - 42); }
+int focusTop() { return g_topMargin - 2; }
+int timerY() { return statusY() + 44; }
+Background background() { return g_background; }
+}  // namespace fam
+
+namespace skins {
+Skin& current() {
+    static Skin* made[kSkinCount] = {};
+    if (!made[g_skin]) made[g_skin] = kSkins[g_skin].make();
+    return *made[g_skin];
+}
+
+std::string skinName() { return kSkins[g_skin].id; }
+void cycleSkin(int step) {
+    g_skin = wrap(g_skin + step, kSkinCount);
+    save();
+}
+
+int themeCount() { return kThemeCount; }
+int themeIndex() { return g_theme; }
+std::string themeName(int i) { return kThemes[wrap(i, kThemeCount)].name; }
+void selectTheme(int i) { g_theme = wrap(i, kThemeCount); save(); }
+int fontCount() { return kFontCount; }
+int fontIndex() { return g_font; }
+std::string fontName(int i) { return kFonts[wrap(i, kFontCount)].name; }
+void selectFont(int i) { g_font = wrap(i, kFontCount); save(); }
+std::string backgroundName() { return kBackgroundIds[(int)g_background]; }
+void cycleBackground(int step) {
+    g_background = (Background)wrap((int)g_background + step, kBackgroundCount);
+    save();
+}
+
+std::string buttonsName() {
+    const PadLayoutChoice c = padLayoutChoice();
+    if (c != PadLayoutChoice::Auto) return choiceId(c);
+    return std::string("auto (") + (detectedPadLayout() == PadLayout::Nintendo ? "nintendo" : "xbox") + ")";
+}
+
+void cycleButtons(int step) {
+    setPadLayoutChoice((PadLayoutChoice)wrap((int)padLayoutChoice() + step, 3));
+    save();
+}
+
+std::string lettersName() { return MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc"; }
+
+void cycleLetters(int step) {
+    MultiTap::setLetterLayout((MultiTap::LetterLayout)wrap((int)MultiTap::letterLayout() + step, 2));
+    save();
+}
+
+// Steps `value` to the next or previous of `choices`, wrapping.
+template <size_t N>
+int stepChoice(const int (&choices)[N], int value, int step) {
+    int i = 0;
+    while (i < (int)N && choices[i] != value) ++i;
+    if (i == (int)N) i = 0;
+    return choices[wrap(i + step, (int)N)];
+}
+template <size_t N>
+bool isChoice(const int (&choices)[N], long value) {
+    for (int c : choices)
+        if (c == value) return true;
+    return false;
+}
+
+std::string sideMarginName() { return std::to_string(g_sideMargin) + " px"; }
+void cycleSideMargin(int step) {
+    g_sideMargin = stepChoice(kSideMargins, g_sideMargin, step);
+    save();
+}
+std::string topMarginName() { return std::to_string(g_topMargin) + " px"; }
+void cycleTopMargin(int step) {
+    g_topMargin = stepChoice(kTopMargins, g_topMargin, step);
+    save();
+}
+
+bool nxlinkListen() { return g_nxlink; }
+void setNxlinkListen(bool on) {
+    g_nxlink = on;
+    save();
+}
+
+std::string commitName() { return std::to_string(MultiTap::commitMs()) + " ms"; }
+
+void cycleCommit(int step) {
+    // Step to the next offered delay above or below the current one, wrapping.
+    const uint32_t ms = MultiTap::commitMs();
+    int i = step > 0 ? 0 : kCommitChoiceCount - 1;
+    if (step > 0) {
+        while (i < kCommitChoiceCount && kCommitChoices[i] <= ms) ++i;
+        if (i == kCommitChoiceCount) i = 0;
+    } else {
+        while (i >= 0 && kCommitChoices[i] >= ms) --i;
+        if (i < 0) i = kCommitChoiceCount - 1;
+    }
+    MultiTap::setCommitMs(kCommitChoices[i]);
+    save();
+}
+
+void loadSettings(const std::string& path) {
+    g_settingsPath = path;
+    FILE* f = std::fopen(path.c_str(), "r");
+    if (!f) return;  // first run: defaults
+    char line[128];
+    while (std::fgets(line, sizeof line, f)) {
+        line[std::strcspn(line, "\r\n")] = 0;
+        if (std::strncmp(line, "skin=", 5) == 0) {
+            // Older names: "layout" is flat; zen, now gone, was closest to calm.
+            const char* id = std::strcmp(line + 5, "layout") == 0 ? "flat" : std::strcmp(line + 5, "zen") == 0 ? "calm" : line + 5;
+            for (int i = 0; i < kSkinCount; ++i)
+                if (std::strcmp(id, kSkins[i].id) == 0) g_skin = i;
+        } else if (std::strncmp(line, "theme=", 6) == 0) {
+            if (std::strcmp(line + 6, "starfield") == 0) {  // older: the starfield was a theme
+                g_theme = findTheme("space");
+                g_background = Background::Starfield;
+            } else if (int i = findTheme(line + 6); i >= 0) {
+                g_theme = i;
+            }
+        } else if (std::strncmp(line, "starfield=", 10) == 0) {  // older: on/off before the grid
+            g_background = std::strcmp(line + 10, "on") == 0 ? Background::Starfield : Background::None;
+        } else if (std::strncmp(line, "background=", 11) == 0) {
+            for (int i = 0; i < kBackgroundCount; ++i)
+                if (std::strcmp(line + 11, kBackgroundIds[i]) == 0) g_background = (Background)i;
+        } else if (std::strncmp(line, "buttons=", 8) == 0) {
+            for (PadLayoutChoice c : {PadLayoutChoice::Auto, PadLayoutChoice::Xbox, PadLayoutChoice::Nintendo})
+                if (std::strcmp(line + 8, choiceId(c)) == 0) setPadLayoutChoice(c);
+        } else if (std::strncmp(line, "letters=", 8) == 0) {
+            MultiTap::setLetterLayout(std::strcmp(line + 8, "fast") == 0 ? MultiTap::LetterLayout::Fast
+                                                                          : MultiTap::LetterLayout::Abc);
+        } else if (std::strncmp(line, "side_margin=", 12) == 0) {
+            if (const long px = std::strtol(line + 12, nullptr, 10); isChoice(kSideMargins, px)) g_sideMargin = (int)px;
+        } else if (std::strncmp(line, "top_margin=", 11) == 0) {
+            if (const long px = std::strtol(line + 11, nullptr, 10); isChoice(kTopMargins, px)) g_topMargin = (int)px;
+        } else if (std::strncmp(line, "commit=", 7) == 0) {
+            const long ms = std::strtol(line + 7, nullptr, 10);
+            if (ms >= 100 && ms <= 5000) MultiTap::setCommitMs((uint32_t)ms);
+        } else if (std::strncmp(line, "nxlink=", 7) == 0) {
+            g_nxlink = std::strcmp(line + 7, "on") == 0;
+        } else if (std::strncmp(line, "font=", 5) == 0) {
+            if (int i = findFont(line + 5); i >= 0) g_font = i;
+        }
+    }
+    std::fclose(f);
+}
+}  // namespace skins
+

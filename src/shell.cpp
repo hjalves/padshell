@@ -69,7 +69,8 @@ std::vector<std::string> Shell::launcherItems() const {
     switch (page_) {
         case Page::Settings: return {"appearance", "input", "system"};
         case Page::Appearance:
-            return {"theme: " + skins::themeName(skins::themeIndex()), "font: " + skins::fontName(skins::fontIndex()),
+            return {"skin: " + skins::skinName(), "theme: " + skins::themeName(skins::themeIndex()),
+                    "font: " + skins::fontName(skins::fontIndex()),
                     "background: " + skins::backgroundName(), "side margins: " + skins::sideMarginName(),
                     "top & bottom margins: " + skins::topMarginName()};
         case Page::Input:
@@ -140,11 +141,12 @@ void Shell::update(const Gamepad& pad) {
         const int step = (pad.hit(confirmBtn()) || pad.rep(DRight)) ? 1 : pad.rep(DLeft) ? -1 : 0;
         if (!step) return;
         if (page_ == Page::Appearance) {
-            if (sel_ == 0) skins::selectTheme(skins::themeIndex() + step);
-            if (sel_ == 1) skins::selectFont(skins::fontIndex() + step);
-            if (sel_ == 2) skins::cycleBackground(step);
-            if (sel_ == 3) skins::cycleSideMargin(step);
-            if (sel_ == 4) skins::cycleTopMargin(step);
+            if (sel_ == 0) skins::cycleSkin(step);
+            if (sel_ == 1) skins::selectTheme(skins::themeIndex() + step);
+            if (sel_ == 2) skins::selectFont(skins::fontIndex() + step);
+            if (sel_ == 3) skins::cycleBackground(step);
+            if (sel_ == 4) skins::cycleSideMargin(step);
+            if (sel_ == 5) skins::cycleTopMargin(step);
         } else {
             if (sel_ == 0) skins::cycleButtons(step);
             if (sel_ == 1) skins::cycleLetters(step);
