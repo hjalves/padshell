@@ -48,13 +48,10 @@ add_executable(padshell
   src/skin.cpp
   src/skins/backgrounds.cpp
   src/skins/block.cpp
-  src/skins/calm.cpp
   src/skins/flat.cpp
   src/skins/hud.cpp
   src/skins/page.cpp
-  src/skins/rail.cpp
   src/skins/settings.cpp
-  src/skins/swiss.cpp
   src/apps/editor.cpp
   src/apps/browser.cpp
   src/apps/tutor.cpp

@@ -12,6 +12,3 @@ class Skin;
 Skin* makeFlat();
 Skin* makeHud();
 Skin* makeBlock();
-Skin* makeCalm();
-Skin* makeRail();
-Skin* makeSwiss();

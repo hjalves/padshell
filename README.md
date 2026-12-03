@@ -24,7 +24,7 @@ coloured by kind, and a status line of flat button badges with their groups.
 While a character is being selected it appears at the cursor in its button's
 colour, the status line shows its cycle, and a bar counts down to the
 commit. Tags on the right show caps and the current mode. That is the
-default skin, *flat*; *hud*, *calm*, *block*, *rail* and *swiss*
+default skin, *flat*; *hud* and *block*
 (see Settings) arrange the same things differently.
 
 **Focus mode** (click the left stick; again to leave) hides the top bar.
@@ -45,7 +45,7 @@ stays open as a preview; B goes back a page. They are saved in
 `settings.ini` next to the notes (`skin=flat`, `theme=sunset`, `font=space-mono`,
 `background=grid`, `buttons=auto`, `letters=abc`, `commit=1000`,
 `side_margin=64`, `top_margin=42`; an older `starfield=on` still loads as
-the starfield, `skin=layout` as flat and `skin=zen` as calm).
+the starfield and `skin=layout` as flat).
 
 **Buttons** picks where confirm (A) and back (B) are and which labels the
 hints show: *nintendo* (A on the right), *xbox* (A at the bottom), or *auto*,
@@ -100,25 +100,11 @@ margins apply to every skin.
   brackets, uppercase telemetry (LN, COL, CHARS, URL, STATUS), slanted
   button chips, bracketed mode tags and segmented gauges for the commit
   timer, loading and lesson progress, with a faint scan line sweeping down.
-* **calm**: quiet type on the whole screen. No bars: the clock, app,
-  counts and position are faint words in the corners. The text runs the
-  full width between the margins and scrolls, eased, only as far as keeps
-  the cursor in view; the button hints sit dimly along the foot,
-  brightening while a button is held or a character is pending.
 * **block**: neo-brutalist. Every element is a box with a thick outline and
   a hard offset shadow: chunky tags for the brand, app and clock, the
   document in a big box with its counts on tabs across the top edge, and
   button keys that sink into their shadow while held. The commit timer and
   lesson progress are bars in outlined tracks.
-* **rail**: a sidebar layout. A full-height rail at the left holds the
-  brand, a big clock, the battery, the counts, the mode and a legend of the
-  keys, one per row; the document gets the rest of the screen, top to
-  bottom. The commit timer drains down the rail's right edge.
-* **swiss**: a typographic poster. Small uppercase labels over large
-  values, a heavy rule under the header, the counts in a column beside the
-  document, and the hints as equal columns along the foot, the mode a solid
-  block at the end. Menus and stations are numbered rows; the chosen one is
-  filled with colour. The commit timer is a thick rule that shortens.
 
 ![Themes](docs/styles.png)
 
@@ -163,7 +149,7 @@ Conventions shared by every theme (`src/skins/family.h`):
   green while ZL is held and red while ZR is held. The "ABC" tag lights up
   for caps.
 
-Each skin is a file in `src/skins/` (`flat.cpp`, `hud.cpp`, `calm.cpp`, `block.cpp`, `rail.cpp`, `swiss.cpp`) listed in `kSkins` in `settings.cpp`. A theme is a `Palette` in
+Each skin is a file in `src/skins/` (`flat.cpp`, `hud.cpp`, `block.cpp`) listed in `kSkins` in `settings.cpp`. A theme is a `Palette` in
 `themes::` (`family.h`) listed in `kThemes` there, and a font is a
 Regular/Bold pair listed in `kFonts`. What the skins share is in
 `common.h`: the palette, the margins, the backgrounds (`backgrounds.cpp`)
@@ -430,7 +416,7 @@ src/
   image.*           image size sniffing, decoding (SDL_image) and downscaling
   shell.*           app launcher and app switching (drawing is done by skins)
   skin.*            skin interface, registry and shared helpers
-  skins/            the skins (flat, hud, calm, block, rail, swiss), their themes
+  skins/            the skins (flat, hud, block), their themes
                     (family.h), settings, backgrounds and page view
   app.h             interface every app implements
   apps/editor.*     the text editor
