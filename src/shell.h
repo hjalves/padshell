@@ -31,7 +31,7 @@ private:
 
     std::vector<std::unique_ptr<App>> apps_;
     int current_ = 0;
-    bool launcher_ = false;
+    bool launcher_ = true;  // padshell starts on the launcher
     // Which launcher page is open: the apps, the settings, or one of the
     // settings' pages.
     enum class Page { Apps, Settings, Appearance, Input, System };

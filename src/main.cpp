@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
 
     skins::loadSettings(platform::dataDir() + "settings.ini");
     Shell shell;
-    // The first app is the one shown at launch.
+    // Launch opens the app launcher, over the first app, which B goes to.
     shell.add(std::make_unique<BrowserApp>(platform::dataDir()));
     shell.add(std::make_unique<EditorApp>(platform::dataDir() + "notes.txt"));
     shell.add(std::make_unique<RadioApp>());
