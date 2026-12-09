@@ -80,7 +80,8 @@ std::vector<std::string> Shell::launcherItems() const {
             std::string state = "off";
             if (listener_) state = address_.empty() ? "on" : "on \xC2\xB7 " + address_;
             else if (skins::nxlinkListen()) state = "on \xC2\xB7 not listening";
-            return {"nxlink listener: " + state, "version: " PADSHELL_VERSION};
+            std::string res = std::to_string(outW_) + " \xC3\x97 " + std::to_string(outH_);
+            return {"nxlink listener: " + state, "resolution: " + res, "version: " PADSHELL_VERSION};
         }
         case Page::Apps: break;
     }
@@ -183,6 +184,7 @@ void Shell::update(const Gamepad& pad) {
 }
 
 void Shell::render(Gfx& g) {
+    SDL_GetRendererOutputSize(g.sdl(), &outW_, &outH_);  // for settings · system
     Skin& skin = skins::current();
     ShellView v;
     if (current_ >= 0) {

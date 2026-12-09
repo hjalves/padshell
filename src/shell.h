@@ -1,7 +1,8 @@
 // Owns the apps and the app launcher (press Minus). Its settings come in three
 // pages: appearance (theme, font, background, margins), input (button
 // layout, letter layout, commit delay) and system (the nxlink listener, which
-// receives a new build and restarts into it, and the version). Clicking the left stick toggles focus mode, which hides the
+// receives a new build and restarts into it, the output resolution and the
+// version). Clicking the left stick toggles focus mode, which hides the
 // top bar and, in notes and on browser pages, the button hints. All drawing
 // is done by the skin.
 #pragma once
@@ -43,6 +44,7 @@ private:
     std::unique_ptr<netload::Listener> listener_;
     bool listenerSynced_ = false;
     std::string address_;  // where nxlink can reach us, shown in the settings
+    int outW_ = 0, outH_ = 0;  // real output size in pixels, shown in the settings
     std::string toast_;
     uint32_t toastUntil_ = 0;
 };

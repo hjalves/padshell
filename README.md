@@ -36,10 +36,13 @@ keep their hints. It isn't saved: padshell always starts without it.
 
 ## Settings
 
-Press − and choose *settings*, then one of its two pages. **Appearance**
+Press − and choose *settings*, then one of its three pages. **Appearance**
 has the **skin**, the colour **theme**, the **font**, the moving
 **background** and the two **margins**; **input** has the **buttons** layout, the **letters**
 layout and the **commit delay**. Each is independent of the others.
+**System** has the **nxlink listener** and shows the screen's current
+**resolution** (the real output in pixels, such as 1280 × 720 handheld or
+1920 × 1080 docked) and the **version**.
 Highlight one and press A, or D-pad left/right, to change it while the menu
 stays open as a preview; B goes back a page. They are saved in
 `settings.ini` next to the notes (`skin=flat`, `theme=sunset`, `font=space-mono`,
