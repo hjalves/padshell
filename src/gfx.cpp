@@ -8,28 +8,57 @@
 
 // --- Font -------------------------------------------------------------------
 
-bool Font::open(SDL_Renderer* r, const std::string& path, int px, bool solid) {
+bool Font::open(SDL_Renderer* r, const std::string& path, int px, bool solid, float scale) {
     r_ = r;
     solid_ = solid;
-    font_ = TTF_OpenFont(path.c_str(), px);
-    if (!font_) {
+    path_ = path;
+    px_ = px;
+    metrics_ = TTF_OpenFont(path.c_str(), px);
+    if (!metrics_) {
         SDL_Log("TTF_OpenFont(%s): %s", path.c_str(), TTF_GetError());
         return false;
     }
     int adv = 0;
-    TTF_GlyphMetrics(font_, 'M', nullptr, nullptr, nullptr, nullptr, &adv);
+    TTF_GlyphMetrics(metrics_, 'M', nullptr, nullptr, nullptr, nullptr, &adv);
     cellW_ = adv;
-    lineH_ = TTF_FontLineSkip(font_);
+    lineH_ = TTF_FontLineSkip(metrics_);
+    font_ = metrics_;
+    setScale(scale);
     return true;
 }
 
-void Font::close() {
+void Font::setScale(float scale) {
+    if (!metrics_) return;
+    int px = std::max(1, (int)std::lround(px_ * scale));
+    int cur = std::max(1, (int)std::lround(px_ * scale_));
+    if (font_ && px == cur) {
+        scale_ = scale;
+        return;
+    }
+    dropTextures();
+    if (font_ && font_ != metrics_) TTF_CloseFont(font_);
+    font_ = px == px_ ? metrics_ : TTF_OpenFont(path_.c_str(), px);
+    // Textures are drawn at size / scale_ logical pixels, i.e. exactly one
+    // texel per output pixel (the font size itself is rounded to whole px).
+    scale_ = scale;
+    if (!font_) {
+        font_ = metrics_;
+        scale_ = 1;
+    }
+}
+
+void Font::dropTextures() {
     for (auto& [cp, t] : glyphs_) SDL_DestroyTexture(t.tex);
     glyphs_.clear();
     for (auto& [s, t] : strings_) SDL_DestroyTexture(t.tex);
     strings_.clear();
-    if (font_) TTF_CloseFont(font_);
-    font_ = nullptr;
+}
+
+void Font::close() {
+    dropTextures();
+    if (font_ && font_ != metrics_) TTF_CloseFont(font_);
+    if (metrics_) TTF_CloseFont(metrics_);
+    font_ = metrics_ = nullptr;
 }
 
 SDL_Surface* Font::render(const char* s) {
@@ -37,7 +66,13 @@ SDL_Surface* Font::render(const char* s) {
     return solid_ ? TTF_RenderUTF8_Solid(font_, s, white) : TTF_RenderUTF8_Blended(font_, s, white);
 }
 
-SDL_Texture* Font::glyph(uint32_t cp, int* w, int* h) {
+Font::Tex Font::makeTex(SDL_Surface* surf) {
+    Tex t{SDL_CreateTextureFromSurface(r_, surf), surf->w / scale_, surf->h / scale_};
+    SDL_FreeSurface(surf);
+    return t;
+}
+
+SDL_Texture* Font::glyph(uint32_t cp, float* w, float* h) {
     if (cp > ' ' && !TTF_GlyphIsProvided32(font_, cp))
         for (Fallback& fb : fallbacks_) {
             if (!fb.font) fb.font = &fb.gfx->font(fb.file, fb.px, fb.solid);
@@ -47,10 +82,7 @@ SDL_Texture* Font::glyph(uint32_t cp, int* w, int* h) {
     if (it == glyphs_.end()) {
         Tex t{nullptr, 0, 0};
         std::string s = utf8::encode(cp);
-        if (SDL_Surface* surf = render(s.c_str())) {
-            t = {SDL_CreateTextureFromSurface(r_, surf), surf->w, surf->h};
-            SDL_FreeSurface(surf);
-        }
+        if (SDL_Surface* surf = render(s.c_str())) t = makeTex(surf);
         it = glyphs_.emplace(cp, t).first;
     }
     *w = it->second.w;
@@ -58,7 +90,7 @@ SDL_Texture* Font::glyph(uint32_t cp, int* w, int* h) {
     return it->second.tex;
 }
 
-SDL_Texture* Font::string(std::string_view s, int* w, int* h) {
+SDL_Texture* Font::string(std::string_view s, float* w, float* h) {
     std::string key(s);
     auto it = strings_.find(key);
     if (it == strings_.end()) {
@@ -67,10 +99,7 @@ SDL_Texture* Font::string(std::string_view s, int* w, int* h) {
             strings_.clear();
         }
         Tex t{nullptr, 0, 0};
-        if (SDL_Surface* surf = render(key.c_str())) {
-            t = {SDL_CreateTextureFromSurface(r_, surf), surf->w, surf->h};
-            SDL_FreeSurface(surf);
-        }
+        if (SDL_Surface* surf = render(key.c_str())) t = makeTex(surf);
         it = strings_.emplace(std::move(key), t).first;
     }
     *w = it->second.w;
@@ -85,6 +114,12 @@ bool Gfx::init(SDL_Renderer* r, const std::string& fontDir) {
     fontDir_ = fontDir;
     SDL_SetRenderDrawBlendMode(r_, SDL_BLENDMODE_BLEND);
     return font("DejaVuSansMono.ttf", 24).ttf() != nullptr;  // the fallback font must exist
+}
+
+void Gfx::setScale(float scale) {
+    if (scale <= 0 || std::fabs(scale - scale_) < 0.01f) return;
+    scale_ = scale;
+    for (auto& [key, f] : fonts_) f->setScale(scale);  // Font objects (and references to them) stay
 }
 
 void Gfx::shutdown() {
@@ -112,7 +147,7 @@ Font& Gfx::font(const std::string& file, int px, bool solid) {
     auto it = fonts_.find(key);
     if (it != fonts_.end()) return *it->second;
     auto f = std::make_unique<Font>();
-    if (!f->open(r_, fontDir_ + file, px, solid)) f->open(r_, fontDir_ + "DejaVuSansMono.ttf", px, solid);
+    if (!f->open(r_, fontDir_ + file, px, solid, scale_)) f->open(r_, fontDir_ + "DejaVuSansMono.ttf", px, solid, scale_);
     Font& font = *fonts_.emplace(key, std::move(f)).first->second;  // map nodes are stable
     // Fallback chain for missing characters (box drawing, emoji...).
     if (file != "NotoEmoji.ttf") {
@@ -239,13 +274,13 @@ int Gfx::print(Font& f, int x, int y, std::string_view s, Color c) {
     int x0 = x;
     for (size_t i = 0; i < s.size(); i = utf8::next(s, i)) {
         uint32_t cp = utf8::decode(s, i);
-        int w, h;
+        float w, h;
         if (cp != ' ') {
             if (SDL_Texture* t = f.glyph(cp, &w, &h)) {
                 SDL_SetTextureColorMod(t, c.r, c.g, c.b);
                 SDL_SetTextureAlphaMod(t, c.a);
-                SDL_Rect dst{x, y, w, h};
-                SDL_RenderCopy(r_, t, nullptr, &dst);
+                SDL_FRect dst{snap((float)x), snap((float)y), w, h};
+                SDL_RenderCopyF(r_, t, nullptr, &dst);
             }
         }
         x += f.cellW();
@@ -263,14 +298,15 @@ int Gfx::printWide(Font& f, int x, int y, std::string_view s, Color c) {
         uint32_t cp = utf8::decode(s, i);
         int wcells = utf8::width(cp);
         if (wcells == 0) continue;
-        int w, h;
+        float w, h;
         if (cp != ' ')
             if (SDL_Texture* t = f.glyph(cp, &w, &h)) {
                 SDL_SetTextureColorMod(t, c.r, c.g, c.b);
                 SDL_SetTextureAlphaMod(t, c.a);
-                int cx = x + cells * f.cellW() + (wcells * f.cellW() - w) / 2;
-                SDL_Rect dst{wcells > 1 ? cx : x + cells * f.cellW(), y, w, h};
-                SDL_RenderCopy(r_, t, nullptr, &dst);
+                float left = (float)(x + cells * f.cellW());
+                float cx = left + (wcells * f.cellW() - w) / 2;
+                SDL_FRect dst{snap(wcells > 1 ? cx : left), snap((float)y), w, h};
+                SDL_RenderCopyF(r_, t, nullptr, &dst);
             }
         cells += wcells;
     }
@@ -281,14 +317,14 @@ int Gfx::width(Font& f, std::string_view s) { return (int)utf8::length(s) * f.ce
 
 int Gfx::draw(Font& f, int x, int y, std::string_view s, Color c) {
     if (s.empty()) return 0;
-    int w, h;
+    float w, h;
     SDL_Texture* t = f.string(s, &w, &h);
     if (!t) return 0;
     SDL_SetTextureColorMod(t, c.r, c.g, c.b);
     SDL_SetTextureAlphaMod(t, c.a);
-    SDL_Rect dst{x, y, w, h};
-    SDL_RenderCopy(r_, t, nullptr, &dst);
-    return w;
+    SDL_FRect dst{snap((float)x), snap((float)y), w, h};
+    SDL_RenderCopyF(r_, t, nullptr, &dst);
+    return (int)std::lround(w);
 }
 
 void Gfx::drawCentered(Font& f, int cx, int y, std::string_view s, Color c) {
@@ -297,13 +333,13 @@ void Gfx::drawCentered(Font& f, int cx, int y, std::string_view s, Color c) {
 
 void Gfx::drawRotated(Font& f, int cx, int cy, std::string_view s, Color c, double degrees) {
     if (s.empty()) return;
-    int w, h;
+    float w, h;
     SDL_Texture* t = f.string(s, &w, &h);
     if (!t) return;
     SDL_SetTextureColorMod(t, c.r, c.g, c.b);
     SDL_SetTextureAlphaMod(t, c.a);
-    SDL_Rect dst{cx - w / 2, cy - h / 2, w, h};
-    SDL_RenderCopyEx(r_, t, nullptr, &dst, degrees, nullptr, SDL_FLIP_NONE);
+    SDL_FRect dst{snap(cx - w / 2), snap(cy - h / 2), w, h};
+    SDL_RenderCopyExF(r_, t, nullptr, &dst, degrees, nullptr, SDL_FLIP_NONE);
 }
 
 int Gfx::measure(Font& f, std::string_view s) {

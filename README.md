@@ -14,7 +14,7 @@ development log is at <https://hjalves.github.io/padshell/>.
 
 ![padshell notes editor in the sunset theme, mid-tap](docs/screenshot.png)
 
-The same code builds for desktop Linux (SDL2), so you can iterate without
+The same code builds for desktop Linux and macOS (SDL2), so you can iterate without
 copying to the console.
 
 ## Screen
@@ -237,7 +237,10 @@ line and column. The editor works on
 
 On desktop the keyboard acts as a gamepad, for testing without a controller:
 `I/L/K/J` top/right/bottom/left face button, arrows D-pad, `Q/E` L/R, `Z/C`
-ZL/ZR, `Return` +, `Tab` −, `Esc` quit. `tools/xdo_type.py "text"` types a
+ZL/ZR, `Return` +, `Tab` −, `F11` fullscreen on/off, `Esc` quit. On a
+Mac, F11 may be taken by Show Desktop (System Settings › Keyboard ›
+Keyboard Shortcuts › Mission Control); the window's green button also
+goes fullscreen. `tools/xdo_type.py "text"` types a
 string through it with xdotool.
 
 On desktop, with the *buttons* setting on *auto*, confirm/back and the
@@ -381,6 +384,28 @@ ctest --test-dir build          # unit tests
 
 Options: `-DPADSHELL_WERROR=ON` treats warnings as errors, and
 `-DPADSHELL_SANITIZE=address,undefined` builds with sanitizers.
+
+### Desktop (macOS)
+
+The same build works on macOS (tested on Apple silicon), with Apple's
+compiler from the Xcode Command Line Tools (`xcode-select --install`) and
+the libraries from [Homebrew](https://brew.sh):
+
+```sh
+brew install cmake ninja pkgconf sdl2-compat sdl2_ttf sdl2_image mpg123
+cmake -S . -B build -G Ninja && cmake --build build -j
+ctest --test-dir build          # unit tests
+./build/padshell
+```
+
+The configure prints a deprecation warning from mbedtls's own
+`CMakeLists.txt` about CMake < 3.10; it is harmless. If a later
+`brew upgrade` makes the configure fail with *includes non-existent path*
+under `/opt/homebrew/Cellar`, the build directory remembers the old
+library paths: delete it (`rm -rf build`) and configure again.
+
+Text is rendered at the window's real resolution, so it stays sharp on
+Retina screens and in fullscreen (`F11`, see Desktop testing).
 
 ### Continuous integration
 

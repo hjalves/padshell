@@ -4,6 +4,7 @@
 #include <SDL.h>
 #include <SDL_ttf.h>
 
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -27,17 +28,25 @@ inline Color mix(Color a, Color b, float t) {
 // time: per-codepoint glyphs for monospace grids, and whole strings for
 // proportional text (cleared when it grows large). "Solid" fonts render
 // without anti-aliasing, for pixel fonts.
+//
+// Sizes and metrics are in the 1280x720 drawing space. When the real output
+// is larger (a big or high-DPI window), textures are rendered `scale` times
+// bigger and drawn back at the logical size, so text stays sharp while the
+// layout is unchanged.
 class Font {
 public:
     ~Font() { close(); }
-    bool open(SDL_Renderer* r, const std::string& path, int px, bool solid = false);
+    bool open(SDL_Renderer* r, const std::string& path, int px, bool solid = false, float scale = 1);
     void close();
+    // Re-renders at a new output scale; cached textures are dropped.
+    void setScale(float scale);
     int cellW() const { return cellW_; }  // advance of 'M'
     int lineH() const { return lineH_; }
-    TTF_Font* ttf() const { return font_; }
-    // Glyph from this font, or from the first fallback that has it.
-    SDL_Texture* glyph(uint32_t cp, int* w, int* h);
-    SDL_Texture* string(std::string_view s, int* w, int* h);
+    TTF_Font* ttf() const { return metrics_; }  // at the logical size, for measuring
+    // Glyph from this font, or from the first fallback that has it. The size
+    // returned is logical (the texture itself may be larger).
+    SDL_Texture* glyph(uint32_t cp, float* w, float* h);
+    SDL_Texture* string(std::string_view s, float* w, float* h);
     // A font to try for characters this one lacks. Opened lazily, the first
     // time such a character is drawn (most screens never need it).
     void addFallback(Gfx* g, std::string file, int px, bool solid) {
@@ -45,10 +54,16 @@ public:
     }
 
 private:
-    struct Tex { SDL_Texture* tex; int w, h; };
+    struct Tex { SDL_Texture* tex; float w, h; };
     SDL_Surface* render(const char* s);
+    Tex makeTex(SDL_Surface* surf);
+    void dropTextures();
     SDL_Renderer* r_ = nullptr;
-    TTF_Font* font_ = nullptr;
+    TTF_Font* metrics_ = nullptr;  // opened at px
+    TTF_Font* font_ = nullptr;     // opened at px * scale_ (same as metrics_ at 1x)
+    std::string path_;
+    int px_ = 0;
+    float scale_ = 1;
     bool solid_ = false;
     int cellW_ = 0, lineH_ = 0;
     std::unordered_map<uint32_t, Tex> glyphs_;
@@ -72,6 +87,8 @@ public:
     bool init(SDL_Renderer* r, const std::string& fontDir);
     void shutdown();
     SDL_Renderer* sdl() const { return r_; }
+    // Real output pixels per logical pixel; text is rendered at this scale.
+    void setScale(float scale);
 
     // Any bundled font by file name and pixel size, loaded on first use.
     // Falls back to DejaVu Sans Mono if the file can't be opened. Characters
@@ -114,9 +131,13 @@ public:
     void image(Rect dst, SDL_Surface* s, uint64_t id);
 
 private:
+    // A logical coordinate moved to the nearest real pixel, so text textures
+    // (drawn at their native size) aren't resampled half a pixel off.
+    float snap(float v) const { return std::round(v * scale_) / scale_; }
     SDL_Renderer* r_ = nullptr;
     SDL_Texture* imageTex_ = nullptr;
     uint64_t imageId_ = 0;
     std::string fontDir_;
+    float scale_ = 1;
     std::map<std::string, std::unique_ptr<Font>> fonts_;
 };

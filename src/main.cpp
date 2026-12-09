@@ -2,6 +2,7 @@
 #include <SDL_image.h>
 #include <SDL_ttf.h>
 
+#include <algorithm>
 #include <memory>
 
 #include "apps/browser.h"
@@ -28,7 +29,7 @@ int main(int argc, char** argv) {
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG | IMG_INIT_WEBP);  // GIF and BMP are built in
 
     SDL_Window* win = SDL_CreateWindow("padshell", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, Gfx::W,
-                                       Gfx::H, SDL_WINDOW_RESIZABLE);
+                                       Gfx::H, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     SDL_Renderer* ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC) : nullptr;
     if (!ren && win) ren = SDL_CreateRenderer(win, -1, 0);  // software fallback
     Gfx gfx;
@@ -60,6 +61,12 @@ int main(int argc, char** argv) {
 #ifndef __SWITCH__
                 case SDL_KEYDOWN:
                     if (e.key.keysym.sym == SDLK_ESCAPE) shell.quit();
+                    if (e.key.keysym.sym == SDLK_F11 && !e.key.repeat) {
+                        // Borderless fullscreen at the desktop resolution; the
+                        // logical size keeps the 1280x720 layout letterboxed.
+                        bool full = SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP;
+                        SDL_SetWindowFullscreen(win, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+                    }
                     break;
 #endif
             }
@@ -79,6 +86,13 @@ int main(int argc, char** argv) {
             SDL_Log("render output %dx%d (drawing in %dx%d)", ow, oh, Gfx::W, Gfx::H);
             lastW = ow;
             lastH = oh;
+#ifndef __SWITCH__
+            // Render text at the real resolution (big, fullscreen or Retina
+            // windows) instead of scaling up 1280x720 text.
+            float sx = 1, sy = 1;
+            SDL_RenderGetScale(ren, &sx, &sy);
+            gfx.setScale(std::max(1.0f, std::min(sx, sy)));
+#endif
         }
 
         shell.render(gfx);
