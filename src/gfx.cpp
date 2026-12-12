@@ -149,11 +149,15 @@ Font& Gfx::font(const std::string& file, int px, bool solid) {
     auto f = std::make_unique<Font>();
     if (!f->open(r_, fontDir_ + file, px, solid, scale_)) f->open(r_, fontDir_ + "DejaVuSansMono.ttf", px, solid, scale_);
     Font& font = *fonts_.emplace(key, std::move(f)).first->second;  // map nodes are stable
-    // Fallback chain for missing characters (box drawing, emoji...).
-    if (file != "NotoEmoji.ttf") {
-        if (file != "DejaVuSansMono.ttf") font.addFallback(this, "DejaVuSansMono.ttf", px, solid);
-        font.addFallback(this, "NotoEmoji.ttf", px, solid);
-    }
+    // Fallback chain for missing characters: box drawing and the like, emoji,
+    // then symbols cut from Noto (tools/subset-symbol-fonts.py: ⏵, Braille, ⎿...).
+    static const char* const chain[] = {"DejaVuSansMono.ttf", "NotoEmoji.ttf", "NotoSymbols-padshell.ttf",
+                                        "NotoSymbols-padshell2.ttf", "NotoSymbols-padshell3.ttf"};
+    bool inChain = false;
+    for (const char* c : chain) inChain = inChain || file == c;
+    if (!inChain || file == chain[0])
+        for (const char* c : chain)
+            if (file != c) font.addFallback(this, c, px, solid);
     return font;
 }
 
@@ -304,8 +308,17 @@ int Gfx::printWide(Font& f, int x, int y, std::string_view s, Color c) {
                 SDL_SetTextureColorMod(t, c.r, c.g, c.b);
                 SDL_SetTextureAlphaMod(t, c.a);
                 float left = (float)(x + cells * f.cellW());
-                float cx = left + (wcells * f.cellW() - w) / 2;
-                SDL_FRect dst{snap(wcells > 1 ? cx : left), snap((float)y), w, h};
+                // A glyph wider than its cells (a symbol from a proportional
+                // fallback font) is scaled down to fit them, centred.
+                const float room = (float)(wcells * f.cellW());
+                float dy = 0;
+                if (w > room + 1) {
+                    const float k = room / w;
+                    dy = h * (1 - k) / 2;
+                    w *= k, h *= k;
+                }
+                float cx = left + (room - w) / 2;
+                SDL_FRect dst{snap(wcells > 1 || dy > 0 ? cx : left), snap((float)y + dy), w, h};
                 SDL_RenderCopyF(r_, t, nullptr, &dst);
             }
         cells += wcells;

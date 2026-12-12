@@ -376,7 +376,11 @@ the lesson with the same letters.
   for the last three pages each way in the history; older ones are fetched
   again when you return to them.
 * **Emoji** and other symbols missing from the chosen font come from DejaVu
-  Sans Mono, then Noto Emoji (monochrome, so they follow the theme colour).
+  Sans Mono, then Noto Emoji (monochrome, so they follow the theme colour),
+  then symbols cut from Noto Sans Symbols 2, Noto Sans Symbols and Noto Sans
+  Math (Braille spinners, ⏵, ⎿, ⧉ and the like, as terminal programs use).
+  A symbol wider than its cell is scaled down to fit. This applies everywhere,
+  the terminal included.
 * Redirects are followed up to five times; responses are limited to 8 MB;
   network work runs on a background thread with a 15 s timeout.
 
@@ -523,10 +527,12 @@ src/
   textinput.h       single-line multi-tap field (address bar, prompts)
 tests/              host-only unit tests
 romfs/              bundled fonts: DejaVu Sans Mono, plus JetBrains Mono,
-                    IBM Plex Mono, Fira Mono, Space Mono, Courier Prime and
-                    Noto Emoji under the SIL OFL (licences alongside); the
+                    IBM Plex Mono, Fira Mono, Space Mono, Courier Prime,
+                    Noto Emoji and Noto symbol subsets under the SIL OFL
+                    (licences alongside); the
                     tutor's word list (tutor/words.txt)
-tools/              build script, xdotool typing helper for desktop testing
+tools/              build script, xdotool typing helper for desktop testing,
+                    subset-symbol-fonts.py (remakes the Noto symbol subsets)
 ```
 
 ### Adding an app
