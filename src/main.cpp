@@ -6,7 +6,7 @@
 #include <memory>
 
 #include "apps/browser.h"
-#include "apps/editor.h"
+#include "apps/files.h"
 #include "apps/radio.h"
 #include "apps/ssh.h"
 #include "apps/tutor.h"
@@ -56,8 +56,8 @@ int main(int argc, char** argv) {
     Shell shell;
     // No app is open at launch: the home screen shows, and − (or A) opens
     // the launcher to pick one.
+    shell.add(std::make_unique<FilesApp>(platform::dataDir()));
     shell.add(std::make_unique<BrowserApp>(platform::dataDir()));
-    shell.add(std::make_unique<EditorApp>(platform::dataDir() + "notes.txt"));
     shell.add(std::make_unique<RadioApp>());
     shell.add(std::make_unique<SshApp>(platform::dataDir()));
     shell.add(std::make_unique<TutorApp>(platform::dataDir(), platform::assetPath("tutor/words.txt")));

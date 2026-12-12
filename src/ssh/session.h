@@ -1,4 +1,4 @@
-// An SSH connection to a shell, on a worker thread (libssh2). The app asks
+// An SSH connection to a shell, or SFTP, on a worker thread (libssh2). The app asks
 // for a connection, answers the questions the session raises (trust this
 // host key? the password?) and then exchanges bytes: what the shell prints
 // goes to a terminal, what the user types comes back. libssh2 calls all
@@ -6,8 +6,10 @@
 #pragma once
 #include <pthread.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace ssh {
 
@@ -37,6 +39,37 @@ struct Target {
     std::string str() const;  // "user@host" or "user@host:port"
 };
 
+// SFTP: a file or folder in a listing.
+struct Entry {
+    std::string name;
+    bool dir = false;      // a folder (or a link to one)
+    bool link = false;     // a symbolic link
+    uint64_t size = 0;
+    int64_t mtime = 0;     // seconds since 1970
+    unsigned perms = 0;    // the mode bits
+};
+
+// SFTP requests, answered in order with a Reply of the same id.
+enum class FileOp { Home, List, Read, Write, Mkdir, Rename, Remove, Rmdir };
+struct FileRequest {
+    FileOp op = FileOp::List;
+    std::string path, to;  // `to`: Rename's new path
+    std::string data;      // Write's contents
+    int id = 0;
+};
+struct FileReply {
+    FileOp op = FileOp::List;
+    int id = 0;
+    bool ok = false;
+    std::string error;        // a sentence, when !ok
+    std::string path;         // the request's path (Home: the folder)
+    std::string to;           // Rename: the new path
+    std::vector<Entry> entries;  // List
+    std::string data;         // Read
+    bool lost = false;        // failed as the connection was lost (a new one may do it)
+};
+constexpr uint64_t kMaxReadBytes = 8u << 20;  // files larger than this aren't opened
+
 class Session {
 public:
     Session();
@@ -47,6 +80,12 @@ public:
     // Starts a connection, replacing any current one. `knownHosts` is the
     // file of remembered host keys ("host:port type SHA256:...").
     void connect(const Target& target, const std::string& knownHosts, int cols, int rows);
+    // The same login, then SFTP instead of a shell: once Open, file
+    // requests run in order on the worker and their replies come back.
+    void connectSftp(const Target& target, const std::string& knownHosts);
+    int request(FileRequest r);         // returns the request's id
+    std::vector<FileReply> replies();   // answered since the last call
+    bool busy() const;                  // requests not yet answered
     void close();
 
     // Answers to NewHostKey / ChangedHostKey and to NeedPassword.
@@ -63,6 +102,8 @@ public:
     struct Shared;
 
 private:
+    void connect(const Target& target, const std::string& knownHosts, int cols, int rows, bool sftp);
+
     std::shared_ptr<Shared> s_;
     pthread_t thread_{};
     bool started_ = false;

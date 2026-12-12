@@ -2,68 +2,26 @@
 
 #include <algorithm>
 #include <cctype>
-#include <fstream>
-#include <sstream>
 
 #include "../shell.h"
 #include "../utf8.h"
 
-namespace {
-
-const char* const kFieldNames[] = {"name", "host", "port", "user", "password"};
-const char* const kFieldPrompts[] = {
-    "Name for this connection (left empty: user@host):",
-    "Host name or address:",
-    "Port (22 unless the server says otherwise):",
-    "User name:",
-    "Password (left empty: asked for each time; saved in plain text on the SD card):",
-};
-
-std::string trim(const std::string& s) {
-    size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
-    return a == std::string::npos ? "" : s.substr(a, b - a + 1);
-}
-
-std::string stars(const std::string& pw) {
-    std::string s;
-    for (size_t i = 0, n = std::min<size_t>(utf8::length(pw), 12); i < n; ++i) s += "\xE2\x80\xA2";
-    return s;
-}
-
-}  // namespace
-
 SshApp::SshApp(const std::string& dataDir)
-    : connsPath_(dataDir + "ssh_connections.ini"), knownHosts_(dataDir + "ssh_known_hosts") {
-    loadConnections();
-}
+    : knownHosts_(dataDir + "ssh_known_hosts"), conns_(dataDir + "ssh_connections.ini", "terminal") {}
 
 std::string SshApp::title() const {
-    return mode_ == Mode::Shell ? "SSH - " + current_.name : "SSH";
+    return mode_ == Mode::Shell ? "terminal - " + current_.name : "terminal";
 }
 
 void SshApp::onEnter() {
-    if (mode_ == Mode::Idle && menu_ == Menu::None && field_ < 0) openMenu(Menu::Main);
-}
-
-// --- saved connections -------------------------------------------------------------
-
-void SshApp::loadConnections() {
-    std::ifstream in(connsPath_);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    conns_ = ssh::parseConnections(ss.str());
-}
-
-void SshApp::saveConnections() {
-    std::ofstream out(connsPath_, std::ios::trunc);
-    out << ssh::formatConnections(conns_);
+    if (mode_ == Mode::Idle && !conns_.active() && !hostKeyMenu_) conns_.open(false);
 }
 
 // --- the terminal's local side -------------------------------------------------------
 
 void SshApp::say(const std::string& text) { term_.feed(text); }
 
-void SshApp::connect(const Conn& c) {
+void SshApp::connect(const ssh::Connection& c) {
     if (mode_ != Mode::Idle) session_.close();
     current_ = c;
     say("\r\n\x1b[0mconnecting to " + c.where() + "...\r\n");
@@ -99,7 +57,8 @@ void SshApp::pollSession(Shell& shell) {
                 say("First connection to " + current_.host + ".\r\n");
             say(st.keyType + " key fingerprint is " + st.fingerprint + "\r\n");
             hostKey_ = st.keyType + " " + st.fingerprint;
-            openMenu(Menu::HostKey);
+            hostKeyMenu_ = true;
+            hostKeySel_ = 0;
             break;
         case ssh::State::NeedPassword:
             // The saved password first, once; then ask.
@@ -117,12 +76,7 @@ void SshApp::pollSession(Shell& shell) {
         case ssh::State::Open: {
             mode_ = Mode::Shell;
             tap_ = MultiTap();
-            // The most recently used first.
-            auto it = std::find_if(conns_.begin(), conns_.end(), [&](const Conn& c) { return c.name == current_.name; });
-            if (it != conns_.end() && it != conns_.begin()) {
-                std::rotate(conns_.begin(), it, it + 1);
-                saveConnections();
-            }
+            conns_.used(current_.name);
             shell.toast("connected");
             break;
         }
@@ -183,195 +137,11 @@ void SshApp::typeRemote(const std::vector<TextEvent>& ev) {
     session_.write(term_.takeOutput());
 }
 
-// --- the connection editor -----------------------------------------------------------
-
-void SshApp::editConnection(int index) {
-    editIndex_ = index;
-    draft_ = index >= 0 ? conns_[index] : Conn();
-    openMenu(Menu::Edit, index >= 0 ? 0 : (int)FHost);
-}
-
-void SshApp::editField(Field f) {
-    field_ = f;
-    switch (f) {
-        case FName: input_.set(draft_.name); break;
-        case FHost: input_.set(draft_.host); break;
-        case FPort: input_.set(std::to_string(draft_.port)); break;
-        case FUser: input_.set(draft_.user); break;
-        case FPassword: input_.set(draft_.password); break;
-        default: break;
-    }
-}
-
-// Typing a field: + or ZR + A keeps it, ZR + + (or ZR + B on an empty
-// field) leaves it as it was. Either way back to the form.
-void SshApp::updateField(const Gamepad& pad, Shell& shell) {
-    TextInput::Result r = !pad.hit(Plus) ? input_.update(pad)
-                          : pad.down(ZR) ? TextInput::Result::Cancel
-                                         : TextInput::Result::Submit;
-    if (r == TextInput::Result::None) return;
-    if (r == TextInput::Result::Submit) {
-        input_.flush();
-        const std::string text = input_.text();
-        switch (field_) {
-            case FName: draft_.name = trim(text); break;
-            case FHost: draft_.host = trim(text); break;
-            case FUser: draft_.user = trim(text); break;
-            case FPassword: draft_.password = text; break;
-            case FPort: {
-                const std::string t = trim(text);
-                const int p = std::atoi(t.c_str());
-                if (t.empty() || t.find_first_not_of("0123456789") != std::string::npos || p < 1 || p > 65535) {
-                    shell.toast("a port is a number from 1 to 65535");
-                    return;  // stay in the field
-                }
-                draft_.port = p;
-                break;
-            }
-            default: break;
-        }
-    }
-    openMenu(Menu::Edit, field_);
-    field_ = -1;
-}
-
-bool SshApp::saveDraft(Shell& shell) {
-    Conn c = draft_;
-    if (c.host.empty()) {
-        shell.toast("the host is missing");
-        openMenu(Menu::Edit, FHost);
-        return false;
-    }
-    if (c.user.empty()) {
-        shell.toast("the user is missing");
-        openMenu(Menu::Edit, FUser);
-        return false;
-    }
-    if (c.name.empty()) c.name = c.where();
-    for (int i = 0; i < (int)conns_.size(); ++i)
-        if (i != editIndex_ && conns_[i].name == c.name) {
-            shell.toast("there's already a connection called " + c.name);
-            openMenu(Menu::Edit, FName);
-            return false;
-        }
-    if (editIndex_ >= 0) conns_[editIndex_] = c;
-    else conns_.insert(conns_.begin(), c), editIndex_ = 0;
-    draft_ = c;
-    saveConnections();
-    shell.toast("saved");
-    return true;
-}
-
-// --- menus -----------------------------------------------------------------------
-
-void SshApp::openMenu(Menu m, int sel) {
-    menu_ = m;
-    menuSel_ = sel;
-}
-
-std::vector<std::string> SshApp::menuItems() const {
-    switch (menu_) {
-        case Menu::HostKey: return {"trust this key and connect", "cancel"};
-        case Menu::Delete: return {"delete", "cancel"};
-        case Menu::Edit: {
-            const Conn& d = draft_;
-            std::vector<std::string> items = {
-                std::string("name: ") + (d.name.empty() ? "(user@host)" : d.name),
-                std::string("host: ") + d.host,
-                "port: " + std::to_string(d.port),
-                std::string("user: ") + d.user,
-                std::string("password: ") + (d.password.empty() ? "(ask when connecting)" : stars(d.password)),
-                "save",
-                "save and connect",
-            };
-            return items;
-        }
-        default: break;
-    }
-    std::vector<std::string> items;
-    for (const Conn& c : conns_) {
-        const std::string where = c.where();
-        items.push_back(c.name == where ? c.name : c.name + "  \xC2\xB7  " + where);
-    }
-    items.push_back("new connection");
-    if (mode_ != Mode::Idle) items.push_back("disconnect");
-    items.push_back("help");
-    return items;
-}
-
-void SshApp::updateMenu(const Gamepad& pad, Shell& shell) {
-    const auto items = menuItems();
-    const int n = (int)items.size();
-    if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
-    if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
-    const bool onConn = menu_ == Menu::Main && menuSel_ < (int)conns_.size();
-    const bool back = pad.hit(backBtn()) || (pad.hit(Plus) && menu_ == Menu::Main);
-
-    switch (menu_) {
-        case Menu::Main:
-            if (back) return openMenu(Menu::None);
-            if (onConn && pad.hit(West)) return editConnection(menuSel_);
-            if (onConn && pad.hit(North)) {
-                editIndex_ = menuSel_;
-                return openMenu(Menu::Delete, 1);
-            }
-            if (!pad.hit(confirmBtn())) return;
-            if (onConn) {
-                openMenu(Menu::None);
-                connect(conns_[menuSel_]);
-            } else if (items[menuSel_] == "new connection") {
-                editConnection(-1);
-            } else if (items[menuSel_] == "help") {
-                openMenu(Menu::None);
-                shell.showHelp();
-            } else {  // disconnect
-                openMenu(Menu::None);
-                session_.close();
-                say("\r\n\x1b[0mDisconnected.\r\n+ for the connections.\r\n");
-                mode_ = Mode::Idle;
-                lastState_ = ssh::State::Idle;
-            }
-            return;
-
-        case Menu::HostKey: {
-            if (!back && !pad.hit(confirmBtn())) return;
-            const bool trust = !back && menuSel_ == 0;
-            openMenu(Menu::None);
-            session_.trustHostKey(trust);
-            if (trust) say("Key remembered.\r\n");
-            return;
-        }
-
-        case Menu::Delete:
-            if (back || (pad.hit(confirmBtn()) && menuSel_ == 1)) return openMenu(Menu::Main, editIndex_);
-            if (pad.hit(confirmBtn())) {
-                shell.toast("deleted " + conns_[editIndex_].name);
-                conns_.erase(conns_.begin() + editIndex_);
-                saveConnections();
-                openMenu(Menu::Main, std::min(editIndex_, (int)conns_.size()));
-            }
-            return;
-
-        case Menu::Edit:
-            if (back) {  // leave without saving
-                return openMenu(Menu::Main, editIndex_ >= 0 ? editIndex_ : (int)conns_.size());
-            }
-            if (!pad.hit(confirmBtn())) return;
-            if (menuSel_ < FCount) {
-                menu_ = Menu::None;
-                editField((Field)menuSel_);
-            } else if (saveDraft(shell)) {
-                if (menuSel_ == FCount) {
-                    openMenu(Menu::Main, editIndex_);
-                } else {  // save and connect
-                    openMenu(Menu::None);
-                    connect(draft_);
-                }
-            }
-            return;
-
-        default: return;
-    }
+void SshApp::disconnect() {
+    session_.close();
+    say("\r\n\x1b[0mDisconnected.\r\n+ for the connections.\r\n");
+    mode_ = Mode::Idle;
+    lastState_ = ssh::State::Idle;
 }
 
 // --- frame ---------------------------------------------------------------------------
@@ -385,11 +155,28 @@ void SshApp::update(const Gamepad& pad, Shell& shell) {
     }
     pollSession(shell);
 
-    if (field_ >= 0) return updateField(pad, shell);
-    if (menu_ != Menu::None) return updateMenu(pad, shell);
-    if (pad.hit(Plus)) return openMenu(Menu::Main);
+    if (conns_.active()) {
+        switch (conns_.update(pad, shell)) {
+            case ConnectionManager::Action::Connect: connect(conns_.chosen()); break;
+            case ConnectionManager::Action::Disconnect: disconnect(); break;
+            case ConnectionManager::Action::Help: shell.showHelp(); break;
+            default: break;
+        }
+        return;
+    }
+    if (hostKeyMenu_) {
+        if (pad.rep(DUp) || pad.rep(DDown)) hostKeySel_ ^= 1;
+        const bool back = pad.hit(backBtn());
+        if (!back && !pad.hit(confirmBtn())) return;
+        const bool trust = !back && hostKeySel_ == 0;
+        hostKeyMenu_ = false;
+        session_.trustHostKey(trust);
+        if (trust) say("Key remembered.\r\n");
+        return;
+    }
+    if (pad.hit(Plus)) return conns_.open(mode_ != Mode::Idle);
     if (mode_ == Mode::Idle) {
-        if (pad.hit(confirmBtn())) openMenu(Menu::Main);
+        if (pad.hit(confirmBtn())) conns_.open(false);
         return;
     }
     if (mode_ == Mode::Waiting) return;
@@ -413,20 +200,7 @@ void SshApp::update(const Gamepad& pad, Shell& shell) {
 
 void SshApp::render(Gfx& g, Rect area) {
     Skin& skin = skins::current();
-    // A field of the connection editor: the browser's prompt screen.
-    if (field_ >= 0) {
-        BrowserView b;
-        b.url = editIndex_ >= 0 ? "ssh \xC2\xB7 editing " + conns_[editIndex_].name : "ssh \xC2\xB7 new connection";
-        b.status = kFieldNames[field_];
-        b.held = held_;
-        b.input = true;
-        b.prompt = kFieldPrompts[field_];
-        b.sensitive = field_ == FPassword;
-        b.field = input_.view();
-        b.layout = &fieldLayout_;
-        skin.browser(g, area, b);
-        return;
-    }
+    if (conns_.fullScreen()) return conns_.render(g, area);
 
     static const std::vector<std::string> noLines{""};
     TermView v;
@@ -452,58 +226,30 @@ void SshApp::render(Gfx& g, Rect area) {
     v.input.commands = &chords_;
     skin.terminal(g, area, v);
 
-    switch (menu_) {
-        case Menu::HostKey:
-            skin.menu(g, (lastState_ == ssh::State::ChangedHostKey ? "host key CHANGED: " : "new host key: ") + hostKey_,
-                      menuItems(), menuSel_);
-            break;
-        case Menu::Main: {
-            Skin::MenuHints extra;
-            if (menuSel_ < (int)conns_.size()) extra = {{West, "edit"}, {North, "delete"}};
-            skin.menu(g, "connections", menuItems(), menuSel_, extra);
-            break;
-        }
-        case Menu::Edit:
-            skin.menu(g, editIndex_ >= 0 ? "edit " + conns_[editIndex_].name : "new connection", menuItems(), menuSel_);
-            break;
-        case Menu::Delete:
-            skin.menu(g, "delete " + conns_[editIndex_].name + "?", menuItems(), menuSel_);
-            break;
-        default: break;
-    }
+    if (hostKeyMenu_)
+        skin.menu(g, (lastState_ == ssh::State::ChangedHostKey ? "host key CHANGED: " : "new host key: ") + hostKey_,
+                  {"trust this key and connect", "cancel"}, hostKeySel_);
+    conns_.render(g, area);
 }
 
 Help SshApp::help() const {
     const std::string zr = btnLabel(ZR);
-    return {
-        {"Connections",
-         {
-             {{}, {}, "A shell on another computer. Save a connection once (host, port, user and, if you "
-                      "like, the password), then pick it from the list."},
-             {{}, {Plus}, "connections: the saved ones, new connection, disconnect, help"},
-             {{}, {confirmBtn()}, "on a connection: connect"},
-             {{}, {West}, "on a connection: edit"},
-             {{}, {North}, "on a connection: delete"},
-             {{}, {}, "A saved password is kept in plain text on the SD card; leave it empty to be asked each "
-                      "time. The first time, you're shown the server's key to trust; if it ever changes, "
-                      "you're warned."},
-         }},
-        {"Editing a field",
-         {
-             {{}, {Plus}, "keep it"},
-             {{ZR}, {Plus}, "leave it as it was"},
-             {{}, {backBtn()}, "on the form: leave without saving"},
-         }},
-        help::typing(),
-        {"Terminal keys (hold " + zr + ")",
-         {
-             {{ZR}, {confirmBtn()}, "Enter"},
-             {{ZR}, {backBtn()}, "Backspace"},
-             {{ZR}, {West}, "Tab (completes names in the shell)"},
-             {{ZR}, {North}, "Ctrl-C (stops the running program)"},
-             {{ZR}, {L}, "Ctrl for the next letter, e.g. then d for Ctrl-D (log out)"},
-             {{ZR}, {R}, "Esc"},
-             {{ZR}, {DLeft, DUp, DDown, DRight}, "arrow keys (up: the previous command)"},
-         }},
-    };
+    Help h = {{"Terminal",
+               {
+                   {{}, {}, "A shell on another computer, over SSH. Pick a saved connection from the list (+), "
+                            "or add one."},
+               }}};
+    for (HelpSection& s : ConnectionManager::help()) h.push_back(std::move(s));
+    h.push_back(help::typing());
+    h.push_back({"Terminal keys (hold " + zr + ")",
+                 {
+                     {{ZR}, {confirmBtn()}, "Enter"},
+                     {{ZR}, {backBtn()}, "Backspace"},
+                     {{ZR}, {West}, "Tab (completes names in the shell)"},
+                     {{ZR}, {North}, "Ctrl-C (stops the running program)"},
+                     {{ZR}, {L}, "Ctrl for the next letter, e.g. then d for Ctrl-D (log out)"},
+                     {{ZR}, {R}, "Esc"},
+                     {{ZR}, {DLeft, DUp, DDown, DRight}, "arrow keys (up: the previous command)"},
+                 }});
+    return h;
 }

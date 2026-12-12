@@ -60,6 +60,7 @@ public:
             const std::string counts = "ln " + std::to_string(v.cursorLine + 1) + "  col " + std::to_string(v.cursorCol + 1) + "  " +
                                        std::to_string(v.chars()) + " chars";
             Font& tf = g.font(P.bold, 15);
+            if (!v.name.empty()) tag(g, tf, b.x + 24, b.y - 14, v.name, P.letters, P.dark, 2, 3);
             int right = b.x + b.w - 24;
             right -= tagRight(g, tf, right, b.y - 14, counts, P.bg, P.text, 2, 3) + 10;
             if (v.modified) tagRight(g, tf, right, b.y - 14, "unsaved", P.caps, P.dark, 2, 3);
@@ -125,6 +126,14 @@ public:
         if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "falling words", P.letters, P.dark, 2, 3);
         fallScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
         if (!v.game->over()) status(g, v.input);
+    }
+
+    void files(Gfx& g, Rect, const FilesView& v) override {
+        P = palette();
+        const Rect b = boxRect();
+        box(g, b, P.surface, 7, shadowAccent());
+        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "files", P.letters, P.dark, 2, 3);
+        filesScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, focus_ ? -1 : statusY(), v, P);
     }
 
     void help(Gfx& g, Rect, const HelpView& v) override {

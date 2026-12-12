@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/apps/fileutil.h"
 #include "../src/fall.h"
 #include "../src/gemini/gemtext.h"
 #include "../src/gemini/identity.h"
@@ -583,6 +584,68 @@ static void testDeleteLastLine() {
     b.setText("");
     b.deleteLastLine();
     CHECK(b.text().empty() && !b.modified());
+}
+
+static void testFileHelpers() {
+    CHECK(files::parent("/home/me/docs") == "/home/me");
+    CHECK(files::parent("/home/") == "/");
+    CHECK(files::parent("/home") == "/");
+    CHECK(files::parent("/") == "/");
+    CHECK(files::join("/", "etc") == "/etc");
+    CHECK(files::join("/home/me", "a b") == "/home/me/a b");
+    CHECK(files::baseName("/home/me/notes.txt") == "notes.txt");
+    CHECK(files::baseName("/home/me/") == "me");
+    CHECK(files::isText("") && files::isText("plain\r\n") && files::isText("caf\xC3\xA9 \xF0\x9F\x98\x80"));
+    CHECK(!files::isText(std::string("a\0b", 3)));
+    CHECK(!files::isText("\xC3"));          // cut short
+    CHECK(!files::isText("\xC0\xAF"));      // overlong
+    CHECK(!files::isText("\x89PNG\r\n"));   // binary
+    CHECK(files::isImageName("Photo.JPG") && files::isImageName("a.webp") && !files::isImageName("png"));
+    CHECK(files::formatSize(0) == "0 B" && files::formatSize(1023) == "1023 B");
+    CHECK(files::formatSize(1536) == "1.5 KB" && files::formatSize(23u << 20) == "23 MB");
+    CHECK(files::validName("a.txt") && !files::validName("") && !files::validName("..") && !files::validName("a/b"));
+
+    std::vector<ssh::Entry> e;
+    for (const char* n : {"f10.txt", "B", "f2.txt", "a", "f02.txt", "F1.txt"}) e.push_back({n, false, false, 0, 0, 0});
+    e.push_back({"zdir", true, false, 0, 0, 0});
+    e.push_back({"Adir", true, false, 0, 0, 0});
+    files::sortEntries(e);
+    std::string order;
+    for (const ssh::Entry& x : e) order += x.name + " ";
+    CHECK(order == "Adir zdir a B F1.txt f02.txt f2.txt f10.txt ");
+}
+
+static void testLocalFiles() {
+    using ssh::FileOp;
+    char tmpl[] = "/tmp/padshell-files-XXXXXX";
+    const std::string dir = mkdtemp(tmpl);
+    auto run = [&](FileOp op, const std::string& path, const std::string& to = "", const std::string& data = "") {
+        return files::local({op, path, to, data, 7}, dir);
+    };
+    ssh::FileReply r = run(FileOp::Home, "");
+    CHECK(r.ok && r.path == dir && r.id == 7);
+    CHECK(run(FileOp::Write, dir + "/a.txt", "", "one\r\ntwo\n").ok);
+    r = run(FileOp::Read, dir + "/a.txt");
+    CHECK(r.ok && r.data == "one\r\ntwo\n");
+    CHECK(run(FileOp::Write, dir + "/a.txt", "", "new").ok);  // over the old one
+    CHECK(run(FileOp::Read, dir + "/a.txt").data == "new");
+    CHECK(run(FileOp::Mkdir, dir + "/sub").ok);
+    CHECK(!run(FileOp::Mkdir, dir + "/sub").ok);
+    CHECK(run(FileOp::Write, dir + "/sub/b", "", "").ok);
+    r = run(FileOp::List, dir);
+    CHECK(r.ok && r.entries.size() == 2);
+    for (const ssh::Entry& e : r.entries) CHECK(e.name == "sub" ? e.dir : (!e.dir && e.size == 3));
+    r = run(FileOp::Rename, dir + "/a.txt", dir + "/sub");
+    CHECK(!r.ok && r.error == "That name is already taken.");
+    CHECK(run(FileOp::Rename, dir + "/a.txt", dir + "/c.txt").ok);
+    r = run(FileOp::Rmdir, dir + "/sub");
+    CHECK(!r.ok && r.error.find("isn't empty") != std::string::npos);
+    CHECK(run(FileOp::Remove, dir + "/sub/b").ok && run(FileOp::Rmdir, dir + "/sub").ok);
+    CHECK(run(FileOp::Remove, dir + "/c.txt").ok);
+    r = run(FileOp::Read, dir + "/c.txt");
+    CHECK(!r.ok && r.error == "There's no such file or folder.");
+    CHECK(run(FileOp::List, dir).entries.empty());
+    rmdir(dir.c_str());
 }
 
 static void testCursorMoves() {
@@ -1205,6 +1268,8 @@ int main() {
     testUrl();
     testGemtext();
     testAnsi();
+    testFileHelpers();
+    testLocalFiles();
     testImages();
     testIdentities();
     testNetload();

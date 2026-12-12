@@ -104,7 +104,7 @@ public:
                       v.modified ? "UNSAVED" : "", P.caps);
         }
         const Rect pr = panelRect();
-        panel(g, pr, "BUFFER");
+        panel(g, pr, v.name.empty() ? "BUFFER" : upper(v.name));
         const int rows = std::max(3, (pr.h - 36) / 54);
         document(g, {pr.x + 24, pr.y + 18, pr.w - 48, rows * 54}, v, P, {&f, 54, 6}, top_);
         status(g, v);
@@ -161,6 +161,13 @@ public:
         panel(g, pr, "INTERCEPT");
         fallScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, v, P);
         if (!v.game->over()) status(g, v.input);
+    }
+
+    void files(Gfx& g, Rect, const FilesView& v) override {
+        P = palette();
+        const Rect pr = panelRect();
+        panel(g, pr, "REMOTE");
+        filesScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, focus_ ? -1 : statusY(), v, P);
     }
 
     void help(Gfx& g, Rect, const HelpView& v) override {

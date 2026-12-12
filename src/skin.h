@@ -14,8 +14,8 @@
 #include "tutor.h"
 
 struct ShellView {
-    std::string heading;  // short lowercase app name, e.g. "notes"
-    std::string title;    // longer app title, e.g. "Editor - notes.txt *"
+    std::string heading;  // short lowercase app name, e.g. "files"
+    std::string title;    // longer app title, e.g. "files - notes.txt *"
     std::string clock;    // "HH:MM"
     std::string toast;    // transient message, empty if none
     const Gamepad* pad = nullptr;  // last input, for controller diagrams
@@ -32,6 +32,7 @@ struct EditorView {
     const MultiTap* tap = nullptr;
     uint32_t held = 0;                  // buttons currently down
     int cursorLine = 0, cursorCol = 0;  // cursor position (codepoint column)
+    std::string name;                   // the file being edited
     // An app's own ZR chords for the hints, in order (D-pad arrows before
     // the last one's label get an empty label); null for the editor's.
     const std::vector<std::pair<Btn, std::string>>* commands = nullptr;
@@ -150,10 +151,30 @@ struct HelpLayout {
     int height = 0, visible = 0;
 };
 struct HelpView {
-    std::string title;  // e.g. "notes"
+    std::string title;  // e.g. "files"
     const Help* help = nullptr;
     int scroll = 0;     // pixels from the top
     HelpLayout* layout = nullptr;
+};
+
+// files: a remote folder's contents over SFTP.
+struct FilesLayout {
+    int visible = 1;  // rows that fit
+};
+struct FilesView {
+    struct Row {
+        std::string name, size, date;  // size empty for folders
+        bool dir = false, link = false;
+    };
+    std::string where;   // the connection's name
+    std::string path;    // the folder
+    std::string status;  // e.g. "12 items", "loading..."
+    bool busy = false;   // waiting for the server
+    const std::vector<Row>* rows = nullptr;
+    std::string empty;   // shown when there are no rows
+    int selected = -1, first = 0;  // selected row, first row shown
+    std::vector<std::pair<std::vector<Btn>, std::string>> hints;
+    FilesLayout* layout = nullptr;
 };
 
 // The radio: the station list, which one plays, and what's on.
@@ -182,6 +203,7 @@ public:
     virtual void radio(Gfx&, Rect, const RadioView&) {}
     virtual void terminal(Gfx&, Rect, const TermView&) {}
     virtual void help(Gfx&, Rect, const HelpView&) {}
+    virtual void files(Gfx&, Rect, const FilesView&) {}
     // A modal list (app launcher, editor menu), drawn over everything.
     // Extra button hints for a menu's status line, after select and cancel.
     using MenuHints = std::vector<std::pair<Btn, std::string>>;

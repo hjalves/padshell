@@ -131,6 +131,8 @@ void fallScene(Gfx& g, Rect field, const FallView& v, const Palette& p);
 // text and background where the shell uses the defaults), and the cursor.
 // Writes the grid that fits into v.layout.
 void termScene(Gfx& g, Rect r, const TermView& v, const Palette& p, int fontPx = 20);
+// A remote folder in `r`, its hints on the row at `hintsY` (none for -1).
+void filesScene(Gfx& g, Rect r, int hintsY, const FilesView& v, const Palette& p);
 // An app's help in `r`, its hints (scroll, close) on the row at `hintsY`
 // (none for -1).
 void helpScene(Gfx& g, Rect r, int hintsY, const HelpView& v, const Palette& p);

@@ -14,8 +14,8 @@ class Shell;
 class App {
 public:
     virtual ~App() = default;
-    virtual std::string title() const = 0;    // e.g. "Editor - notes.txt *"
-    virtual std::string heading() const = 0;  // short lowercase name, e.g. "notes"
+    virtual std::string title() const = 0;    // e.g. "files - notes.txt *"
+    virtual std::string heading() const = 0;  // short lowercase name, e.g. "files"
     virtual void onEnter() {}                 // became the foreground app
     virtual void onLeave() {}                 // backgrounded or shell quitting: save state here
     virtual void onQuit() {}                  // padshell is quitting: stop threads, close devices

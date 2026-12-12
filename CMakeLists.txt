@@ -68,7 +68,6 @@ add_executable(padshell
   src/skins/hud.cpp
   src/skins/page.cpp
   src/skins/settings.cpp
-  src/apps/editor.cpp
   src/apps/browser.cpp
   src/apps/tutor.cpp
   src/apps/radio.cpp
@@ -78,8 +77,12 @@ add_executable(padshell
   src/ssh/connections.cpp
   src/skins/termscene.cpp
   src/skins/helpscene.cpp
+  src/skins/filesscene.cpp
   src/help.cpp
   src/apps/ssh.cpp
+  src/apps/connections.cpp
+  src/apps/files.cpp
+  src/apps/fileutil.cpp
 )
 target_compile_options(padshell PRIVATE ${PADSHELL_WARNINGS})
 target_link_libraries(padshell PRIVATE ZLIB::ZLIB vterm)
@@ -139,7 +142,7 @@ else()
 
   enable_testing()
   add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/tutor.cpp src/fall.cpp src/qr.cpp src/netload.cpp src/radio.cpp src/skin.cpp src/gfx.cpp src/image.cpp
-    src/gemini/url.cpp src/gemini/gemtext.cpp src/gemini/identity.cpp src/term.cpp src/ssh/session.cpp src/ssh/connections.cpp)
+    src/gemini/url.cpp src/gemini/gemtext.cpp src/gemini/identity.cpp src/term.cpp src/ssh/session.cpp src/ssh/connections.cpp src/apps/fileutil.cpp)
   target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL PkgConfig::SSH2 m mbedtls ZLIB::ZLIB Threads::Threads vterm)
   target_compile_options(padshell_tests PRIVATE ${PADSHELL_WARNINGS})
   add_dependencies(padshell_tests padshell_version)

@@ -3,7 +3,7 @@
 // layout, letter layout, commit delay) and system (the nxlink listener, which
 // receives a new build and restarts into it, the output resolution and the
 // version). Clicking the left stick toggles focus mode, which hides the
-// top bar and, in notes and on browser pages, the button hints. All drawing
+// top bar and, in the text editor and on browser pages, the button hints. All drawing
 // is done by the skin.
 #pragma once
 #include <memory>

@@ -3,16 +3,17 @@
 [![ci](https://github.com/hjalves/padshell/actions/workflows/ci.yml/badge.svg)](https://github.com/hjalves/padshell/actions/workflows/ci.yml)
 
 A Nintendo Switch homebrew "shell": a set of apps in one process, driven
-entirely by the gamepad. It has three apps so far, switched with − :
-**gemini** (opens at launch), a browser for the
-[Gemini protocol](https://geminiprotocol.net/); **notes**, a text editor
-you type into with phone-style multi-tap on the face buttons and D-pad (no
-on-screen keyboard); and **tutor**, lessons for learning to type that way.
+entirely by the gamepad. It has five apps so far, picked from the launcher
+(−): **files**, the SD card's files or another computer's over SFTP, with a
+text editor you type into with phone-style multi-tap on the face buttons and
+D-pad (no on-screen keyboard); **gemini**, a browser for the
+[Gemini protocol](https://geminiprotocol.net/); **radio**, internet radio;
+**terminal**, an SSH terminal; and **tutor**, lessons for learning to type that way.
 
 padshell is vibe coded: written with an AI coding assistant. Its
 development log is at <https://hjalves.github.io/padshell/>.
 
-![padshell notes editor in the sunset theme, mid-tap](docs/screenshot.png)
+![padshell text editor in the sunset theme, mid-tap](docs/screenshot.png)
 
 The same code builds for desktop Linux and macOS (SDL2), so you can iterate without
 copying to the console.
@@ -28,7 +29,7 @@ default skin, *flat*; *hud* and *block*
 (see Settings) arrange the same things differently.
 
 **Focus mode** (click the left stick; again to leave) hides the top bar.
-In notes it also hides the counts and the status line, leaving three more
+In the text editor it also hides the counts and the status line, leaving three more
 lines of text and the commit bar; the status line comes back while ZL or ZR
 is held. Browser pages lose the address, status and button hints too, and
 keep the selected link's address. The tutor, menus and browser prompts
@@ -45,7 +46,7 @@ layout and the **commit delay**. Each is independent of the others.
 1920 × 1080 docked) and the **version**.
 Highlight one and press A, or D-pad left/right, to change it while the menu
 stays open as a preview; B goes back a page. They are saved in
-`settings.ini` next to the notes (`skin=flat`, `theme=sunset`, `font=space-mono`,
+`settings.ini` in padshell's data folder (`skin=flat`, `theme=sunset`, `font=space-mono`,
 `background=grid`, `buttons=auto`, `letters=abc`, `commit=1000`,
 `side_margin=64`, `top_margin=42`; an older `starfield=on` still loads as
 the starfield and `skin=layout` as flat).
@@ -64,7 +65,7 @@ committed: 250, 300, 400, 500, 600, 800, 1000 (default), 1200 or 1500 ms.
 them or just for a narrower page. **Side margins** are 32, 48, 64 (default),
 96 or 128 px. **Top & bottom margins** place the top bar 26, 42 (default),
 58, 74 or 90 px from the top, and the button hints as far up from the
-bottom; notes and the tutor show fewer lines when that leaves less room.
+bottom; the text editor and the tutor show fewer lines when that leaves less room.
 
 The backgrounds (*none*, *starfield*, *constellations*,
 *fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *orbits* and
@@ -170,7 +171,7 @@ LT/RT/LB are ZL/ZR/L.)
 | ZR (hold) | newline, backspace, undo (Y), redo (X); D-pad moves the cursor (red cursor). Backspace, undo and redo auto-repeat |
 | L | toggle uppercase (or hold a letter's button) |
 | R | space (auto-repeats while held) |
-| + | the app's menu (in notes: save, help, quit). Every app's menu has **help**, a page of its controls drawn with the buttons of your controller (D-pad scrolls, B closes). In menus: A select, B cancel, D-pad up/down move |
+| + | the app's menu (in the text editor: save, close, help). Every app's menu has **help**, a page of its controls drawn with the buttons of your controller (D-pad scrolls, B closes). In menus: A select, B cancel, D-pad up/down move |
 | − | app menu |
 | Left stick (click) | focus mode on or off |
 
@@ -229,12 +230,12 @@ cleared); on another line it removes that line. Pressing ZR, or any
 command, commits the pending character first. ZR takes precedence when both
 triggers are held.
 
-Text goes in at the cursor, which starts at the end of the document when it
-is opened; the view scrolls to keep it visible and the top bar shows its
-line and column. The editor works on
-`sdmc:/switch/padshell/notes.txt` on the Switch, or
-`~/.local/share/padshell/notes.txt` on desktop (override with
-`PADSHELL_DATA`). It saves automatically when you quit.
+Text goes in at the cursor, which starts at the top of the file; the view
+scrolls to keep it visible and the top bar shows its line and column. The
+editor is part of **files** (see [Files](#files)). padshell's data folder is
+`sdmc:/switch/padshell/` on the Switch, or `~/.local/share/padshell/` on
+desktop (override with `PADSHELL_DATA`); `notes.txt` there is a handy place
+for notes.
 
 ### Desktop testing
 
@@ -255,7 +256,7 @@ either way.
 ## Typing tutor
 
 **tutor** teaches the letter layout chosen in the settings (*abc* or *fast*),
-using the same multi-tap input as notes. Each layout has eight lessons. The
+using the same multi-tap input as the text editor. Each layout has eight lessons. The
 first two bring in every one-press letter: the four face buttons' (in
 *fast*, e a o i), then the D-pad's (t n s r). The next two finish the face
 buttons, their second presses and then the rest of their letters, and each
@@ -287,7 +288,7 @@ lesson passes at 95% accuracy. A then goes on to the next lesson, or after a
 miss tries again, and B does the other. + opens the tutor menu: *lessons*
 lists them, and any of them can be picked at any time (B goes back to the
 menu). The lesson in use is remembered for each layout in
-`tutor.ini` next to the notes (`abc=3`, `fast=1`), with the hints setting
+`tutor.ini` in the data folder (`abc=3`, `fast=1`), with the hints setting
 (`hints=on`). Progress saved against an older order of the lessons moves to
 the lesson with the same letters.
 
@@ -323,7 +324,7 @@ the lesson with the same letters.
   shows a page with a QR code of the address: scan it to open the link on
   a phone. Links to other protocols just show the address.
 * **Input** (status 10/11), the address bar and bookmark names use the
-  same multi-tap as notes. + sends and ZR + + cancels, whatever the field
+  same multi-tap as the text editor. + sends and ZR + + cancels, whatever the field
   holds; in a single-line field ZR + A (newline) also sends, and ZR + B
   (backspace) pressed on an empty field also cancels (holding it to clear
   the field stops once it is empty). Input for status 10 can span several lines:
@@ -331,7 +332,7 @@ the lesson with the same letters.
   lines, and only + sends. The field shows the request's size against the
   protocol's 1024-byte limit, and a longer request is not sent. Sensitive
   input (11) is masked and stays on one line.
-* **Bookmarks** are stored as gemtext in `bookmarks.gmi` next to the notes
+* **Bookmarks** are stored as gemtext in `bookmarks.gmi` in the data folder
   and listed on the home page, named after the page's first heading.
   + → *bookmark this page* adds one (offered only while the page isn't
   bookmarked). On the home page, with a bookmark selected, + → *rename this
@@ -352,7 +353,7 @@ the lesson with the same letters.
   asked and everything under it (`gemini://host/app/login` →
   `gemini://host/app/…`), never for other hosts; the status line shows
   "as *name*" while it is in use. Identities are stored as `<name>.crt` and
-  `<name>.key` (PEM, unencrypted) in `identities/` next to the notes, with
+  `<name>.key` (PEM, unencrypted) in `identities/` in the data folder, with
   the scopes in `identities/scopes.txt`.
 * **ANSI colours** in text, list items, quotes, preformatted blocks and
   plain-text pages are shown: the 16 basic colours, 256-colour and 24-bit
@@ -373,6 +374,25 @@ the lesson with the same letters.
 
 `tools/gemfetch` (desktop only) fetches one URL with the same client and
 prints the response, for testing.
+
+## Files
+
+**files** manages files where they are: this Switch's SD card, or another
+computer's over SFTP (nothing is copied between them). + lists "this Switch"
+first (on desktop, "this computer"), which opens in padshell's data folder
+with `notes.txt` selected, then terminal's saved connections (a password can be
+saved with the connection or asked for each time; host keys are trusted on
+first use, as in terminal).
+
+The list shows a folder, folders first. A opens a folder, a text file or an
+image; B goes up a folder; Y makes a new text file and X a new folder (on a
+Switch controller). Text files (UTF-8, up to 1 MB) open in the text
+editor and are written back with + save; on this Switch a changed file is
+also saved when you switch apps or quit. Windows line ends are kept.
+Images (PNG, JPEG, GIF, WebP, BMP) are shown fitted to the screen. + in the
+list is the menu: rename, delete (only empty folders), refresh, hidden
+files, connections and help. If the connection was
+lost, after the Switch slept say, the next action connects again.
 
 ## Building
 
@@ -464,9 +484,13 @@ src/
   skins/            the skins (flat, hud, block), their themes
                     (family.h), settings, backgrounds and page view
   app.h             interface every app implements
-  apps/editor.*     the text editor
   apps/browser.*    the Gemini browser
   apps/tutor.*      the typing tutor
+  apps/radio.*      internet radio
+  apps/ssh.*        terminal, the SSH client
+  apps/files.*      files, SFTP file management (helpers in fileutil.*)
+  apps/connections.* the saved SSH connections, shared by terminal and files
+  ssh/              the SSH session thread (libssh2): shell and SFTP
   gemini/           URL handling, gemtext parsing, TLS client and identities (mbedtls)
   textinput.h       single-line multi-tap field (address bar, prompts)
 tests/              host-only unit tests

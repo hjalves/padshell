@@ -68,7 +68,7 @@ public:
         }
         Font& meta = g.font(P.mono, 17);
         g.draw(meta, mx(), topY() + 44,
-               "ln " + std::to_string(v.cursorLine + 1) + ", col " + std::to_string(v.cursorCol + 1) +
+               (v.name.empty() ? "" : v.name + " \xC2\xB7 ") + "ln " + std::to_string(v.cursorLine + 1) + ", col " + std::to_string(v.cursorCol + 1) +
                    " \xC2\xB7 " + std::to_string(v.lineCount()) + (v.lineCount() == 1 ? " line" : " lines") +
                    " \xC2\xB7 " + std::to_string(v.chars()) + " chars" + (v.modified ? " \xC2\xB7 unsaved" : ""),
                P.muted);
@@ -188,6 +188,14 @@ public:
         const int top = focus_ ? a.y : topY() + 90;
         fallScene(g, {mx(), top, Gfx::W - 2 * mx(), statusY() - 24 - top}, v, P);
         if (!v.game->over()) status(g, v.input);
+    }
+
+    void files(Gfx& g, Rect a, const FilesView& v) override {
+        sync();
+        const int top = focus_ ? a.y : topY() + 44, bottom = focus_ ? timerY() - 10 : statusY() - 24;
+        FilesView w = v;
+        if (toast_) w.status.clear();  // a toast from the shell takes this spot while it shows
+        filesScene(g, {mx(), top, Gfx::W - 2 * mx(), bottom - top}, focus_ ? -1 : statusY(), w, P);
     }
 
     void help(Gfx& g, Rect a, const HelpView& v) override {

@@ -4,7 +4,7 @@
 // break instead and are sent by the app (with +). ZR + backspace on an empty
 // field cancels. In a single-line field the D-pad (with ZR) up/down jump to
 // the start/end and delete-line clears the field; in a multi-line one they
-// move between lines and delete the current line, as in notes.
+// move between lines and delete the current line, as in the text editor.
 #pragma once
 #include <string>
 #include <string_view>
