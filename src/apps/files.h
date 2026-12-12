@@ -18,7 +18,7 @@
 // files: the files of this device (the SD card, on a Switch) or of another
 // computer over SFTP, managed where they are (nothing is copied between
 // them). + lists "this Switch" and terminal's saved connections. The list shows
-// a folder (folders first); A opens a folder, a text file (in the text
+// a folder (folders first; either stick scrolls it); A opens a folder, a text file (in the text
 // editor, saved back with + save) or an image; B goes up a folder; Y makes
 // a new text file and X a new folder (Switch labels). + is the menu:
 // rename, delete, refresh, hidden files, connections, help. A lost connection (e.g. after sleep) is made again by
@@ -61,6 +61,7 @@ private:
     void rebuildRows(const std::string& select);
     const ssh::Entry* selected() const;
     void moveSelection(int delta);
+    void scrollBy(float rows);  // the sticks: the view moves, the selection stays in it
     void open();
     void updateList(const Gamepad& pad, Shell& shell);
 
@@ -105,6 +106,8 @@ private:
     std::vector<FilesView::Row> rows_;
     bool showHidden_ = false;
     int sel_ = 0, first_ = 0;
+    float scroll_ = 0;          // the first row shown, as the sticks move it
+    uint32_t lastMs_ = 0;       // the last frame's time, for the stick's speed
     FilesLayout layout_;
     int listId_ = 0, openId_ = 0, writeId_ = 0;
     std::string listSelect_;   // the name to select when the list comes

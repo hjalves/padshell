@@ -385,8 +385,8 @@ saved with the connection or asked for each time; host keys are trusted on
 first use, as in terminal).
 
 The list shows a folder, folders first. A opens a folder, a text file or an
-image; B goes up a folder; Y makes a new text file and X a new folder (on a
-Switch controller). Text files (UTF-8, up to 1 MB) open in the text
+image; B goes up a folder; either stick scrolls, as in gemini; Y makes a new
+text file and X a new folder (on a Switch controller). Text files (UTF-8, up to 1 MB) open in the text
 editor and are written back with + save; on this Switch a changed file is
 also saved when you switch apps or quit. Windows line ends are kept.
 Images (PNG, JPEG, GIF, WebP, BMP) are shown fitted to the screen. + in the

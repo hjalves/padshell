@@ -1,6 +1,7 @@
 #include "files.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 
@@ -288,6 +289,14 @@ void FilesApp::moveSelection(int delta) {
     if (sel_ < first_) first_ = sel_;
     if (sel_ >= first_ + vis) first_ = sel_ - vis + 1;
     first_ = std::clamp(first_, 0, std::max(0, n - vis));
+    scroll_ = (float)first_;
+}
+
+void FilesApp::scrollBy(float rows) {
+    const int n = (int)rows_.size(), vis = std::max(1, layout_.visible);
+    scroll_ = std::clamp(scroll_ + rows, 0.0f, (float)std::max(0, n - vis));
+    first_ = (int)(scroll_ + 0.5f);
+    if (n) sel_ = std::clamp(sel_, first_, std::min(n, first_ + vis) - 1);
 }
 
 // A folder is listed; a file is read, then shown if it's text or an image.
@@ -313,6 +322,14 @@ void FilesApp::updateList(const Gamepad& pad, Shell& shell) {
         if (pad.hit(DUp)) moveSelection(-(int)rows_.size());
         if (pad.hit(DDown)) moveSelection((int)rows_.size());
         return;
+    }
+    // Analog scrolling, as in gemini: faster the further a stick is pushed.
+    const float dt = lastMs_ ? std::min(0.1f, (pad.ms - lastMs_) / 1000.0f) : 0.0f;
+    const float stick = std::fabs(pad.ly) > std::fabs(pad.ry) ? pad.ly : pad.ry;
+    const float dead = 0.2f;
+    if (std::fabs(stick) > dead) {
+        const float k = (std::fabs(stick) - dead) / (1 - dead);
+        scrollBy((stick > 0 ? 1 : -1) * k * k * 25.0f * dt);
     }
     if (pad.rep(DUp)) moveSelection(-1);
     if (pad.rep(DDown)) moveSelection(1);
@@ -537,6 +554,11 @@ void FilesApp::updatePrompt(const Gamepad& pad, Shell& shell) {
 // --- frame ---------------------------------------------------------------------------
 
 void FilesApp::update(const Gamepad& pad, Shell& shell) {
+    struct Stamp {  // the frame's time, for the next frame's stick speed
+        uint32_t& last;
+        uint32_t now;
+        ~Stamp() { last = now; }
+    } stamp{lastMs_, pad.ms};
     held_ = pad.held;
     pollSession(shell);
 
@@ -688,6 +710,7 @@ Help FilesApp::help() const {
                       "terminal). " + localName_ + " opens in padshell's folder, where notes.txt is."},
              {{}, {DUp, DDown}, "select"},
              {{}, {DLeft, DRight}, "a page up or down"},
+             {{}, {}, "Either stick scrolls, faster the further it's pushed."},
              {{ZR}, {DUp, DDown}, "the first or last"},
              {{}, {confirmBtn()}, "open: a folder, a text file to edit, or an image"},
              {{}, {backBtn()}, "up a folder"},
