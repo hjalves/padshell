@@ -4,7 +4,9 @@
 // (for nxlink without -a), then over TCP the file name and size, the
 // zlib-compressed file in chunks, and the command line.
 //
-// The listener runs on its own thread. The file is written next to its
+// The listener runs on its own thread. Its sockets are opened again after
+// any error and every 30 s while idle: on a Switch, sleep can take them
+// away without a word. The file is written next to its
 // destination as <path>.part and renamed into place only once complete, so
 // an interrupted transfer leaves nothing behind. Deciding where the file goes
 // and launching it is the caller's job (see platform::netloadPath and
@@ -58,6 +60,7 @@ public:
     int port() const { return port_; }
 
     Progress progress() const;
+    void breakForTest();  // tests: the TCP socket fails, as a dead network makes it
     std::optional<Event> poll();  // each finished transfer, once
 
     struct Shared;

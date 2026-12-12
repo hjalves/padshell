@@ -22,11 +22,15 @@ constexpr uint32_t kMaxName = 255;
 constexpr uint32_t kMaxArgs = 2048;
 constexpr int kPollMs = 250;                 // how often a waiting thread checks for stop
 constexpr int kIdleMs = 15000;               // a silent sender is given up on after this
+constexpr int kRefreshMs = 30000;            // idle sockets are opened afresh this often
+constexpr int kRetryMs = 1000;               // after a failed reopen, try again this soon
 }  // namespace
 
 struct Listener::Shared {
     std::function<std::string(const std::string&)> target;
     int tcp = -1, udp = -1;
+    int port = 0;           // the TCP port, once bound (kept on reopening)
+    bool ping = false;      // answer nxlink's UDP ping (on nxlink's own port)
     std::atomic<bool> stop{false};
 
     std::mutex m;
@@ -39,6 +43,36 @@ namespace {
 void closeFd(int& fd) {
     if (fd >= 0) ::close(fd);
     fd = -1;
+}
+
+void closeSockets(Listener::Shared& s) {
+    closeFd(s.tcp);
+    closeFd(s.udp);
+}
+
+// Opens the TCP socket on s.port (0: any free port, then kept) and, if
+// wanted, the UDP one for the ping. False with `err` when TCP can't listen.
+bool openSockets(Listener::Shared& s, std::string& err) {
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    addr.sin_port = htons((uint16_t)s.port);
+    s.tcp = ::socket(AF_INET, SOCK_STREAM, 0);
+    int one = 1;
+    if (s.tcp >= 0) setsockopt(s.tcp, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    if (s.tcp < 0 || ::bind(s.tcp, (sockaddr*)&addr, sizeof addr) != 0 || ::listen(s.tcp, 2) != 0) {
+        err = std::string("can't listen on port ") + std::to_string(s.port) + ": " + std::strerror(errno);
+        closeFd(s.tcp);
+        return false;
+    }
+    socklen_t len = sizeof addr;
+    getsockname(s.tcp, (sockaddr*)&addr, &len);
+    s.port = ntohs(addr.sin_port);
+    if (s.ping) {
+        s.udp = ::socket(AF_INET, SOCK_DGRAM, 0);
+        if (s.udp >= 0 && ::bind(s.udp, (sockaddr*)&addr, sizeof addr) != 0) closeFd(s.udp);
+    }
+    return true;
 }
 
 // Waits until `fd` is readable, checking for stop. False on stop or timeout.
@@ -246,22 +280,61 @@ void answerPing(int udp) {
     }
 }
 
+// The sockets can die under the listener: on a Switch, sleep takes the
+// network away, and they may not even report it. So they're opened afresh
+// on any error, and every kRefreshMs while idle as well.
 void* worker(void* arg) {
     std::shared_ptr<Listener::Shared> s = std::move(*static_cast<std::shared_ptr<Listener::Shared>*>(arg));
     delete static_cast<std::shared_ptr<Listener::Shared>*>(arg);
+    int idleMs = 0;
+    std::string why;      // set: reopen now, for this reason
+    std::string lastErr;  // why the last reopen failed, logged once
     while (!s->stop) {
+        if (!why.empty() || s->tcp < 0 || idleMs >= kRefreshMs) {
+            if (!why.empty()) std::printf("nxlink listener: %s, opening its sockets again\n", why.c_str());
+            closeSockets(*s);
+            std::string err;
+            if (!openSockets(*s, err)) {
+                if (err != lastErr) std::printf("nxlink listener: %s; trying again\n", err.c_str());
+                lastErr = err;
+                for (int t = 0; t < kRetryMs && !s->stop; t += 50) usleep(50 * 1000);  // a pause
+                continue;
+            }
+            if (!lastErr.empty()) std::printf("nxlink listener: listening again\n");
+            lastErr.clear();
+            why.clear();
+            idleMs = 0;
+        }
         pollfd p[2] = {{s->tcp, POLLIN, 0}, {s->udp, POLLIN, 0}};
         const int n = ::poll(p, s->udp >= 0 ? 2 : 1, kPollMs);
-        if (n <= 0) continue;
+        if (n == 0) {
+            idleMs += kPollMs;
+            continue;
+        }
+        if (n < 0) {
+            if (errno != EINTR) why = std::string("poll: ") + std::strerror(errno);
+            continue;
+        }
+        const short bad = POLLERR | POLLHUP | POLLNVAL;
+        if (s->udp >= 0 && (p[1].revents & bad)) closeFd(s->udp);  // the ping is optional
         if (s->udp >= 0 && (p[1].revents & POLLIN)) answerPing(s->udp);
+        if (p[0].revents & bad) {
+            why = "socket error";
+            continue;
+        }
         if (!(p[0].revents & POLLIN)) continue;
         sockaddr_in from{};
         socklen_t len = sizeof from;
         int fd = ::accept(s->tcp, (sockaddr*)&from, &len);
-        if (fd < 0) continue;
+        if (fd < 0) {
+            if (errno != EINTR && errno != EAGAIN && errno != ECONNABORTED)
+                why = std::string("accept: ") + std::strerror(errno);
+            continue;
+        }
         Event ev = receive(fd, *s);
         ev.host = from.sin_addr.s_addr;
         closeFd(fd);
+        idleMs = 0;
         std::lock_guard<std::mutex> lock(s->m);
         s->progress = Progress{};
         if (!s->stop) s->events.push_back(std::move(ev));
@@ -274,27 +347,10 @@ void* worker(void* arg) {
 Listener::Listener(std::function<std::string(const std::string&)> target, int port)
     : s_(std::make_shared<Shared>()) {
     s_->target = std::move(target);
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    addr.sin_port = htons((uint16_t)port);
-
-    s_->tcp = ::socket(AF_INET, SOCK_STREAM, 0);
-    int one = 1;
-    if (s_->tcp >= 0) setsockopt(s_->tcp, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-    if (s_->tcp < 0 || ::bind(s_->tcp, (sockaddr*)&addr, sizeof addr) != 0 || ::listen(s_->tcp, 2) != 0) {
-        error_ = std::string("can't listen on port ") + std::to_string(port) + ": " + std::strerror(errno);
-        closeFd(s_->tcp);
-        return;
-    }
-    socklen_t len = sizeof addr;
-    getsockname(s_->tcp, (sockaddr*)&addr, &len);
-    port_ = ntohs(addr.sin_port);
-
-    if (port != 0) {  // the ping only makes sense on nxlink's own port
-        s_->udp = ::socket(AF_INET, SOCK_DGRAM, 0);
-        if (s_->udp >= 0 && ::bind(s_->udp, (sockaddr*)&addr, sizeof addr) != 0) closeFd(s_->udp);
-    }
+    s_->port = port;
+    s_->ping = port != 0;  // the ping only makes sense on nxlink's own port
+    if (!openSockets(*s_, error_)) return;
+    port_ = s_->port;
 
     pthread_attr_t attr;
     pthread_attr_init(&attr);
@@ -305,8 +361,7 @@ Listener::Listener(std::function<std::string(const std::string&)> target, int po
     } else {
         delete holder;
         error_ = "can't start the listener thread";
-        closeFd(s_->tcp);
-        closeFd(s_->udp);
+        closeSockets(*s_);
     }
     pthread_attr_destroy(&attr);
 }
@@ -314,10 +369,13 @@ Listener::Listener(std::function<std::string(const std::string&)> target, int po
 Listener::~Listener() {
     if (!s_) return;
     s_->stop = true;
-    if (started_) pthread_join(thread_, nullptr);  // wakes within kPollMs
-    closeFd(s_->tcp);
-    closeFd(s_->udp);
+    if (started_) pthread_join(thread_, nullptr);  // wakes within kPollMs (or kRetryMs)
+    closeSockets(*s_);
 }
+
+// Shuts the listening socket down under the worker, as a dead network would
+// (tests only: it races a reopen, which an idle test listener isn't doing).
+void Listener::breakForTest() { ::shutdown(s_->tcp, SHUT_RDWR); }
 
 Progress Listener::progress() const {
     std::lock_guard<std::mutex> lock(s_->m);

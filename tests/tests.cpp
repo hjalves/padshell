@@ -1060,6 +1060,14 @@ static void testNetload() {
     CHECK(nxlinkSend(l.port(), "dir/..", "x", {}) == -3);
     e = waitEvent(l);
     CHECK(e && !e->ok && asked.empty());
+
+    // After its sockets fail (as after a Switch's sleep) it listens again,
+    // on the same port.
+    l.breakForTest();
+    usleep(600 * 1000);  // the worker notices within a poll
+    CHECK(nxlinkSend(l.port(), "again.nro", "back", {}) == 0);
+    e = waitEvent(l);
+    CHECK(e && e->ok && e->path == dir + "again.nro");
 }
 
 static void testRadioParsing() {
