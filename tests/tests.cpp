@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -27,6 +28,7 @@
 #include "../src/multitap.h"
 #include "../src/netload.h"
 #include "../src/skin.h"
+#include "../src/skins/family.h"
 #include "../src/pad.h"
 #include "../src/qr.h"
 #include "../src/radio.h"
@@ -646,6 +648,57 @@ static void testLocalFiles() {
     CHECK(!r.ok && r.error == "There's no such file or folder.");
     CHECK(run(FileOp::List, dir).entries.empty());
     rmdir(dir.c_str());
+}
+
+static double luminance(Color c) {
+    auto ch = [](uint8_t v) {
+        const double x = v / 255.0;
+        return x <= 0.03928 ? x / 12.92 : std::pow((x + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+}
+
+static double contrast(Color a, Color b) {
+    const double x = luminance(a), y = luminance(b);
+    return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
+}
+
+static void testTermColors() {
+    // Every tuned colour (but black on dark themes, white on light ones,
+    // which are for backgrounds) reads at 4.5:1 on every theme's background.
+    const fam::Palette* all[] = {&fam::themes::midnight, &fam::themes::ocean, &fam::themes::carbon, &fam::themes::neon,
+                                 &fam::themes::ember,    &fam::themes::day,   &fam::themes::cyber,  &fam::themes::vapor,
+                                 &fam::themes::sunset,   &fam::themes::ice,   &fam::themes::dusk,   &fam::themes::lava,
+                                 &fam::themes::gold,     &fam::themes::tropic, &fam::themes::rose,  &fam::themes::moon,
+                                 &fam::themes::night,    &fam::themes::space, &fam::themes::ruby,   &fam::themes::emerald};
+    for (const fam::Palette* p : all) {
+        const term::Colors set = p->light ? term::Colors::TunedLight : term::Colors::TunedDark;
+        for (int i = p->light ? 0 : 1; i < (p->light ? 15 : 16); ++i) {
+            const double cr = contrast(term::ansiColor(set, i), p->bg);
+            if (cr < 4.5) std::printf("  colour %d is %.2f:1 on a %s background\n", i, cr, p->light ? "light" : "dark");
+            CHECK(cr >= 4.5);
+        }
+    }
+    // The standard blue is the one that was too dark.
+    CHECK(contrast(term::ansiColor(term::Colors::Standard, 4), fam::themes::neon.bg) < 3);
+
+    // The terminal's cells take the colours, the ones already on screen too.
+    term::Terminal t(4, 20);
+    t.feed("\x1b[34mb\x1b[1;34mB\x1b[0m");
+    auto same = [](Color a, Color b) { return a.r == b.r && a.g == b.g && a.b == b.b; };
+    CHECK(same(t.cell(0, 0).fg, term::ansiColor(term::Colors::Standard, 4)));
+    CHECK(same(t.cell(0, 1).fg, term::ansiColor(term::Colors::Standard, 4)));  // bold isn't bright
+    t.setColors(term::Colors::TunedDark);
+    CHECK(same(t.cell(0, 0).fg, term::ansiColor(term::Colors::TunedDark, 4)));
+    // Bold turns bright as text arrives (libvterm keeps the brightened index).
+    t.feed("\x1b[1;34mB\x1b[0m");
+    CHECK(same(t.cell(0, 2).fg, term::ansiColor(term::Colors::TunedDark, 12)));
+    t.setColors(term::Colors::Standard);
+    CHECK(same(t.cell(0, 0).fg, term::ansiColor(term::Colors::Standard, 4)));
+    // A colour asked for by RGB stays as asked.
+    t.feed("\x1b[38;2;1;2;3mx");
+    t.setColors(term::Colors::TunedLight);
+    CHECK(same(t.cell(0, 3).fg, Color{1, 2, 3, 255}));
 }
 
 static void testCursorMoves() {
@@ -1278,6 +1331,7 @@ int main() {
     testAnsi();
     testFileHelpers();
     testLocalFiles();
+    testTermColors();
     testImages();
     testIdentities();
     testNetload();

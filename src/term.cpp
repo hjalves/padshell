@@ -50,6 +50,57 @@ Terminal::Terminal(int rows, int cols) : rows_(std::max(1, rows)), cols_(std::ma
 
 Terminal::~Terminal() { vterm_free(vt_); }
 
+namespace {
+struct Rgb {
+    uint8_t r, g, b;
+};
+// libvterm's defaults (pen.c), to go back to.
+const Rgb kStandard[16] = {
+    {0, 0, 0},     {224, 0, 0},    {0, 224, 0},    {224, 224, 0},  {0, 0, 224},    {224, 0, 224},
+    {0, 224, 224}, {224, 224, 224}, {128, 128, 128}, {255, 64, 64}, {64, 255, 64},  {255, 255, 64},
+    {64, 64, 255}, {255, 64, 255},  {64, 255, 255}, {255, 255, 255},
+};
+// For the dark themes: every colour but black is at least 4.5:1 on all of
+// their backgrounds (tests/tests.cpp checks it). Black stays dark, as it's
+// mostly used behind text.
+const Rgb kTunedDark[16] = {
+    {40, 40, 48},    {255, 95, 95},   {80, 220, 100},  {240, 200, 60},  {110, 155, 255}, {225, 115, 245},
+    {60, 210, 220},  {210, 210, 216}, {135, 135, 150}, {255, 135, 135}, {125, 245, 145}, {255, 230, 115},
+    {150, 185, 255}, {240, 155, 255}, {115, 235, 245}, {255, 255, 255},
+};
+// For the light themes: every colour but white is at least 4.5:1 on their
+// backgrounds; "white" text, which assumes a dark screen, becomes a dark
+// grey so it still shows.
+const Rgb kTunedLight[16] = {
+    {0, 0, 0},       {185, 25, 25},   {20, 120, 40},   {135, 95, 0},    {30, 75, 200},  {145, 35, 155},
+    {0, 110, 130},   {95, 95, 105},   {85, 85, 95},    {200, 40, 40},   {20, 122, 45},  {145, 105, 0},
+    {45, 95, 220},   {160, 50, 175},  {0, 120, 140},   {45, 45, 55},
+};
+
+const Rgb* table(Colors c) {
+    return c == Colors::TunedDark ? kTunedDark : c == Colors::TunedLight ? kTunedLight : kStandard;
+}
+}  // namespace
+
+Color ansiColor(Colors c, int index) {
+    const Rgb& v = table(c)[index & 15];
+    return {v.r, v.g, v.b, 255};
+}
+
+void Terminal::setColors(Colors c) {
+    colors_ = c;
+    const Rgb* table = term::table(c);
+    VTermState* st = vterm_obtain_state(vt_);
+    for (int i = 0; i < 16; ++i) {
+        VTermColor col;
+        vterm_color_rgb(&col, table[i].r, table[i].g, table[i].b);
+        vterm_state_set_palette_color(st, i, &col);
+    }
+    // Bold text in one of the first 8 colours shows in its bright version,
+    // as in most terminals (ls's bold blue folders, say).
+    vterm_state_set_bold_highbright(st, c != Colors::Standard);
+}
+
 void Terminal::resize(int rows, int cols) {
     rows = std::max(1, rows);
     cols = std::max(1, cols);

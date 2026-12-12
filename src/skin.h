@@ -246,6 +246,12 @@ std::string sideMarginName();  // e.g. "64 px"
 void cycleSideMargin(int step);
 std::string topMarginName();
 void cycleTopMargin(int step);
+// The terminal's 16 ANSI colours: tuned to the theme (dark or light) for
+// contrast, or libvterm's standard ones (see term::Colors).
+bool termColorsTuned();
+std::string termColorsName();
+void cycleTermColors(int step);
+bool themeIsLight();
 // Listen for builds sent with nxlink while padshell runs (see netload.h).
 bool nxlinkListen();
 void setNxlinkListen(bool on);

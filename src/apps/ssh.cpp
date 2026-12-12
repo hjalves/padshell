@@ -148,6 +148,11 @@ void SshApp::disconnect() {
 
 void SshApp::update(const Gamepad& pad, Shell& shell) {
     held_ = pad.held;
+    // The ANSI colours follow the setting and the theme.
+    const term::Colors colors = !skins::termColorsTuned() ? term::Colors::Standard
+                                : skins::themeIsLight()   ? term::Colors::TunedLight
+                                                          : term::Colors::TunedDark;
+    if (colors != term_.colors()) term_.setColors(colors);
     // Follow the size the skin found room for.
     if (layout_.cols > 0 && (layout_.cols != term_.cols() || layout_.rows != term_.rows())) {
         term_.resize(layout_.rows, layout_.cols);

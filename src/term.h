@@ -22,6 +22,17 @@ struct Cell {
     bool bold = false, underline = false, reverse = false;
 };
 
+// The 16 ANSI colours (0-7, then their bright versions 8-15) programs pick
+// by number: what "blue" looks like is up to the terminal.
+enum class Colors {
+    Standard,    // libvterm's own: pure colours, e.g. blue (0, 0, 224)
+    TunedDark,   // readable on a near-black background; bold is bright
+    TunedLight,  // readable on a near-white background; bold is bright
+};
+
+// One of the 16 colours of a set, e.g. ansiColor(Colors::TunedDark, 4): blue.
+Color ansiColor(Colors c, int index);
+
 // Keys besides text; modifiers go in `ctrl`.
 enum class Key { Enter, Tab, Backspace, Escape, Up, Down, Left, Right, Home, End, PageUp, PageDown, Delete };
 
@@ -33,6 +44,9 @@ public:
     Terminal& operator=(const Terminal&) = delete;
 
     void resize(int rows, int cols);
+    // Sets the ANSI colours; the screen's cells take them at once.
+    void setColors(Colors c);
+    Colors colors() const { return colors_; }
     int rows() const { return rows_; }
     int cols() const { return cols_; }
 
@@ -60,6 +74,7 @@ private:
     int rows_, cols_;
     int curRow_ = 0, curCol_ = 0;
     bool curVisible_ = true;
+    Colors colors_ = Colors::Standard;
     std::string title_, titleBuild_, out_;
 };
 

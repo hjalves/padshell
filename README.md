@@ -37,18 +37,19 @@ keep their hints. It isn't saved: padshell always starts without it.
 
 ## Settings
 
-Press − and choose *settings*, then one of its three pages. **Appearance**
+Press − and choose *settings*, then one of its pages. **Appearance**
 has the **skin**, the colour **theme**, the **font**, the moving
 **background** and the two **margins**; **input** has the **buttons** layout, the **letters**
 layout and the **commit delay**. Each is independent of the others.
 **System** has the **nxlink listener** and shows the screen's current
 **resolution** (the real output in pixels, such as 1280 × 720 handheld or
-1920 × 1080 docked) and the **version**.
+1920 × 1080 docked) and the **version**. After those come the apps' own
+settings: **terminal** has the terminal's **colours**.
 Highlight one and press A, or D-pad left/right, to change it while the menu
 stays open as a preview; B goes back a page. They are saved in
 `settings.ini` in padshell's data folder (`skin=flat`, `theme=sunset`, `font=space-mono`,
 `background=grid`, `buttons=auto`, `letters=abc`, `commit=1000`,
-`side_margin=64`, `top_margin=42`; an older `starfield=on` still loads as
+`side_margin=64`, `top_margin=42`, `term_colors=tuned`; an older `starfield=on` still loads as
 the starfield and `skin=layout` as flat).
 
 **Buttons** picks where confirm (A) and back (B) are and which labels the
@@ -66,6 +67,13 @@ them or just for a narrower page. **Side margins** are 32, 48, 64 (default),
 96 or 128 px. **Top & bottom margins** place the top bar 26, 42 (default),
 58, 74 or 90 px from the top, and the button hints as far up from the
 bottom; the text editor and the tutor show fewer lines when that leaves less room.
+
+**Terminal → colours** are the 16 ANSI colours the terminal shows for programs
+that ask for them (`ls` folders, prompts). *tuned* (default) lifts the dark
+ones, the blue especially, to read at 4.5:1 or better on every theme, with a
+darker set for the light *day* theme, and shows bold text in the bright
+colours. *standard* is libvterm's own palette, as in a classic xterm. Colours
+a program gives as RGB are shown as given.
 
 The backgrounds (*none*, *starfield*, *constellations*,
 *fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *orbits* and
