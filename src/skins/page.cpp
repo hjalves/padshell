@@ -283,6 +283,10 @@ void pageView(Gfx& g, Rect r, const BrowserView& v, const Palette& P, const Page
 std::vector<Hint> hints(const EditorView& v, const Palette& p) {
     std::vector<Hint> out;
     const bool commands = v.mode() == MultiTap::Mode::Commands;
+    if (commands && v.commands) {
+        for (const auto& [b, label] : *v.commands) out.push_back({b, label, buttonColor(b, p), (v.held & b) != 0});
+        return out;
+    }
     for (int i = 0; i < 8; ++i) {
         const Btn b = specOrder()[i];
         std::string label;

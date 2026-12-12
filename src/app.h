@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "gfx.h"
+#include "help.h"
 #include "pad.h"
 
 class Shell;
@@ -21,4 +22,6 @@ public:
     virtual void update(const Gamepad& pad, Shell& shell) = 0;
     // Draw into `area`, normally by handing a view of the app to the skin.
     virtual void render(Gfx& g, Rect area) = 0;
+    // The app's controls, for the help screen its menu opens (Shell::showHelp).
+    virtual Help help() const { return {}; }
 };

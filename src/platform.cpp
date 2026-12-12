@@ -358,7 +358,7 @@ void samplePad(uint32_t& held, float& lx, float& ly, float& rx, float& ry) {
     const KMap kmap[] = {
         {SDL_SCANCODE_I, North}, {SDL_SCANCODE_L, East}, {SDL_SCANCODE_K, South}, {SDL_SCANCODE_J, West},
         {SDL_SCANCODE_Q, L}, {SDL_SCANCODE_E, R}, {SDL_SCANCODE_Z, ZL}, {SDL_SCANCODE_C, ZR},
-        {SDL_SCANCODE_RETURN, Plus}, {SDL_SCANCODE_TAB, Minus},
+        {SDL_SCANCODE_RETURN, Plus}, {SDL_SCANCODE_TAB, Minus}, {SDL_SCANCODE_F, LStick},
         {SDL_SCANCODE_UP, DUp}, {SDL_SCANCODE_DOWN, DDown},
         {SDL_SCANCODE_LEFT, DLeft}, {SDL_SCANCODE_RIGHT, DRight},
     };

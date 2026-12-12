@@ -94,12 +94,12 @@ void TutorApp::startLesson(int index, uint32_t ms) {
     hint_ = false;
 }
 
-void TutorApp::update(const Gamepad& pad, Shell&) {
+void TutorApp::update(const Gamepad& pad, Shell& shell) {
     now_ = pad.ms;
     held_ = pad.held;
     syncLayout(pad.ms);
     if (screen_ == Screen::Menu) {
-        updateMenu(pad);
+        updateMenu(pad, shell);
         return;
     }
     if (pad.hit(Plus)) {
@@ -145,7 +145,7 @@ void TutorApp::updateResults(const Gamepad& pad) {
 // The tutor menu: "lessons", which opens the list of lessons, "falling
 // words", the game, and the hints setting, which A (or left/right) switches
 // in place. B in the lessons goes back to the tutor menu; + closes either.
-void TutorApp::updateMenu(const Gamepad& pad) {
+void TutorApp::updateMenu(const Gamepad& pad, Shell& shell) {
     if (pad.hit(Plus) || (pad.hit(backBtn()) && !lessonsMenu_)) {
         screen_ = beforeMenu_;
         return;
@@ -155,7 +155,7 @@ void TutorApp::updateMenu(const Gamepad& pad) {
         menuSel_ = 0;
         return;
     }
-    const int n = lessonsMenu_ ? (int)lessons_.size() : 3;
+    const int n = lessonsMenu_ ? (int)lessons_.size() : 4;
     if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
     if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
     if (lessonsMenu_) {
@@ -171,6 +171,9 @@ void TutorApp::updateMenu(const Gamepad& pad) {
         hints_ = !hints_;
         hint_ = false;
         saveProgress();
+    } else if (menuSel_ == 3 && pad.hit(confirmBtn())) {
+        screen_ = beforeMenu_;
+        shell.showHelp();
     }
 }
 
@@ -253,5 +256,26 @@ void TutorApp::render(Gfx& g, Rect area) {
     items.push_back("lessons: " + std::to_string(lesson_ + 1) + " of " + std::to_string(lessons_.size()));
     items.push_back(fallBest_ ? "falling words  (best " + std::to_string(fallBest_) + ")" : "falling words");
     items.push_back(std::string("hints: ") + (hints_ ? "on" : "off"));
+    items.push_back("help");
     skin.menu(g, "tutor", items, menuSel_);
+}
+
+Help TutorApp::help() const {
+    return {
+        {"Lessons",
+         {
+             {{}, {}, "Type the text shown. Each lesson adds a few letters; pass it with 95% accuracy. After "
+                      "a pause, a hint shows the button for the next letter (hints can be turned off in the menu)."},
+             {{}, {confirmBtn()}, "on the results: the next lesson after a pass, or try again"},
+             {{}, {backBtn()}, "on the results: the other choice"},
+             {{}, {Plus}, "menu: lessons, falling words, hints, help"},
+         }},
+        {"Falling words",
+         {
+             {{}, {}, "Type the words before they reach the bottom, with the letters learned so far."},
+             {{}, {confirmBtn()}, "when it's over: play again"},
+             {{}, {backBtn()}, "when it's over: back to the lesson"},
+         }},
+        help::typing(),
+    };
 }

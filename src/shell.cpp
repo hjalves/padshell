@@ -1,6 +1,7 @@
 #include "shell.h"
 
 #include <algorithm>
+#include <cmath>
 #include <ctime>
 
 #include "platform.h"
@@ -92,6 +93,30 @@ std::vector<std::string> Shell::launcherItems() const {
     return items;
 }
 
+void Shell::showHelp() {
+    if (current_ < 0) return;
+    helpContent_ = apps_[current_]->help();
+    helpContent_.push_back(help::everywhere());
+    helpScroll_ = 0;
+    help_ = true;
+}
+
+// The help: the D-pad (or a stick) scrolls, B or + closes it.
+void Shell::updateHelp(const Gamepad& pad) {
+    if (pad.hit(backBtn()) || pad.hit(Plus) || pad.hit(confirmBtn())) {
+        help_ = false;
+        return;
+    }
+    const float page = std::max(60, helpLayout_.visible - 60);
+    if (pad.rep(DDown)) helpScroll_ += 80;
+    if (pad.rep(DUp)) helpScroll_ -= 80;
+    if (pad.rep(DRight)) helpScroll_ += page;
+    if (pad.rep(DLeft)) helpScroll_ -= page;
+    const float stick = std::fabs(pad.ly) > std::fabs(pad.ry) ? pad.ly : pad.ry;
+    if (std::fabs(stick) > 0.2f) helpScroll_ += stick * 18;
+    helpScroll_ = std::clamp(helpScroll_, 0.0f, (float)std::max(0, helpLayout_.height - helpLayout_.visible));
+}
+
 void Shell::update(const Gamepad& pad) {
     pad_ = pad;
     if (!listenerSynced_) {
@@ -101,6 +126,7 @@ void Shell::update(const Gamepad& pad) {
     pollListener();
     if (!running_) return;
     if (pad.hit(Minus)) {
+        help_ = false;
         launcher_ = !launcher_;
         page_ = Page::Apps;
         sel_ = std::max(current_, 0);
@@ -111,6 +137,7 @@ void Shell::update(const Gamepad& pad) {
         toast(focus_ ? "focus mode \xC2\xB7 click the left stick to leave" : "focus mode off");
         return;
     }
+    if (!launcher_ && help_) return updateHelp(pad);
     if (!launcher_) {
         if (current_ >= 0) apps_[current_]->update(pad, *this);
         else if (pad.hit(confirmBtn())) launcher_ = true;  // home: A opens the launcher too
@@ -201,7 +228,14 @@ void Shell::render(Gfx& g) {
     if (!platform::battery(v.battery, v.charging)) v.battery = -1;
 
     Rect area = skin.frame(g, v);
-    if (current_ >= 0) {
+    if (current_ >= 0 && help_) {
+        HelpView hv;
+        hv.title = apps_[current_]->heading();
+        hv.help = &helpContent_;
+        hv.scroll = (int)helpScroll_;
+        hv.layout = &helpLayout_;
+        skin.help(g, area, hv);
+    } else if (current_ >= 0) {
         apps_[current_]->render(g, area);
     } else {
         HomeView home;

@@ -4,7 +4,7 @@
 #include "../skin.h"
 
 namespace {
-const std::vector<std::string> kMenuItems = {"save", "quit padshell"};
+const std::vector<std::string> kMenuItems = {"save", "help", "quit padshell"};
 }
 
 EditorApp::EditorApp(std::string path) : path_(std::move(path)) {
@@ -83,7 +83,8 @@ void EditorApp::updateMenu(const Gamepad& pad, Shell& shell) {
     menu_ = false;
     switch (menuSel_) {
         case 0: save(&shell); break;
-        case 1: shell.quit(); break;
+        case 1: shell.showHelp(); break;
+        case 2: shell.quit(); break;
     }
 }
 
@@ -98,4 +99,24 @@ void EditorApp::render(Gfx& g, Rect area) {
     Skin& skin = skins::current();
     skin.editor(g, area, v);
     if (menu_) skin.menu(g, "editor", kMenuItems, menuSel_);
+}
+
+Help EditorApp::help() const {
+    return {
+        {"Notes",
+         {
+             {{}, {}, "A text file you type into with the buttons. It's saved when you switch apps, or with save "
+                      "in the menu."},
+             {{}, {Plus}, "menu: save, help, quit padshell"},
+         }},
+        help::typing(),
+        {"Editing (hold " + std::string(btnLabel(ZR)) + ")",
+         {
+             {{ZR}, {confirmBtn()}, "new line"},
+             {{ZR}, {backBtn()}, "backspace (repeats while held)"},
+             {{ZR}, {West}, "undo"},
+             {{ZR}, {North}, "redo"},
+             {{ZR}, {DLeft, DUp, DDown, DRight}, "move the cursor"},
+         }},
+    };
 }

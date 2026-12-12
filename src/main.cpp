@@ -8,6 +8,7 @@
 #include "apps/browser.h"
 #include "apps/editor.h"
 #include "apps/radio.h"
+#include "apps/ssh.h"
 #include "apps/tutor.h"
 #include "gfx.h"
 #include "pad.h"
@@ -39,6 +40,17 @@ int main(int argc, char** argv) {
     }
     // Draw in 1280x720 coordinates regardless of the real window size.
     SDL_RenderSetLogicalSize(ren, Gfx::W, Gfx::H);
+    {
+        SDL_RendererInfo info;
+        if (SDL_GetRendererInfo(ren, &info) == 0)
+            SDL_Log("renderer %s%s", info.name, info.flags & SDL_RENDERER_PRESENTVSYNC ? " (vsync)" : "");
+    }
+    // PADSHELL_FPS=1: log frame rate and where frame time goes every 2 s.
+    const bool logFps = SDL_getenv("PADSHELL_FPS") != nullptr;
+    const double tickMs = 1000.0 / (double)SDL_GetPerformanceFrequency();
+    uint64_t fpsStart = SDL_GetPerformanceCounter(), tUpdate = 0, tRender = 0, tPresent = 0, tWorst = 0;
+    int frames = 0;
+    [[maybe_unused]] bool shot = false;
 
     skins::loadSettings(platform::dataDir() + "settings.ini");
     Shell shell;
@@ -47,6 +59,7 @@ int main(int argc, char** argv) {
     shell.add(std::make_unique<BrowserApp>(platform::dataDir()));
     shell.add(std::make_unique<EditorApp>(platform::dataDir() + "notes.txt"));
     shell.add(std::make_unique<RadioApp>());
+    shell.add(std::make_unique<SshApp>(platform::dataDir()));
     shell.add(std::make_unique<TutorApp>(platform::dataDir(), platform::assetPath("tutor/words.txt")));
 
     PadTracker tracker;
@@ -61,6 +74,7 @@ int main(int argc, char** argv) {
 #ifndef __SWITCH__
                 case SDL_KEYDOWN:
                     if (e.key.keysym.sym == SDLK_ESCAPE) shell.quit();
+                    if (e.key.keysym.sym == SDLK_F12 && logFps) shot = true;
                     if (e.key.keysym.sym == SDLK_F11 && !e.key.repeat) {
                         // Borderless fullscreen at the desktop resolution; the
                         // logical size keeps the 1280x720 layout letterboxed.
@@ -73,6 +87,7 @@ int main(int argc, char** argv) {
         }
         if (!shell.running()) break;
 
+        const uint64_t t0 = SDL_GetPerformanceCounter();
         uint32_t held;
         float lx, ly, rx, ry;
         platform::samplePad(held, lx, ly, rx, ry);
@@ -95,9 +110,44 @@ int main(int argc, char** argv) {
 #endif
         }
 
+        const uint64_t t1 = SDL_GetPerformanceCounter();
         shell.render(gfx);
         platform::logMemory();
+        const uint64_t t2 = SDL_GetPerformanceCounter();
+#ifndef __SWITCH__
+        if (shot) {  // F12 with PADSHELL_FPS: the frame to padshell-shot.bmp
+            shot = false;
+            int sw = 0, sh = 0;
+            SDL_GetRendererOutputSize(ren, &sw, &sh);
+            if (SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, sw, sh, 32, SDL_PIXELFORMAT_ARGB8888)) {
+                SDL_Rect vp;
+                SDL_RenderGetViewport(ren, &vp);
+                SDL_RenderSetViewport(ren, nullptr);
+                SDL_RenderSetLogicalSize(ren, 0, 0);
+                if (SDL_RenderReadPixels(ren, nullptr, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch) == 0)
+                    SDL_SaveBMP(s, "padshell-shot.bmp");
+                SDL_RenderSetLogicalSize(ren, Gfx::W, Gfx::H);
+                SDL_FreeSurface(s);
+            }
+        }
+#endif
         SDL_RenderPresent(ren);
+        if (logFps) {
+            const uint64_t t3 = SDL_GetPerformanceCounter();
+            tUpdate += t1 - t0;
+            tRender += t2 - t1;
+            tPresent += t3 - t2;
+            tWorst = std::max(tWorst, t2 - t0);
+            ++frames;
+            if ((t3 - fpsStart) * tickMs >= 2000) {
+                SDL_Log("fps %.1f  update %.1f ms  render %.1f ms  present %.1f ms  worst update+render %.1f ms",
+                        frames * 1000.0 / ((t3 - fpsStart) * tickMs), tUpdate * tickMs / frames,
+                        tRender * tickMs / frames, tPresent * tickMs / frames, tWorst * tickMs);
+                fpsStart = t3;
+                frames = 0;
+                tUpdate = tRender = tPresent = tWorst = 0;
+            }
+        }
     }
 
     // Teardown order matters: everything SDL owns is released before

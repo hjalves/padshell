@@ -29,6 +29,9 @@
 #include "../src/pad.h"
 #include "../src/qr.h"
 #include "../src/radio.h"
+#include "../src/ssh/connections.h"
+#include "../src/ssh/session.h"
+#include "../src/term.h"
 #include "../src/textbuffer.h"
 #include "../src/tutor.h"
 #include "../src/textinput.h"
@@ -673,6 +676,15 @@ static void testUrl() {
     CHECK(Url::parse("about:home").scheme == "about" && Url::parse("about:home").path == "home");
     CHECK(!Url::parse("no scheme here").valid());
     CHECK(gem::percentEncode("a b/ç?") == "a%20b%2F%C3%A7%3F");
+
+    // ZR + Y: one level up, then home.
+    CHECK(gem::parentUrl("gemini://h/a/b.gmi") == "gemini://h/a/");
+    CHECK(gem::parentUrl("gemini://h/a/") == "gemini://h/");
+    CHECK(gem::parentUrl("gemini://h:1966/a") == "gemini://h:1966/");
+    CHECK(gem::parentUrl("gemini://h/") == "about:home");
+    CHECK(gem::parentUrl("gemini://h") == "about:home");
+    CHECK(gem::parentUrl("gemini://h/search?x") == "gemini://h/search");
+    CHECK(gem::parentUrl("about:home") == "about:home");
 }
 
 static void testGemtext() {
@@ -1134,8 +1146,48 @@ static void testHoldUppercase() {
     MultiTap::setCommitMs(savedCommit);
 }
 
+// SSH: "user@host:port" addresses, and the terminal parsing what a shell sends.
+static void testSsh() {
+    ssh::Target t;
+    CHECK(ssh::Target::parse("dk@rpi.local", t) && t.user == "dk" && t.host == "rpi.local" && t.port == 22);
+    CHECK(ssh::Target::parse(" padtest@localhost:2222 ", t) && t.user == "padtest" && t.port == 2222);
+    CHECK(t.str() == "padtest@localhost:2222");
+    CHECK(ssh::Target::parse("me@[::1]", t) && t.host == "[::1]" && t.port == 22);  // IPv6: no port parsed
+    CHECK(ssh::Target::parse("host", t) && t.user.empty() && t.str() == "host");
+    CHECK(!ssh::Target::parse("dk@", t));
+    CHECK(!ssh::Target::parse("dk@host:0", t));
+
+    // Saved connections: a round trip, and what a hand-edited file may hold.
+    std::vector<ssh::Connection> cs(2);
+    cs[0].name = "pi", cs[0].host = "rpi.local", cs[0].user = "dk", cs[0].password = " sp ace=d ";
+    cs[1].name = "box", cs[1].host = "10.0.0.2", cs[1].user = "me", cs[1].port = 2222;
+    auto back = ssh::parseConnections(ssh::formatConnections(cs));
+    CHECK(back.size() == 2 && back[0].name == "pi" && back[0].password == " sp ace=d " && back[0].port == 22);
+    CHECK(back[1].port == 2222 && back[1].password.empty() && back[1].where() == "me@10.0.0.2:2222");
+    back = ssh::parseConnections("# hi\r\n[a]\r\nhost = h\r\nport=99999\r\nuser= u \r\n[no host]\nuser=x\n");
+    CHECK(back.size() == 1 && back[0].host == "h" && back[0].user == "u" && back[0].port == 22);
+
+    term::Terminal term(5, 20);
+    term.feed("ab\x1b[31mc\x1b[0m\r\n\x1b[1mbold");
+    CHECK(term.cell(0, 0).ch == 'a' && term.cell(0, 0).defaultFg);
+    CHECK(term.cell(0, 2).ch == 'c' && !term.cell(0, 2).defaultFg && term.cell(0, 2).fg.r > 100);
+    CHECK(term.cell(1, 0).ch == 'b' && term.cell(1, 0).bold);
+    CHECK(term.cursorRow() == 1 && term.cursorCol() == 4);
+    term.feed("\x1b[2J\x1b[H");  // clear, home
+    CHECK(term.cell(1, 0).ch == 0 && term.cursorRow() == 0);
+    term.feed("\xc3\xa7\xe4\xb8\xad");  // ç, then a wide character
+    CHECK(term.cell(0, 0).ch == 0xE7 && term.cell(0, 1).ch == 0x4E2D && term.cell(0, 1).width == 2);
+    // Keys become the bytes a terminal sends.
+    term.key(term::Key::Up);
+    term.text('c', true);
+    CHECK(term.takeOutput() == "\x1b[A\x03");
+    term.resize(10, 40);
+    CHECK(term.rows() == 10 && term.cols() == 40);
+}
+
 int main() {
     testBuffer();
+    testSsh();
     testTracker();
     testMultiTap();
     testHoldUppercase();

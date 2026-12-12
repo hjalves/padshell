@@ -311,6 +311,20 @@ inline int cycle(Gfx& g, int x, int y, int cell, const EditorView& v, const Pale
 inline int groupsLine(Gfx& g, int x, int y, int size, Font& f, const EditorView& v, const Palette& p) {
     const int x0 = x;
     const bool commands = v.mode() == MultiTap::Mode::Commands;
+    if (commands && v.commands) {  // the app's own chords
+        for (const auto& [b, label] : *v.commands) {
+            const Color bc = buttonColor(b, p);
+            const bool held = v.held & b;
+            badge(g, x, y, size, b, held ? p.text : bc, held ? p.bg : p.dark, p.bold);
+            if (label.empty()) {
+                x += size + size / 8;
+                continue;
+            }
+            x += size + size / 4;
+            x += g.draw(f, x, y + (size - f.lineH()) / 2, label, isDpad(b) ? p.text : ink(bc, p)) + size * 2 / 3;
+        }
+        return x - x0;
+    }
     for (int i = 0; i < 8; ++i) {
         const Btn b = specOrder()[i];
         std::string label;

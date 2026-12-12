@@ -12,6 +12,7 @@
 
 #include "app.h"
 #include "netload.h"
+#include "skin.h"
 
 class Shell {
 public:
@@ -23,12 +24,15 @@ public:
     bool running() const { return running_; }
     // Short message shown by the skin for a few seconds.
     void toast(std::string msg);
+    // Shows the app in front's help (App::help) until B closes it.
+    void showHelp();
 
 private:
     std::vector<std::string> launcherItems() const;
     void switchTo(int index);
     void syncListener();  // starts or stops the nxlink listener to match the setting
     void pollListener();
+    void updateHelp(const Gamepad& pad);
 
     std::vector<std::unique_ptr<App>> apps_;
     int current_ = -1;  // the app in front; -1 for none (the home screen, at launch)
@@ -45,6 +49,10 @@ private:
     bool listenerSynced_ = false;
     std::string address_;  // where nxlink can reach us, shown in the settings
     int outW_ = 0, outH_ = 0;  // real output size in pixels, shown in the settings
+    bool help_ = false;
+    Help helpContent_;
+    float helpScroll_ = 0;
+    HelpLayout helpLayout_;
     std::string toast_;
     uint32_t toastUntil_ = 0;
 };

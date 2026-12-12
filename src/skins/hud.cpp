@@ -163,6 +163,21 @@ public:
         if (!v.game->over()) status(g, v.input);
     }
 
+    void help(Gfx& g, Rect, const HelpView& v) override {
+        P = palette();
+        const Rect pr = panelRect();
+        panel(g, pr, "MANUAL");
+        helpScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, focus_ ? -1 : statusY(), v, P);
+    }
+
+    void terminal(Gfx& g, Rect, const TermView& v) override {
+        P = palette();
+        const Rect pr = panelRect();
+        panel(g, pr, "UPLINK");
+        termScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, v, P);
+        status(g, v.input);
+    }
+
     void tutor(Gfx& g, Rect, const TutorView& v) override {
         P = palette();
         if (!focus_ && toast_.empty()) {
@@ -492,7 +507,9 @@ private:
 
     // The status row: the pending character's cycle, or the hints; the mode
     // tags on the right; the commit gauge under it.
+    // In focus mode only the commit timer, unless ZL or ZR is held.
     void status(Gfx& g, const EditorView& v) {
+        if (focus_ && !(v.held & (ZL | ZR))) return gauge(g, timerY(), timerLeft(v), buttonColor(pendingButton(v), P));
         const int y = statusY(), s = 30;
         int right = Gfx::W - mx();
         const char* mode = modeName(v.mode(), false);
@@ -575,18 +592,15 @@ private:
         const int y = statusY(), s = 30;
         Font& f = g.font(P.bold, 17);
         int x = mx();
-        auto hint = [&](std::initializer_list<Btn> bs, const char* what) {
+        for (const auto& [bs, what] : v.hints) {
             for (Btn b : bs) {
                 const bool held = v.held & b;
                 x += chip(g, x, y, s, b, held ? P.text : buttonColor(b, P), held ? P.bg : P.dark) + 4;
             }
-            x += 6 + g.draw(f, x + 6, y + (s - f.lineH()) / 2, what, P.text) + 24;
-        };
-        hint({DUp, DDown}, "LINKS");
-        hint({confirmBtn()}, "OPEN");
-        hint({backBtn()}, v.loading ? "STOP" : "BACK");
-        hint({West}, "ADDRESS");
-        hint({North}, "HOME");
+            std::string up = what;
+            for (char& c : up) c = (char)std::toupper((unsigned char)c);
+            x += 6 + g.draw(f, x + 6, y + (s - f.lineH()) / 2, up, P.text) + 24;
+        }
         tagBox(g, Gfx::W - mx(), y, s, "+ MENU", P.text, false);
         loadingGauge(g, v);
     }

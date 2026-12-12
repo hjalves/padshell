@@ -24,6 +24,7 @@ public:
     std::string heading() const override { return "gemini"; }
     void update(const Gamepad& pad, Shell& shell) override;
     void render(Gfx& g, Rect area) override;
+    Help help() const override;
 
 private:
     struct Page {
@@ -51,6 +52,9 @@ private:
     void trimImages();
     void reloadIfDropped();
     void openSelected();
+    void updateButtons(const Gamepad& pad);
+    void updateChord(const Gamepad& pad, Shell& shell);
+    void jumpTo(bool end);
 
     // Page interaction.
     void moveSelection(int dir);

@@ -119,12 +119,6 @@ std::string BrowserApp::homePage() const {
     std::string s = "# padshell gemini\n\n## Bookmarks\n";
     if (bookmarks_.empty()) s += "No bookmarks yet. Press + on a page to add one.\n";
     for (auto& [url, title] : bookmarks_) s += "=> " + url + " " + title + "\n";
-    s += "\n## Controls\n";
-    s += std::string("* D-pad up/down: move between links; ") + btnLabel(confirmBtn()) + ": open; " + btnLabel(backBtn()) + ": back\n";
-    s += "* Sticks: scroll. D-pad left/right: page up/down. L/R: back/forward\n";
-    s += std::string("* ") + btnLabel(West) + ": go to an address. " + btnLabel(North) + ": home (this page)\n";
-    s += "* +: menu (bookmark, reload, address). -: switch apps\n";
-    s += std::string("* When typing: multi-tap as in notes; + sends, ") + btnLabel(ZR) + " + + cancels\n";
     return s;
 }
 
@@ -429,6 +423,7 @@ std::vector<std::string> BrowserApp::menuItems() const {
     if (page_.url.rfind("gemini://", 0) == 0) items.push_back("reload");
     if (page_.url.rfind("gemini://", 0) == 0) items.push_back("identity");
     if (!certHostPort_.empty()) items.push_back("trust new certificate");
+    items.push_back("help");
     return items;
 }
 
@@ -622,15 +617,14 @@ void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
     else if (choice == "bookmark this page" || choice == "remove this bookmark") toggleBookmark(shell);
     else if (choice == "rename this bookmark") startRename();
     else if (choice == "bookmarks") navigate("about:home");
+    else if (choice == "help") shell.showHelp();
     else if (choice == "go to address") {
         mode_ = Mode::Address;
         prompt_ = "Go to address:";
         sensitive_ = false;
         input_.set(page_.url.rfind("gemini://", 0) == 0 ? page_.url : "gemini://");
     } else if (choice == "reload") {
-        pushOnLoad_ = false;
-        redirects_ = 0;
-        startFetch(gem::Url::parse(page_.url));
+        reloadPage();
     } else if (choice == "trust new certificate") {
         gem::trustCertificate(knownHosts_, certHostPort_, certFingerprint_);
         shell.toast("certificate trusted");
@@ -674,6 +668,22 @@ void BrowserApp::update(const Gamepad& pad, Shell& shell) {
         openMenu(Menu::Page);
         return;
     }
+    if (pad.down(ZR)) {
+        updateChord(pad, shell);
+    } else {
+        updateButtons(pad);
+    }
+
+    // Analog scrolling: speed grows with how far the stick is pushed.
+    const float stick = std::fabs(pad.ly) > std::fabs(pad.ry) ? pad.ly : pad.ry;
+    const float dead = 0.2f;
+    if (std::fabs(stick) > dead) {
+        const float k = (std::fabs(stick) - dead) / (1 - dead);
+        scrollBy((stick > 0 ? 1 : -1) * k * k * 40.0f * dt);
+    }
+}
+
+void BrowserApp::updateButtons(const Gamepad& pad) {
     if (pad.hit(backBtn())) {
         if (fetcher_.busy()) fetcher_.cancel();
         else back();
@@ -687,25 +697,53 @@ void BrowserApp::update(const Gamepad& pad, Shell& shell) {
         sensitive_ = false;
         input_.set(page_.url.rfind("gemini://", 0) == 0 ? page_.url : "gemini://");
     }
-    if (pad.hit(North)) navigate("about:home");
+    if (pad.hit(North)) reloadPage();
     if (pad.rep(DDown)) moveSelection(1);
     if (pad.rep(DUp)) moveSelection(-1);
     if (pad.rep(DRight)) scrollBy((float)std::max(1, layout_.visible - 1));
     if (pad.rep(DLeft)) scrollBy((float)-std::max(1, layout_.visible - 1));
-
-    // Analog scrolling: speed grows with how far the stick is pushed.
-    const float stick = std::fabs(pad.ly) > std::fabs(pad.ry) ? pad.ly : pad.ry;
-    const float dead = 0.2f;
-    if (std::fabs(stick) > dead) {
-        const float k = (std::fabs(stick) - dead) / (1 - dead);
-        scrollBy((stick > 0 ? 1 : -1) * k * k * 40.0f * dt);
-    }
 }
+
+// ZR chords on a page: D-pad up/down to the top or bottom, B home, Y up a
+// level, X bookmark (Nintendo labels).
+void BrowserApp::updateChord(const Gamepad& pad, Shell& shell) {
+    if (pad.hit(DUp)) jumpTo(false);
+    if (pad.hit(DDown)) jumpTo(true);
+    if (pad.hit(backBtn())) navigate("about:home");
+    const bool gemini = page_.url.rfind("gemini://", 0) == 0;
+    if (gemini && pad.hit(West)) navigate(gem::parentUrl(page_.url));
+    if (gemini && pad.hit(North)) toggleBookmark(shell);
+}
+
+// The top or bottom of the page, selecting the first or last link there.
+void BrowserApp::jumpTo(bool end) {
+    page_.scroll = end ? 1e9f : 0;
+    scrollBy(0);
+    const auto& links = layout_.links;
+    const float top = page_.scroll, bottom = page_.scroll + layout_.visible;
+    page_.selected = -1;
+    for (int i = 0; i < (int)links.size(); ++i)
+        if (links[i].second >= top && links[i].first < bottom && (page_.selected < 0 || end)) page_.selected = i;
+    if (page_.selected < 0 && !links.empty()) page_.selected = end ? (int)links.size() - 1 : 0;
+}
+
 
 void BrowserApp::render(Gfx& g, Rect area) {
     BrowserView v;
     v.url = mode_ == Mode::Input ? inputUrl_ : (fetcher_.busy() ? loadingUrl_ : page_.url);
     v.loading = fetcher_.busy();
+    const bool gemini = page_.url.rfind("gemini://", 0) == 0;
+    if (mode_ == Mode::Page && (held_ & ZR)) {
+        v.hints = {{{ZR}, "+"}, {{DUp, DDown}, "top/bottom"}, {{backBtn()}, "home"}};
+        if (gemini) {
+            v.hints.push_back({{West}, "up a level"});
+            v.hints.push_back({{North}, bookmarked(page_.url) ? "unbookmark" : "bookmark"});
+        }
+    } else {
+        v.hints = {{{DUp, DDown}, "links"}, {{confirmBtn()}, "open"}, {{backBtn()}, v.loading ? "stop" : "back"},
+                   {{West}, "address"}};
+        if (gemini) v.hints.push_back({{North}, "reload"});
+    }
     if (v.loading) {
         int secs = (int)((SDL_GetTicks() - loadStart_) / 1000);
         v.status = "loading" + std::string(secs > 0 ? " " + std::to_string(secs) + "s" : "") + "\xE2\x80\xA6";
@@ -752,4 +790,45 @@ void BrowserApp::render(Gfx& g, Rect area) {
     } else if (menu_ != Menu::None) {
         skin.menu(g, "gemini", menuItems(), menuSel_);
     }
+}
+
+Help BrowserApp::help() const {
+    const std::string zr = btnLabel(ZR);
+    return {
+        {"Pages",
+         {
+             {{}, {DUp, DDown}, "select the previous or next link"},
+             {{}, {DLeft, DRight}, "a page up or down"},
+             {{}, {}, "Either stick scrolls smoothly, faster the further it's pushed."},
+             {{}, {confirmBtn()}, "open the selected link"},
+             {{}, {backBtn()}, "back (or stop, while a page loads)"},
+             {{}, {L, R}, "back, forward"},
+             {{}, {West}, "type an address"},
+             {{}, {North}, "reload"},
+             {{}, {Plus}, "menu: bookmarks, bookmark this page, address, reload, identity, help"},
+         }},
+        {"With " + zr + " held",
+         {
+             {{ZR}, {DUp, DDown}, "top or bottom of the page"},
+             {{ZR}, {backBtn()}, "home: your bookmarks"},
+             {{ZR}, {West}, "up a level on the site"},
+             {{ZR}, {North}, "bookmark this page, or remove the bookmark"},
+         }},
+        {"Addresses, searches and other text",
+         {
+             {{}, {Plus}, "send"},
+             {{ZR}, {Plus}, "cancel (as does " + zr + " + " + btnLabel(backBtn()) + " on an empty field)"},
+             {{ZR}, {confirmBtn()}, "send, or a new line where the site takes several"},
+             {{ZR}, {backBtn()}, "backspace"},
+             {{ZR}, {West, North}, "undo, redo"},
+         }},
+        help::typing(),
+        {"Identities",
+         {
+             {{}, {}, "Some sites need you to log in with a certificate: identity in the menu makes one, used "
+                      "for that part of the site."},
+             {{}, {West}, "in the identities: rename"},
+             {{}, {North}, "in the identities: delete"},
+         }},
+    };
 }

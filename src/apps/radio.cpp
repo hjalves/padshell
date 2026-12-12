@@ -53,7 +53,33 @@ void RadioApp::play(int index) {
     playing_ = index;
 }
 
-void RadioApp::update(const Gamepad& pad, Shell&) {
+std::vector<std::string> RadioApp::menuItems() const {
+    if (playing_ >= 0) return {"stop", "help"};
+    return {"help"};
+}
+
+void RadioApp::update(const Gamepad& pad, Shell& shell) {
+    if (menu_) {
+        const auto items = menuItems();
+        const int m = (int)items.size();
+        if (pad.hit(Plus) || pad.hit(backBtn())) menu_ = false;
+        if (pad.rep(DUp)) menuSel_ = (menuSel_ + m - 1) % m;
+        if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % m;
+        if (!pad.hit(confirmBtn())) return;
+        menu_ = false;
+        if (items[menuSel_] == "help") {
+            shell.showHelp();
+        } else {
+            player_.stop();
+            playing_ = -1;
+        }
+        return;
+    }
+    if (pad.hit(Plus)) {
+        menu_ = true;
+        menuSel_ = 0;
+        return;
+    }
     const int n = (int)stations_.size();
     if (pad.rep(DUp)) sel_ = (sel_ + n - 1) % n;
     if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
@@ -88,4 +114,16 @@ void RadioApp::render(Gfx& g, Rect area) {
     v.nowPlaying = cleanTitle(st.title);
     v.live = st.state == radio::State::Playing;
     skins::current().radio(g, area, v);
+    if (menu_) skins::current().menu(g, "radio", menuItems(), menuSel_);
+}
+
+Help RadioApp::help() const {
+    return {{"Radio",
+             {
+                 {{}, {}, "Internet radio stations, streamed while you use the other apps."},
+                 {{}, {DUp, DDown}, "choose a station"},
+                 {{}, {confirmBtn()}, "play it (again: stop)"},
+                 {{}, {backBtn()}, "stop"},
+                 {{}, {Plus}, "menu: stop, help"},
+             }}};
 }

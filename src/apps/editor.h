@@ -19,6 +19,7 @@ public:
     void onLeave() override;
     void update(const Gamepad& pad, Shell& shell) override;
     void render(Gfx& g, Rect area) override;
+    Help help() const override;
 
 private:
     void apply(const std::vector<TextEvent>& events);

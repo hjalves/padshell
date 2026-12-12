@@ -170,7 +170,7 @@ LT/RT/LB are ZL/ZR/L.)
 | ZR (hold) | newline, backspace, undo (Y), redo (X); D-pad moves the cursor (red cursor). Backspace, undo and redo auto-repeat |
 | L | toggle uppercase (or hold a letter's button) |
 | R | space (auto-repeats while held) |
-| + | editor menu (save, quit). In menus: A select, B cancel, D-pad up/down move |
+| + | the app's menu (in notes: save, help, quit). Every app's menu has **help**, a page of its controls drawn with the buttons of your controller (D-pad scrolls, B closes). In menus: A select, B cancel, D-pad up/down move |
 | − | app menu |
 | Left stick (click) | focus mode on or off |
 
@@ -240,7 +240,7 @@ line and column. The editor works on
 
 On desktop the keyboard acts as a gamepad, for testing without a controller:
 `I/L/K/J` top/right/bottom/left face button, arrows D-pad, `Q/E` L/R, `Z/C`
-ZL/ZR, `Return` +, `Tab` −, `F11` fullscreen on/off, `Esc` quit. On a
+ZL/ZR, `Return` +, `Tab` −, `F` left stick click (focus mode), `F11` fullscreen on/off, `Esc` quit. On a
 Mac, F11 may be taken by Show Desktop (System Settings › Keyboard ›
 Keyboard Shortcuts › Mission Control); the window's green button also
 goes fullscreen. `tools/xdo_type.py "text"` types a
@@ -304,7 +304,11 @@ the lesson with the same letters.
 | B | Back (stops loading while a page is loading) |
 | L / R | Back / forward |
 | Y | Type an address |
-| X | Home page, with bookmarks |
+| X | Reload the page |
+| ZR + D-pad up/down | Top / bottom of the page |
+| ZR + B | Home page, with bookmarks |
+| ZR + Y | Up a level (`/a/b.gmi` → `/a/` → `/`), then home |
+| ZR + X | Bookmark this page, or remove its bookmark |
 | + | Menu: bookmark this page (rename or remove on the home page), bookmarks, address, reload, identity, trust a changed certificate |
 
 * **Gemtext** is rendered: headings, links (→, with "↗ https" on links to
@@ -374,10 +378,10 @@ prints the response, for testing.
 
 ### Desktop (Linux)
 
-Needs CMake, a C++20 compiler, SDL2, SDL2_ttf and SDL2_image
-(Arch: `pacman -S cmake sdl2-compat sdl2_ttf sdl2_image`). The first configure
+Needs CMake, a C++20 compiler, SDL2, SDL2_ttf, SDL2_image, libmpg123 and libssh2
+(Arch: `pacman -S cmake sdl2-compat sdl2_ttf sdl2_image mpg123 libssh2`). The first configure
 downloads and builds mbedtls 2.28.10, the version the Switch uses
-(distributions now ship 3.x/4.x, whose API differs).
+(distributions now ship 3.x/4.x, whose API differs), and libvterm 0.3.3 for the SSH terminal.
 
 ```sh
 cmake -S . -B build && cmake --build build -j
@@ -395,7 +399,7 @@ compiler from the Xcode Command Line Tools (`xcode-select --install`) and
 the libraries from [Homebrew](https://brew.sh):
 
 ```sh
-brew install cmake ninja pkgconf sdl2-compat sdl2_ttf sdl2_image mpg123
+brew install cmake ninja pkgconf sdl2-compat sdl2_ttf sdl2_image mpg123 libssh2
 cmake -S . -B build -G Ninja && cmake --build build -j
 ctest --test-dir build          # unit tests
 ./build/padshell
@@ -419,7 +423,7 @@ AddressSanitizer and UndefinedBehaviorSanitizer), and the Switch build, whose
 
 ### Switch (.nro)
 
-With devkitPro installed natively (`dkp-pacman -S switch-dev switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-mbedtls`):
+With devkitPro installed natively (`dkp-pacman -S switch-dev switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-mbedtls switch-libssh2 switch-libmpg123`):
 
 ```sh
 /opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-cmake -S . -B build-switch

@@ -152,4 +152,20 @@ std::string percentEncode(std::string_view s) {
     return out;
 }
 
+std::string parentUrl(std::string_view url) {
+    Url u = Url::parse(url);
+    if (u.scheme != "gemini" || u.host.empty()) return "about:home";
+    std::string path = u.path.empty() ? "/" : u.path;
+    if (u.hasQuery) {  // first drop the query, keeping the page
+        u.query.clear();
+        u.hasQuery = false;
+    } else {
+        if (path == "/") return "about:home";
+        if (path.back() == '/') path.pop_back();
+        path.erase(path.rfind('/') + 1);
+    }
+    u.path = path;
+    return u.str();
+}
+
 }  // namespace gem

@@ -127,6 +127,23 @@ public:
         if (!v.game->over()) status(g, v.input);
     }
 
+    void help(Gfx& g, Rect, const HelpView& v) override {
+        P = palette();
+        const Rect b = boxRect();
+        box(g, b, P.surface, 7, shadowAccent());
+        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "help", P.letters, P.dark, 2, 3);
+        helpScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, focus_ ? -1 : statusY(), v, P);
+    }
+
+    void terminal(Gfx& g, Rect, const TermView& v) override {
+        P = palette();
+        const Rect b = boxRect();
+        box(g, b, P.surface, 7, shadowAccent());
+        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "terminal", P.letters, P.dark, 2, 3);
+        termScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
+        status(g, v.input);
+    }
+
     void tutor(Gfx& g, Rect, const TutorView& v) override {
         P = palette();
         const Rect b = boxRect();
@@ -370,7 +387,9 @@ private:
 
     // The status line: the pending character's cycle, or the keys with their
     // groups; the case and mode tags at the right; the timer under them.
+    // In focus mode only the commit timer, unless ZL or ZR is held.
     void status(Gfx& g, const EditorView& v) {
+        if (focus_ && !(v.held & (ZL | ZR))) return timer(g, v);
         const int y = statusY() - 4, s = 34;
         Font& tf = g.font(P.bold, 17);
         int right = Gfx::W - mx();
@@ -424,14 +443,9 @@ private:
     }
 
     void pageStatus(Gfx& g, const BrowserView& v) {
-        keyLine(g,
-                {{{DUp, DDown}, "links"},
-                 {{confirmBtn()}, "open"},
-                 {{backBtn()}, v.loading ? "stop" : "back"},
-                 {{West}, "address"},
-                 {{North}, "home"},
-                 {{Plus}, "menu"}},
-                v.held);
+        auto hs = v.hints;
+        hs.push_back({{Plus}, "menu"});
+        keyLine(g, hs, v.held);
         if (v.loading) loading(g);
         else bar(g, {mx(), timerY() - 4, Gfx::W - 2 * mx(), 12}, 0, P.letters);
     }

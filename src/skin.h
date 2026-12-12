@@ -7,6 +7,7 @@
 
 #include "gemini/gemtext.h"
 #include "gfx.h"
+#include "help.h"
 #include "multitap.h"
 #include "pad.h"
 #include "fall.h"
@@ -31,6 +32,9 @@ struct EditorView {
     const MultiTap* tap = nullptr;
     uint32_t held = 0;                  // buttons currently down
     int cursorLine = 0, cursorCol = 0;  // cursor position (codepoint column)
+    // An app's own ZR chords for the hints, in order (D-pad arrows before
+    // the last one's label get an empty label); null for the editor's.
+    const std::vector<std::pair<Btn, std::string>>* commands = nullptr;
 
     MultiTap::Mode mode() const { return tap->mode(); }
     bool empty() const { return lines->size() == 1 && (*lines)[0].empty(); }
@@ -66,6 +70,9 @@ struct BrowserView {
     std::string url;
     std::string status;  // e.g. "20 text/gemini", "loading..."
     bool loading = false;
+    // The key hints under the page, e.g. {{West}, "address"}; they change
+    // while ZR is held to show its chords.
+    std::vector<std::pair<std::vector<Btn>, std::string>> hints;
     const std::vector<gem::Line>* lines = nullptr;
     const Image* image = nullptr;  // an image page (lines are then empty)
     const qr::Code* qr = nullptr;  // drawn to the right of the lines
@@ -120,6 +127,35 @@ struct FallView {
     EditorView input;      // multi-tap state and held buttons, for the status line
 };
 
+// The SSH app: the terminal's cells, written by the remote shell (or by
+// local prompts), and the multi-tap state for the status line. The skin
+// writes the grid size that fits back into `layout`; the app resizes the
+// terminal (and the remote pseudo-terminal) to it.
+namespace term { class Terminal; }
+struct TermLayout {
+    int cols = 0, rows = 0;
+};
+struct TermView {
+    const term::Terminal* term = nullptr;
+    std::string where;    // e.g. "dk@rpi.local", shown above the terminal
+    std::string status;   // e.g. "connected", "connecting..."
+    bool ctrl = false;    // Ctrl is armed for the next letter
+    EditorView input;     // multi-tap state and held buttons
+    TermLayout* layout = nullptr;
+};
+
+// An app's help, scrolled by the shell: the skin says how tall it is and
+// how much of it shows.
+struct HelpLayout {
+    int height = 0, visible = 0;
+};
+struct HelpView {
+    std::string title;  // e.g. "notes"
+    const Help* help = nullptr;
+    int scroll = 0;     // pixels from the top
+    HelpLayout* layout = nullptr;
+};
+
 // The radio: the station list, which one plays, and what's on.
 struct RadioView {
     struct Station { std::string name, description; };
@@ -144,6 +180,8 @@ public:
     virtual void fall(Gfx&, Rect, const FallView&) {}
     virtual void home(Gfx&, Rect, const HomeView&) {}
     virtual void radio(Gfx&, Rect, const RadioView&) {}
+    virtual void terminal(Gfx&, Rect, const TermView&) {}
+    virtual void help(Gfx&, Rect, const HelpView&) {}
     // A modal list (app launcher, editor menu), drawn over everything.
     // Extra button hints for a menu's status line, after select and cancel.
     using MenuHints = std::vector<std::pair<Btn, std::string>>;

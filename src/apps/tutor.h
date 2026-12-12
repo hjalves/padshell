@@ -22,6 +22,7 @@ public:
     std::string heading() const override { return "tutor"; }
     void update(const Gamepad& pad, Shell& shell) override;
     void render(Gfx& g, Rect area) override;
+    Help help() const override;
 
 private:
     enum class Screen { Typing, Results, Menu, Fall };
@@ -30,7 +31,7 @@ private:
     void startLesson(int index, uint32_t ms);
     void updateTyping(const Gamepad& pad);
     void updateResults(const Gamepad& pad);
-    void updateMenu(const Gamepad& pad);
+    void updateMenu(const Gamepad& pad, Shell& shell);
     void startFall(uint32_t ms);
     void updateFall(const Gamepad& pad);
     int& current();  // lesson in use in the current layout (0-based)

@@ -8,8 +8,8 @@ import subprocess, sys, time
 FACE = {"S": "k", "W": "j", "N": "i", "E": "l", "Dd": "Down", "Dl": "Left", "Du": "Up", "Dr": "Right"}
 LETTERS = [("S", "abc"), ("W", "def"), ("N", "ghi"), ("E", "jkl"),
            ("Dd", "mno"), ("Dl", "pqrs"), ("Du", "tuv"), ("Dr", "wxyz")]
-SYMBOLS = [("S", "123"), ("W", "456"), ("N", "789"), ("E", "0."),
-           ("Dl", "([{<\"'"), ("Dd", ".,?!_:;|"), ("Dr", ")]}>\"'"), ("Du", "-=+*/^~#%@")]
+SYMBOLS = [("S", "123"), ("W", "456"), ("N", "789"), ("E", "0#*+=%$"),
+           ("Dd", ".,?!:;"), ("Dl", "'\"([{<"), ("Du", "-/_@&~\\"), ("Dr", ")]}>|^`")]
 COMMIT_WAIT = 1.15
 
 def xdo(*args):

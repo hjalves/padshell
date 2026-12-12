@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(padshell VERSION 0.0.4 LANGUAGES CXX)
+project(padshell VERSION 0.0.4 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,6 +29,19 @@ if(NINTENDO_SWITCH)
 endif()
 pkg_check_modules(SDL REQUIRED IMPORTED_TARGET sdl2 SDL2_ttf SDL2_image libmpg123)
 find_package(ZLIB REQUIRED)  # nxlink transfers are zlib-compressed
+
+# libvterm, the terminal emulator behind the SSH app (as in Neovim). Its
+# release tarball ships the generated tables, so the C files build as they are.
+include(FetchContent)
+FetchContent_Declare(libvterm
+  URL https://launchpad.net/libvterm/trunk/v0.3/+download/libvterm-0.3.3.tar.gz
+  URL_HASH SHA256=09156f43dd2128bd347cbeebe50d9a571d32c64e0cf18d211197946aff7226e0
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(libvterm)  # no CMakeLists.txt in it: just unpacked
+file(GLOB VTERM_SOURCES ${libvterm_SOURCE_DIR}/src/*.c)
+add_library(vterm STATIC ${VTERM_SOURCES})
+target_include_directories(vterm PUBLIC ${libvterm_SOURCE_DIR}/include)
+set_target_properties(vterm PROPERTIES C_STANDARD 99)
 
 add_executable(padshell
   src/main.cpp
@@ -60,9 +73,16 @@ add_executable(padshell
   src/apps/tutor.cpp
   src/apps/radio.cpp
   src/radio.cpp
+  src/term.cpp
+  src/ssh/session.cpp
+  src/ssh/connections.cpp
+  src/skins/termscene.cpp
+  src/skins/helpscene.cpp
+  src/help.cpp
+  src/apps/ssh.cpp
 )
 target_compile_options(padshell PRIVATE ${PADSHELL_WARNINGS})
-target_link_libraries(padshell PRIVATE ZLIB::ZLIB)
+target_link_libraries(padshell PRIVATE ZLIB::ZLIB vterm)
 
 # The version shown in the settings, from `git describe` at build time.
 add_custom_target(padshell_version
@@ -77,7 +97,8 @@ if(NINTENDO_SWITCH)
   target_include_directories(padshell PRIVATE ${SDL_STATIC_INCLUDE_DIRS})
   target_compile_options(padshell PRIVATE ${SDL_STATIC_CFLAGS_OTHER})
   target_link_directories(padshell PRIVATE ${SDL_STATIC_LIBRARY_DIRS})
-  target_link_libraries(padshell PRIVATE mbedtls mbedx509 mbedcrypto ${SDL_STATIC_LIBRARIES})
+  # libssh2 from the portlibs, built on the same mbedtls.
+  target_link_libraries(padshell PRIVATE ssh2 mbedtls mbedx509 mbedcrypto ${SDL_STATIC_LIBRARIES})
 
   nx_generate_nacp(padshell.nacp
     NAME "padshell"
@@ -104,7 +125,8 @@ else()
   FetchContent_MakeAvailable(mbedtls)
   find_package(Threads REQUIRED)
 
-  target_link_libraries(padshell PRIVATE PkgConfig::SDL m mbedtls Threads::Threads)
+  pkg_check_modules(SSH2 REQUIRED IMPORTED_TARGET libssh2)
+  target_link_libraries(padshell PRIVATE PkgConfig::SDL PkgConfig::SSH2 m mbedtls Threads::Threads)
 
   # Command-line fetcher for testing the Gemini client: gemfetch <url>
   add_executable(gemfetch tools/gemfetch.cpp src/gemini/url.cpp src/gemini/client.cpp src/gemini/identity.cpp)
@@ -117,8 +139,8 @@ else()
 
   enable_testing()
   add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/tutor.cpp src/fall.cpp src/qr.cpp src/netload.cpp src/radio.cpp src/skin.cpp src/gfx.cpp src/image.cpp
-    src/gemini/url.cpp src/gemini/gemtext.cpp src/gemini/identity.cpp)
-  target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL m mbedtls ZLIB::ZLIB Threads::Threads)
+    src/gemini/url.cpp src/gemini/gemtext.cpp src/gemini/identity.cpp src/term.cpp src/ssh/session.cpp src/ssh/connections.cpp)
+  target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL PkgConfig::SSH2 m mbedtls ZLIB::ZLIB Threads::Threads vterm)
   target_compile_options(padshell_tests PRIVATE ${PADSHELL_WARNINGS})
   add_dependencies(padshell_tests padshell_version)
   target_include_directories(padshell_tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)

@@ -16,6 +16,7 @@ public:
     std::string heading() const override { return "radio"; }
     void update(const Gamepad& pad, Shell& shell) override;
     void render(Gfx& g, Rect area) override;
+    Help help() const override;
     void onQuit() override { player_.stop(); }
 
     struct Station {
@@ -30,5 +31,8 @@ private:
     std::vector<Station> stations_;
     int sel_ = 0;
     int playing_ = -1;
+    bool menu_ = false;  // + : stop, help
+    int menuSel_ = 0;
+    std::vector<std::string> menuItems() const;
     radio::Player player_;
 };

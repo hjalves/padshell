@@ -126,6 +126,15 @@ void homeScene(Gfx& g, Rect r, const HomeView& v, const Palette& p);
 // frame around it and the status line under it.
 void fallScene(Gfx& g, Rect field, const FallView& v, const Palette& p);
 
+// The SSH terminal in `r`: where it's connected and its status on a line
+// at the top, the cells under it (the remote shell's colours, the theme's
+// text and background where the shell uses the defaults), and the cursor.
+// Writes the grid that fits into v.layout.
+void termScene(Gfx& g, Rect r, const TermView& v, const Palette& p, int fontPx = 20);
+// An app's help in `r`, its hints (scroll, close) on the row at `hintsY`
+// (none for -1).
+void helpScene(Gfx& g, Rect r, int hintsY, const HelpView& v, const Palette& p);
+
 // --- Gemini page view ---------------------------------------------------------
 
 // How a skin dresses the shared page view.

@@ -190,6 +190,19 @@ public:
         if (!v.game->over()) status(g, v.input);
     }
 
+    void help(Gfx& g, Rect a, const HelpView& v) override {
+        sync();
+        const int top = focus_ ? a.y : topY() + 64, bottom = focus_ ? timerY() - 10 : statusY() - 24;
+        helpScene(g, {mx(), top, Gfx::W - 2 * mx(), bottom - top}, focus_ ? -1 : statusY(), v, P);
+    }
+
+    void terminal(Gfx& g, Rect a, const TermView& v) override {
+        sync();
+        const int top = focus_ ? a.y : topY() + 44, bottom = focus_ ? timerY() - 14 : statusY() - 24;
+        termScene(g, {mx(), top, Gfx::W - 2 * mx(), bottom - top}, v, P);
+        status(g, v.input);
+    }
+
     void tutorResults(Gfx& g, const TutorView& v) {
         const tutor::Result& r = v.result;
         Font& big = g.font(P.bold, 44), &f = g.font(P.mono, 30), &fb = g.font(P.bold, 30);
@@ -275,7 +288,8 @@ public:
             for (size_t i = 0; i < lines.size(); ++i) g.draw(np, mx(), y + 30 + (int)i * 38, lines[i], P.text);
         }
 
-        // Hints.
+        // Hints (none in focus mode).
+        if (focus_) return;
         Font& sf = g.font(P.mono, 20);
         int x = mx();
         const int y0 = statusY(), s = 30;
@@ -408,19 +422,14 @@ private:
         const int y = statusY(), s = 30;
         Font& f = g.font(P.mono, 20);
         int x = mx();
-        auto hint = [&](std::initializer_list<Btn> bs, const char* what) {
+        for (const auto& [bs, what] : v.hints) {
             for (Btn b : bs) {
                 const bool held = v.held & b;
                 badge(g, x, y, s, b, held ? P.text : buttonColor(b, P), held ? P.bg : P.dark, P.bold);
                 x += s + 4;
             }
             x += 6 + g.draw(f, x + 6, y + (s - f.lineH()) / 2, what, P.text) + 22;
-        };
-        hint({DUp, DDown}, "links");
-        hint({confirmBtn()}, "open");
-        hint({backBtn()}, v.loading ? "stop" : "back");
-        hint({West}, "address");
-        hint({North}, "home");
+        }
         Font& tf = g.font(P.bold, 18);
         tag(g, tf, Gfx::W - mx() - Gfx::measure(tf, "+ menu") - 21, y, s, "+ menu", P.surface, P.muted);
         loadingBar(g, v);
@@ -471,6 +480,7 @@ private:
         const int y = statusY(), s = 30;
         Font& f = g.font(P.mono, 20);
         const EditorView& e = v.field;
+        if (focus_ && !(e.held & (ZL | ZR))) return timerBar(g, e);
         if (e.tap->hasPending()) {
             Btn b = pendingButton(e);
             badge(g, mx(), y - 4, 38, b, buttonColor(b, P), P.dark, P.bold);
@@ -484,7 +494,10 @@ private:
             g.fill({mx(), statusY() + 44, (int)((Gfx::W - 2 * mx()) * t), 4}, buttonColor(pendingButton(e), P));
     }
 
+    // In focus mode only the commit timer, unless ZL or ZR is held (their
+    // commands and symbols are worth a look).
     void status(Gfx& g, const EditorView& v) {
+        if (focus_ && !(v.held & (ZL | ZR))) return timerBar(g, v);
         const int y = statusY(), s = 30;
         Font& f = g.font(P.mono, 20);
         if (v.tap->hasPending()) {
