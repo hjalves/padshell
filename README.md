@@ -397,11 +397,23 @@ image; B goes up a folder; either stick scrolls, as in gemini; Y makes a new
 text file and X a new folder (on a Switch controller). A text file (UTF-8,
 up to 1 MB) opens in a preview first, to read without changing it: the
 D-pad or either stick scrolls, left/right a page, ZR + up/down the top or
-bottom; A edits it, B goes back to the folder. Markdown files (`.md`,
-`.markdown`) are highlighted in the theme's colours, markers kept as
-written: headings, list and quote markers, code, links, bold, emphasis,
-rules and front matter. In the text editor, + save
-writes it back and + close returns to the preview (asking about unsaved
+bottom; A edits it, B goes back to the folder. Some formats are
+highlighted in the theme's colours, the text kept as written:
+
+* **Markdown** (`.md`, `.markdown`): headings, list, task and quote
+  markers, code, links, bold, emphasis, rules and front matter
+* **Gemtext** (`.gmi`, `.gemini`): headings, link addresses, items, quotes
+  and preformatted blocks
+* **Configuration** (`.ini`, `.conf`, `.cfg`, `.toml`, `.properties`,
+  `.env`, `.gitconfig`, `.editorconfig`): sections, keys, strings, numbers,
+  booleans and comment lines; Atmosphère's typed values (`u8!0x1`) show the
+  type muted
+* **Logs** (`.log`): timestamps muted; errors red, warnings yellow, info
+  blue and debug muted
+* **Diffs** (`.diff`, `.patch`, `git show` output): added lines green,
+  removed red, hunk and file headers
+
+In the text editor, + save writes it back and + close returns to the preview (asking about unsaved
 changes); a new file opens straight in the editor. On this Switch a changed
 file is also saved when you switch apps or quit. Windows line ends are kept.
 Images (PNG, JPEG, GIF, WebP, BMP) are shown fitted to the screen. + in the
@@ -505,6 +517,7 @@ src/
   apps/ssh.*        terminal, the SSH client
   apps/files.*      files, SFTP file management (helpers in fileutil.*)
   apps/connections.* the saved SSH connections, shared by terminal and files
+  highlight.*       syntax highlighting for the text preview in files
   ssh/              the SSH session thread (libssh2): shell and SFTP
   gemini/           URL handling, gemtext parsing, TLS client and identities (mbedtls)
   textinput.h       single-line multi-tap field (address bar, prompts)
