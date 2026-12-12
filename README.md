@@ -394,9 +394,13 @@ first use, as in terminal).
 
 The list shows a folder, folders first. A opens a folder, a text file or an
 image; B goes up a folder; either stick scrolls, as in gemini; Y makes a new
-text file and X a new folder (on a Switch controller). Text files (UTF-8, up to 1 MB) open in the text
-editor and are written back with + save; on this Switch a changed file is
-also saved when you switch apps or quit. Windows line ends are kept.
+text file and X a new folder (on a Switch controller). A text file (UTF-8,
+up to 1 MB) opens in a preview first, to read without changing it: the
+D-pad or either stick scrolls, left/right a page, ZR + up/down the top or
+bottom; A edits it, B goes back to the folder. In the text editor, + save
+writes it back and + close returns to the preview (asking about unsaved
+changes); a new file opens straight in the editor. On this Switch a changed
+file is also saved when you switch apps or quit. Windows line ends are kept.
 Images (PNG, JPEG, GIF, WebP, BMP) are shown fitted to the screen. + in the
 list is the menu: rename, delete (only empty folders), refresh, hidden
 files, connections and help. If the connection was

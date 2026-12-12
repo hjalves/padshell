@@ -45,7 +45,10 @@ void FilesApp::onEnter() {
 // waits for + save.
 void FilesApp::onLeave() {
     if (!local_ || view_ != View::Text || !buf_.modified()) return;
-    if (files::local({ssh::FileOp::Write, filePath_, "", textToSave(), 0}, localHome_).ok) buf_.markSaved();
+    if (files::local({ssh::FileOp::Write, filePath_, "", textToSave(), 0}, localHome_).ok) {
+        buf_.markSaved();
+        savedText_ = buf_.text();
+    }
 }
 
 void FilesApp::onQuit() {
@@ -202,11 +205,12 @@ void FilesApp::onReply(const ssh::FileReply& r, Shell& shell) {
             }
             if (view_ == View::Text && r.path == filePath_) {
                 shell.toast("saved");
-                buf_.markSaved();
-                if (closeAfterSave_) closeText();
+                savedText_ = savingText_;
+                if (buf_.text() == savedText_) buf_.markSaved();
+                if (closeAfterSave_) closeEditor();
             } else {  // a new file: open it to write in
                 refresh(files::baseName(r.path));
-                openContents(r.path, "", shell);
+                openContents(r.path, "", shell, true);
             }
             closeAfterSave_ = false;
             return;
@@ -344,7 +348,7 @@ void FilesApp::updateList(const Gamepad& pad, Shell& shell) {
 
 // --- a file --------------------------------------------------------------------------
 
-void FilesApp::openContents(const std::string& path, std::string data, Shell& shell) {
+void FilesApp::openContents(const std::string& path, std::string data, Shell& shell, bool edit) {
     const std::string name = files::baseName(path);
     if (files::isImageName(name)) {
         std::string error;
@@ -360,9 +364,56 @@ void FilesApp::openContents(const std::string& path, std::string data, Shell& sh
     if (data.size() > kMaxTextBytes) return shell.toast(name + " is too large to edit here (over 1 MB)");
     crlf_ = data.find("\r\n") != std::string::npos;
     buf_.setText(data);
+    savedText_ = buf_.text();
     tap_ = MultiTap();
     filePath_ = path;
+    if (edit) {
+        view_ = View::Text;
+        return;
+    }
+    previewScroll_ = 0;
+    showPreview();
+}
+
+void FilesApp::showPreview() {
+    previewLines_ = gem::parsePlain(savedText_);
+    view_ = View::Preview;
+}
+
+void FilesApp::edit() {
+    previewLines_.clear();
+    tap_ = MultiTap();
     view_ = View::Text;
+}
+
+void FilesApp::scrollPreview(float rows) {
+    const float maxScroll = std::max(0, previewLayout_.rows - previewLayout_.visible);
+    previewScroll_ = std::clamp(previewScroll_ + rows, 0.0f, maxScroll);
+}
+
+// The preview: the D-pad and the sticks scroll, A edits, B goes back.
+void FilesApp::updatePreview(const Gamepad& pad, Shell& shell) {
+    (void)shell;
+    if (pad.hit(Plus)) return openMenu(Menu::PreviewActions);
+    if (pad.hit(confirmBtn())) return edit();
+    if (pad.hit(backBtn())) return closeText();
+    const int page = std::max(1, previewLayout_.visible - 1);
+    if (pad.down(ZR)) {
+        if (pad.hit(DUp)) previewScroll_ = 0;
+        if (pad.hit(DDown)) scrollPreview(1e9f);
+    } else {
+        if (pad.rep(DUp)) scrollPreview(-1);
+        if (pad.rep(DDown)) scrollPreview(1);
+        if (pad.rep(DLeft)) scrollPreview((float)-page);
+        if (pad.rep(DRight)) scrollPreview((float)page);
+    }
+    const float dt = lastMs_ ? std::min(0.1f, (pad.ms - lastMs_) / 1000.0f) : 0;
+    const float stick = std::fabs(pad.ly) > std::fabs(pad.ry) ? pad.ly : pad.ry;
+    const float dead = 0.2f;
+    if (std::fabs(stick) > dead) {
+        const float k = (std::fabs(stick) - dead) / (1 - dead);
+        scrollPreview((stick > 0 ? 1 : -1) * k * k * 40.0f * dt);
+    }
 }
 
 void FilesApp::updateText(const Gamepad& pad) {
@@ -404,12 +455,20 @@ std::string FilesApp::textToSave() const {
 
 void FilesApp::saveText(bool thenClose) {
     closeAfterSave_ = thenClose;
+    savingText_ = buf_.text();
     send({ssh::FileOp::Write, filePath_, "", textToSave(), 0}, &writeId_);
+}
+
+void FilesApp::closeEditor() {
+    if (buf_.modified()) buf_.setText(savedText_);  // the changes are dropped
+    showPreview();
 }
 
 void FilesApp::closeText() {
     view_ = View::List;
     buf_.setText("");
+    savedText_.clear();
+    previewLines_.clear();
     image_.reset();
     refresh(files::baseName(filePath_));
     filePath_.clear();
@@ -426,6 +485,7 @@ std::vector<std::string> FilesApp::menuItems() const {
     switch (menu_) {
         case Menu::HostKey: return {"trust this key and connect", "cancel"};
         case Menu::Delete: return {"delete", "cancel"};
+        case Menu::PreviewActions: return {"edit", "close", "help"};
         case Menu::TextActions: return {"save", "close", "help"};
         case Menu::ImageActions: return {"close", "help"};
         case Menu::Unsaved: return {"save and close", "close without saving", "cancel"};
@@ -465,12 +525,17 @@ void FilesApp::updateMenu(const Gamepad& pad, Shell& shell) {
                 if (const ssh::Entry* e = selected())
                     send({e->dir && !e->link ? ssh::FileOp::Rmdir : ssh::FileOp::Remove, files::join(path_, e->name), "", "", 0});
             return;
+        case Menu::PreviewActions:
+            if (choice == "edit") edit();
+            else if (choice == "close") closeText();
+            else if (choice == "help") shell.showHelp();
+            return;
         case Menu::TextActions:
             if (choice == "save") {
                 saveText(false);
             } else if (choice == "close") {
                 if (buf_.modified()) openMenu(Menu::Unsaved, 2);
-                else closeText();
+                else closeEditor();
             } else if (choice == "help") {
                 shell.showHelp();
             }
@@ -481,7 +546,7 @@ void FilesApp::updateMenu(const Gamepad& pad, Shell& shell) {
             return;
         case Menu::Unsaved:
             if (choice == "save and close") saveText(true);
-            else if (choice == "close without saving") closeText();
+            else if (choice == "close without saving") closeEditor();
             return;
         case Menu::Actions:
             if (!pick) return;
@@ -573,6 +638,8 @@ void FilesApp::update(const Gamepad& pad, Shell& shell) {
             onLeave();
             view_ = View::List;
             buf_.setText("");
+            savedText_.clear();
+            previewLines_.clear();
             image_.reset();
             filePath_.clear();
         }
@@ -589,6 +656,7 @@ void FilesApp::update(const Gamepad& pad, Shell& shell) {
     if (prompt_ != Prompt::None) return updatePrompt(pad, shell);
     if (menu_ != Menu::None) return updateMenu(pad, shell);
     switch (view_) {
+        case View::Preview: return updatePreview(pad, shell);
         case View::Text: return updateText(pad);
         case View::Image:
             if (pad.hit(Plus)) return openMenu(Menu::ImageActions);
@@ -636,6 +704,16 @@ void FilesApp::render(Gfx& g, Rect area) {
         v.cursorCol = (int)buf_.column();
         v.name = files::baseName(filePath_);
         skin.editor(g, area, v);
+    } else if (view_ == View::Preview) {
+        BrowserView b;
+        b.url = filePath_;
+        b.status = std::to_string(previewLines_.size()) + (previewLines_.size() == 1 ? " line" : " lines");
+        b.lines = &previewLines_;
+        b.scroll = previewScroll_;
+        b.held = held_;
+        b.hints = {{{DUp, DDown}, "scroll"}, {{confirmBtn()}, "edit"}, {{backBtn()}, "back"}};
+        b.layout = &previewLayout_;
+        skin.browser(g, area, b);
     } else if (view_ == View::Image) {
         BrowserView b;
         b.url = filePath_;
@@ -691,6 +769,7 @@ void FilesApp::render(Gfx& g, Rect area) {
             break;
         }
         case Menu::Actions: skin.menu(g, "files", menuItems(), menuSel_); break;
+        case Menu::PreviewActions:
         case Menu::TextActions:
         case Menu::ImageActions: skin.menu(g, files::baseName(filePath_), menuItems(), menuSel_); break;
         case Menu::Unsaved:
@@ -712,7 +791,7 @@ Help FilesApp::help() const {
              {{}, {DLeft, DRight}, "a page up or down"},
              {{}, {}, "Either stick scrolls, faster the further it's pushed."},
              {{ZR}, {DUp, DDown}, "the first or last"},
-             {{}, {confirmBtn()}, "open: a folder, a text file to edit, or an image"},
+             {{}, {confirmBtn()}, "open: a folder, a text file or an image"},
              {{}, {backBtn()}, "up a folder"},
              {{}, {West}, "new text file"},
              {{}, {North}, "new folder"},
@@ -720,11 +799,21 @@ Help FilesApp::help() const {
              {{}, {}, "Only empty folders can be deleted. If the connection is lost (after sleep, say), the "
                       "next action makes it again."},
          }},
+        {"A text file",
+         {
+             {{}, {}, "A text file opens to be read first, without changes."},
+             {{}, {DUp, DDown}, "scroll; either stick too"},
+             {{}, {DLeft, DRight}, "a page up or down"},
+             {{ZR}, {DUp, DDown}, "the top or the bottom"},
+             {{}, {confirmBtn()}, "edit it"},
+             {{}, {backBtn()}, "back to the folder"},
+             {{}, {Plus}, "menu: edit, close, help"},
+         }},
         {"Editing a text file",
          {
-             {{}, {}, "Text files up to 1 MB open in the editor. On " + localName_ + ", a changed file is "
+             {{}, {}, "Text files up to 1 MB can be edited. New files open in the editor. On " + localName_ + ", a changed file is "
                       "also saved when you switch apps; on another computer, nothing is sent until you save."},
-             {{}, {Plus}, "menu: save, close (asks about unsaved changes), help"},
+             {{}, {Plus}, "menu: save, close (back to the preview; asks about unsaved changes), help"},
          }},
     };
     for (HelpSection& s : ConnectionManager::help()) h.push_back(std::move(s));

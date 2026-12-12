@@ -18,8 +18,8 @@
 // files: the files of this device (the SD card, on a Switch) or of another
 // computer over SFTP, managed where they are (nothing is copied between
 // them). + lists "this Switch" and terminal's saved connections. The list shows
-// a folder (folders first; either stick scrolls it); A opens a folder, a text file (in the text
-// editor, saved back with + save) or an image; B goes up a folder; Y makes
+// a folder (folders first; either stick scrolls it); A opens a folder, a text file (in a preview;
+// A there edits it, saved back with + save) or an image; B goes up a folder; Y makes
 // a new text file and X a new folder (Switch labels). + is the menu:
 // rename, delete, refresh, hidden files, connections, help. A lost connection (e.g. after sleep) is made again by
 // the next action.
@@ -37,8 +37,8 @@ public:
     Help help() const override;
 
 private:
-    enum class View { List, Text, Image };
-    enum class Menu { None, Actions, TextActions, ImageActions, HostKey, Delete, Unsaved };
+    enum class View { List, Preview, Text, Image };
+    enum class Menu { None, Actions, PreviewActions, TextActions, ImageActions, HostKey, Delete, Unsaved };
     enum class Prompt { None, Password, NewFolder, NewFile, Rename };
 
     // Connection.
@@ -66,11 +66,17 @@ private:
     void updateList(const Gamepad& pad, Shell& shell);
 
     // A file.
-    void openContents(const std::string& path, std::string data, Shell& shell);
+    // A text file opens in the preview, or straight in the editor (a new file).
+    void openContents(const std::string& path, std::string data, Shell& shell, bool edit = false);
+    void showPreview();  // the preview of the text as last saved
+    void edit();
+    void updatePreview(const Gamepad& pad, Shell& shell);
+    void scrollPreview(float rows);
     void updateText(const Gamepad& pad);
     void saveText(bool thenClose);
     std::string textToSave() const;  // with the file's own line ends
-    void closeText();
+    void closeText();    // back to the folder
+    void closeEditor();  // back to the preview
 
     // Menus and prompts.
     void openMenu(Menu m, int sel = 0);
@@ -117,6 +123,10 @@ private:
     View view_ = View::List;
     std::string filePath_;
     TextBuffer buf_;
+    std::string savedText_, savingText_;  // the file's text as saved, and as being saved
+    std::vector<gem::Line> previewLines_;
+    float previewScroll_ = 0;
+    BrowserLayout previewLayout_;
     MultiTap tap_;
     bool crlf_ = false;        // the file had Windows line ends: saved with them again
     bool closeAfterSave_ = false;
