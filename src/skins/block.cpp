@@ -53,7 +53,8 @@ public:
 
     void editor(Gfx& g, Rect, const EditorView& v) override {
         P = palette();
-        Font& f = g.font(P.mono, 38);
+        const DocStyle doc = editorDoc(g, P);
+        const int lh = doc.lineH;
         const Rect b = boxRect();
         box(g, b, P.surface, 7, shadowAccent());
         if (!focus_) {
@@ -65,8 +66,8 @@ public:
             right -= tagRight(g, tf, right, b.y - 14, counts, P.bg, P.text, 2, 3) + 10;
             if (v.modified) tagRight(g, tf, right, b.y - 14, "unsaved", P.caps, P.dark, 2, 3);
         }
-        const int rows = std::max(3, (b.h - 40) / 54);
-        document(g, {b.x + 26, b.y + 22, b.w - 52, rows * 54}, v, P, {&f, 54, 6}, top_);
+        const int rows = std::max(3, (b.h - 40) / lh);
+        document(g, {b.x + 26, b.y + 22, b.w - 52, rows * lh}, v, P, doc, top_);
         if (!focus_ || (v.held & (ZL | ZR))) status(g, v);
         else timer(g, v);
     }

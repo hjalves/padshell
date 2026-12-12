@@ -252,6 +252,13 @@ bool termColorsTuned();
 std::string termColorsName();
 void cycleTermColors(int step);
 bool themeIsLight();
+// The text editor's size (files): "small (28 px)", "medium (38 px)" (the
+// default) or "large (48 px)"; its font size, line pitch and cursor height.
+std::string editorSizeName();
+void cycleEditorSize(int step);
+int editorPx();
+int editorLineH();
+int editorCursorH();
 // Listen for builds sent with nxlink while padshell runs (see netload.h).
 bool nxlinkListen();
 void setNxlinkListen(bool on);

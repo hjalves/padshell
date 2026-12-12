@@ -69,7 +69,7 @@ void Shell::switchTo(int index) {
 std::vector<std::string> Shell::launcherItems() const {
     switch (page_) {
         // The pages for padshell as a whole, then one per app with settings.
-        case Page::Settings: return {"appearance", "input", "system", "terminal"};
+        case Page::Settings: return {"appearance", "input", "system", "files", "terminal"};
         case Page::Appearance:
             return {"skin: " + skins::skinName(), "theme: " + skins::themeName(skins::themeIndex()),
                     "font: " + skins::fontName(skins::fontIndex()),
@@ -85,6 +85,7 @@ std::vector<std::string> Shell::launcherItems() const {
             std::string res = std::to_string(outW_) + " \xC3\x97 " + std::to_string(outH_);
             return {"nxlink listener: " + state, "resolution: " + res, "version: " PADSHELL_VERSION};
         }
+        case Page::Files: return {"editor text size: " + skins::editorSizeName()};
         case Page::Terminal: return {"colours: " + skins::termColorsName()};
         case Page::Apps: break;
     }
@@ -161,11 +162,11 @@ void Shell::update(const Gamepad& pad) {
         }
         return;
     }
-    if (page_ == Page::Appearance || page_ == Page::Input || page_ == Page::Terminal) {
+    if (page_ == Page::Appearance || page_ == Page::Input || page_ == Page::Files || page_ == Page::Terminal) {
         // Each line cycles in place (A or left/right) so the change previews
         // behind the menu; B goes back to the settings, on this page's line.
         if (pad.hit(backBtn())) {
-            sel_ = page_ == Page::Appearance ? 0 : page_ == Page::Input ? 1 : 3;
+            sel_ = page_ == Page::Appearance ? 0 : page_ == Page::Input ? 1 : page_ == Page::Files ? 3 : 4;
             page_ = Page::Settings;
             return;
         }
@@ -178,6 +179,8 @@ void Shell::update(const Gamepad& pad) {
             if (sel_ == 3) skins::cycleBackground(step);
             if (sel_ == 4) skins::cycleSideMargin(step);
             if (sel_ == 5) skins::cycleTopMargin(step);
+        } else if (page_ == Page::Files) {
+            if (sel_ == 0) skins::cycleEditorSize(step);
         } else if (page_ == Page::Terminal) {
             if (sel_ == 0) skins::cycleTermColors(step);
         } else {
@@ -195,7 +198,7 @@ void Shell::update(const Gamepad& pad) {
             return;
         }
         if (pad.hit(confirmBtn()) || pad.hit(DRight)) {
-            static const Page pages[] = {Page::Appearance, Page::Input, Page::System, Page::Terminal};
+            static const Page pages[] = {Page::Appearance, Page::Input, Page::System, Page::Files, Page::Terminal};
             page_ = pages[sel_];
             sel_ = 0;
         }
@@ -252,6 +255,7 @@ void Shell::render(Gfx& g) {
                             : page_ == Page::Appearance ? "settings \xC2\xB7 appearance"
                             : page_ == Page::Input      ? "settings \xC2\xB7 input"
                             : page_ == Page::System     ? "settings \xC2\xB7 system"
+                            : page_ == Page::Files      ? "settings \xC2\xB7 files"
                             : page_ == Page::Terminal   ? "settings \xC2\xB7 terminal"
                                                         : "apps";
         skin.menu(g, title, launcherItems(), sel_);

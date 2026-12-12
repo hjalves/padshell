@@ -56,12 +56,13 @@ public:
 
     void editor(Gfx& g, Rect a, const EditorView& v) override {
         sync();
-        Font& f = g.font(P.mono, 38);
+        const DocStyle doc = editorDoc(g, P);
+        const int lh = doc.lineH;
         if (focus_) {
             // Focus mode: three more lines of text and only the commit timer
             // below; the hints come back while ZL or ZR is held.
-            const int rows = std::max(3, (timerY() - 40 - focusTop()) / 54);
-            document(g, {mx(), focusTop(), a.w, rows * 54}, v, P, {&f, 54, 6}, top_);
+            const int rows = std::max(3, (timerY() - 40 - focusTop()) / lh);
+            document(g, {mx(), focusTop(), a.w, rows * lh}, v, P, doc, top_);
             if (v.held & (ZL | ZR)) status(g, v);
             else timerBar(g, v);
             return;
@@ -73,8 +74,8 @@ public:
                    " \xC2\xB7 " + std::to_string(v.chars()) + " chars" + (v.modified ? " \xC2\xB7 unsaved" : ""),
                P.muted);
 
-        const int rows = std::max(3, (statusY() - 30 - (topY() + 97)) / 54);  // 8 at the default margins
-        document(g, {mx(), topY() + 97, a.w, rows * 54}, v, P, {&f, 54, 6}, top_);
+        const int rows = std::max(3, (statusY() - 30 - (topY() + 97)) / lh);  // 8 at the default margins and size
+        document(g, {mx(), topY() + 97, a.w, rows * lh}, v, P, doc, top_);
 
         status(g, v);
     }

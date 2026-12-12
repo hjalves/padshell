@@ -251,6 +251,11 @@ struct DocStyle {
     bool colourChars = true;
 };
 
+// The editor's text in the size the settings pick (files → text size).
+inline DocStyle editorDoc(Gfx& g, const Palette& p) {
+    return {&g.font(p.mono, editorPx()), editorLineH(), editorCursorH()};
+}
+
 // Wrapped document with coloured characters, scrolled so the cursor stays
 // visible (`top` is the first visible row, kept between frames), an
 // underline cursor in the mode colour, and the pending character inserted at

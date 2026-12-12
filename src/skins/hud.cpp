@@ -84,12 +84,13 @@ public:
 
     void editor(Gfx& g, Rect, const EditorView& v) override {
         P = palette();
-        Font& f = g.font(P.mono, 38);
+        const DocStyle doc = editorDoc(g, P);
+        const int lh = doc.lineH;
         if (focus_) {
             const Rect pr = panelRect();
             panel(g, pr, "");
-            const int rows = std::max(3, (pr.h - 36) / 54);
-            document(g, {pr.x + 24, pr.y + 18, pr.w - 48, rows * 54}, v, P, {&f, 54, 6}, top_);
+            const int rows = std::max(3, (pr.h - 36) / lh);
+            document(g, {pr.x + 24, pr.y + 18, pr.w - 48, rows * lh}, v, P, doc, top_);
             if (v.held & (ZL | ZR)) status(g, v);
             else gauge(g, timerY(), timerLeft(v), buttonColor(pendingButton(v), P));
             return;
@@ -105,8 +106,8 @@ public:
         }
         const Rect pr = panelRect();
         panel(g, pr, v.name.empty() ? "BUFFER" : upper(v.name));
-        const int rows = std::max(3, (pr.h - 36) / 54);
-        document(g, {pr.x + 24, pr.y + 18, pr.w - 48, rows * 54}, v, P, {&f, 54, 6}, top_);
+        const int rows = std::max(3, (pr.h - 36) / lh);
+        document(g, {pr.x + 24, pr.y + 18, pr.w - 48, rows * lh}, v, P, doc, top_);
         status(g, v);
     }
 

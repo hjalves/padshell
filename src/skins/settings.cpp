@@ -62,6 +62,13 @@ constexpr uint32_t kCommitChoices[] = {250, 300, 400, 500, 600, 800, 1000, 1200,
 constexpr int kCommitChoiceCount = sizeof kCommitChoices / sizeof *kCommitChoices;
 
 bool g_nxlink = false;  // off by default: it accepts code from anyone on the LAN
+// The text editor's size: small, medium (the original 38 px) or large.
+struct EditorSize {
+    const char* name;
+    int px, lineH, cursorH;
+};
+constexpr EditorSize kEditorSizes[] = {{"small", 28, 40, 4}, {"medium", 38, 54, 6}, {"large", 48, 68, 8}};
+int g_editorSize = 1;
 bool g_termTuned = true;  // the terminal's ANSI colours: tuned to the theme, or libvterm's
 
 const char* choiceId(PadLayoutChoice c) {
@@ -76,11 +83,11 @@ const char* choiceId(PadLayoutChoice c) {
 void save() {
     if (g_settingsPath.empty()) return;
     if (FILE* f = std::fopen(g_settingsPath.c_str(), "w")) {
-        std::fprintf(f, "skin=%s\ntheme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\nnxlink=%s\nterm_colors=%s\n",
+        std::fprintf(f, "skin=%s\ntheme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\nnxlink=%s\nterm_colors=%s\neditor_size=%s\n",
                      kSkins[g_skin].id, kThemes[g_theme].name, kFonts[g_font].id, kBackgroundIds[(int)g_background],
                      choiceId(padLayoutChoice()), MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc",
                      (unsigned)MultiTap::commitMs(), g_sideMargin, g_topMargin, g_nxlink ? "on" : "off",
-                     g_termTuned ? "tuned" : "standard");
+                     g_termTuned ? "tuned" : "standard", kEditorSizes[g_editorSize].name);
         std::fclose(f);
     }
 }
@@ -193,6 +200,18 @@ void cycleTermColors(int) {
 }
 bool themeIsLight() { return palette().light; }
 
+std::string editorSizeName() {
+    return std::string(kEditorSizes[g_editorSize].name) + " (" + std::to_string(kEditorSizes[g_editorSize].px) + " px)";
+}
+void cycleEditorSize(int step) {
+    const int n = (int)(sizeof kEditorSizes / sizeof kEditorSizes[0]);
+    g_editorSize = ((g_editorSize + step) % n + n) % n;
+    save();
+}
+int editorPx() { return kEditorSizes[g_editorSize].px; }
+int editorLineH() { return kEditorSizes[g_editorSize].lineH; }
+int editorCursorH() { return kEditorSizes[g_editorSize].cursorH; }
+
 bool nxlinkListen() { return g_nxlink; }
 void setNxlinkListen(bool on) {
     g_nxlink = on;
@@ -254,6 +273,9 @@ void loadSettings(const std::string& path) {
         } else if (std::strncmp(line, "commit=", 7) == 0) {
             const long ms = std::strtol(line + 7, nullptr, 10);
             if (ms >= 100 && ms <= 5000) MultiTap::setCommitMs((uint32_t)ms);
+        } else if (std::strncmp(line, "editor_size=", 12) == 0) {
+            for (int i = 0; i < (int)(sizeof kEditorSizes / sizeof kEditorSizes[0]); ++i)
+                if (std::strcmp(line + 12, kEditorSizes[i].name) == 0) g_editorSize = i;
         } else if (std::strncmp(line, "term_colors=", 12) == 0) {
             g_termTuned = std::strcmp(line + 12, "standard") != 0;
         } else if (std::strncmp(line, "nxlink=", 7) == 0) {
