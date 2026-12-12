@@ -1,7 +1,6 @@
 ---
 title: "padshell 0.0.5: files and a terminal"
 date: 2026-12-12T17:00:00Z
-draft: true
 summary: "Two new apps that reach other computers: a terminal over SSH, and files, which manages the SD card or a computer's files over SFTP and takes over from notes."
 ---
 padshell 0.0.5 is out. Its two new apps reach past the console: a
