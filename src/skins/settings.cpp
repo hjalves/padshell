@@ -85,7 +85,7 @@ void save() {
     if (FILE* f = std::fopen(g_settingsPath.c_str(), "w")) {
         std::fprintf(f, "skin=%s\ntheme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\nnxlink=%s\nterm_colors=%s\neditor_size=%s\n",
                      kSkins[g_skin].id, kThemes[g_theme].name, kFonts[g_font].id, kBackgroundIds[(int)g_background],
-                     choiceId(padLayoutChoice()), MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc",
+                     choiceId(padLayoutChoice()), MultiTap::letterLayout() == MultiTap::LetterLayout::Nrst ? "nrst" : "abc",
                      (unsigned)MultiTap::commitMs(), g_sideMargin, g_topMargin, g_nxlink ? "on" : "off",
                      g_termTuned ? "tuned" : "standard", kEditorSizes[g_editorSize].name);
         std::fclose(f);
@@ -159,7 +159,7 @@ void cycleButtons(int step) {
     save();
 }
 
-std::string lettersName() { return MultiTap::letterLayout() == MultiTap::LetterLayout::Fast ? "fast" : "abc"; }
+std::string lettersName() { return MultiTap::letterLayout() == MultiTap::LetterLayout::Nrst ? "nrst" : "abc"; }
 
 void cycleLetters(int step) {
     MultiTap::setLetterLayout((MultiTap::LetterLayout)wrap((int)MultiTap::letterLayout() + step, 2));
@@ -264,8 +264,9 @@ void loadSettings(const std::string& path) {
             for (PadLayoutChoice c : {PadLayoutChoice::Auto, PadLayoutChoice::Xbox, PadLayoutChoice::Nintendo})
                 if (std::strcmp(line + 8, choiceId(c)) == 0) setPadLayoutChoice(c);
         } else if (std::strncmp(line, "letters=", 8) == 0) {
-            MultiTap::setLetterLayout(std::strcmp(line + 8, "fast") == 0 ? MultiTap::LetterLayout::Fast
-                                                                          : MultiTap::LetterLayout::Abc);
+            // nrst was called fast before 0.0.6.
+            const bool nrst = std::strcmp(line + 8, "nrst") == 0 || std::strcmp(line + 8, "fast") == 0;
+            MultiTap::setLetterLayout(nrst ? MultiTap::LetterLayout::Nrst : MultiTap::LetterLayout::Abc);
         } else if (std::strncmp(line, "side_margin=", 12) == 0) {
             if (const long px = std::strtol(line + 12, nullptr, 10); isChoice(kSideMargins, px)) g_sideMargin = (int)px;
         } else if (std::strncmp(line, "top_margin=", 11) == 0) {

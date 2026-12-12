@@ -95,7 +95,7 @@ struct BrowserView {
 // The typing tutor: a lesson's text with the position, the hint for the next
 // character after a pause, or the lesson's results.
 struct TutorView {
-    std::string layout;           // letter layout, "abc" or "fast"
+    std::string layout;           // letter layout, "abc" or "nrst"
     int lesson = 1, lessons = 1;  // 1-based lesson number, and how many
     std::string fresh;            // letters new in this lesson
     const std::string* text = nullptr;
@@ -236,7 +236,7 @@ void cycleBackground(int step);
 // Button layout (see PadLayoutChoice in pad.h): auto, xbox or nintendo.
 std::string buttonsName();  // e.g. "auto (nintendo)"
 void cycleButtons(int step);
-// Letter layout (abc or fast) and commit delay, see MultiTap.
+// Letter layout (abc or nrst) and commit delay, see MultiTap.
 std::string lettersName();
 void cycleLetters(int step);
 std::string commitName();  // e.g. "1000 ms"

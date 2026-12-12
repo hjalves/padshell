@@ -8,7 +8,7 @@
 #include "../tutor.h"
 
 // Typing tutor: lessons that introduce the letters of the current layout (abc or
-// fast, a setting) a few at a time, typed with the real multi-tap input. The
+// nrst, a setting) a few at a time, typed with the real multi-tap input. The
 // next character's button lights up after a pause, unless hints are off; a
 // lesson passes at 95% accuracy. Every lesson is open; tutor.ini remembers
 // the lesson in use for each layout and the hints setting. Plus opens the
@@ -44,7 +44,7 @@ private:
     bool haveLayout_ = false;
     std::vector<tutor::Lesson> lessons_;
     int lesson_ = 0;
-    int current_[2] = {0, 0};  // abc, fast
+    int current_[2] = {0, 0};  // abc, nrst
 
     Screen screen_ = Screen::Typing, beforeMenu_ = Screen::Typing;
     int menuSel_ = 0;

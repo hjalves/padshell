@@ -17,7 +17,7 @@ constexpr uint32_t kTypingButtons = South | East | West | North | DDown | DLeft 
 // typing doesn't skip them.
 constexpr uint32_t kResultsGuardMs = 600;
 
-const char* layoutId(MultiTap::LetterLayout l) { return l == MultiTap::LetterLayout::Fast ? "fast" : "abc"; }
+const char* layoutId(MultiTap::LetterLayout l) { return l == MultiTap::LetterLayout::Nrst ? "nrst" : "abc"; }
 
 }  // namespace
 
@@ -36,7 +36,7 @@ std::string TutorApp::title() const {
            layoutId(layout_) + ")";
 }
 
-int& TutorApp::current() { return current_[layout_ == MultiTap::LetterLayout::Fast ? 1 : 0]; }
+int& TutorApp::current() { return current_[layout_ == MultiTap::LetterLayout::Nrst ? 1 : 0]; }
 
 void TutorApp::loadProgress() {
     FILE* f = std::fopen(progressPath_.c_str(), "r");
@@ -47,7 +47,9 @@ void TutorApp::loadProgress() {
         int n = 0;
         // 1-based lesson numbers in the file.
         if (std::sscanf(line, "abc=%d", &n) == 1 && n >= 1) current_[0] = n - 1;
-        if (std::sscanf(line, "fast=%d", &n) == 1 && n >= 1) current_[1] = n - 1;
+        // nrst was called fast before 0.0.6.
+        if ((std::sscanf(line, "nrst=%d", &n) == 1 || std::sscanf(line, "fast=%d", &n) == 1) && n >= 1)
+            current_[1] = n - 1;
         if (std::sscanf(line, "plan=%d", &n) == 1) plan = n;
         if (std::strncmp(line, "hints=off", 9) == 0) hints_ = false;
         if (std::sscanf(line, "fall_best=%d", &n) == 1 && n > 0) fallBest_ = n;
@@ -59,7 +61,7 @@ void TutorApp::loadProgress() {
         // no face-button start; it's where to begin either way).
         for (int i = 0; i < 2; ++i) {
             if (current_[i] == 0) continue;
-            const auto& groups = MultiTap::letters(i ? MultiTap::LetterLayout::Fast : MultiTap::LetterLayout::Abc);
+            const auto& groups = MultiTap::letters(i ? MultiTap::LetterLayout::Nrst : MultiTap::LetterLayout::Abc);
             current_[i] = tutor::sameProgress(tutor::lessons(groups, plan), current_[i], tutor::lessons(groups));
         }
         saveProgress();
@@ -68,7 +70,7 @@ void TutorApp::loadProgress() {
 
 void TutorApp::saveProgress() const {
     if (FILE* f = std::fopen(progressPath_.c_str(), "w")) {
-        std::fprintf(f, "plan=%d\nabc=%d\nfast=%d\nhints=%s\nfall_best=%d\n", tutor::kPlan, current_[0] + 1,
+        std::fprintf(f, "plan=%d\nabc=%d\nnrst=%d\nhints=%s\nfall_best=%d\n", tutor::kPlan, current_[0] + 1,
                      current_[1] + 1, hints_ ? "on" : "off", fallBest_);
         std::fclose(f);
     }

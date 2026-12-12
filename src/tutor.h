@@ -2,7 +2,7 @@
 // results. Pure (time comes in as milliseconds) so it can be unit tested; the
 // app is src/apps/tutor.*.
 //
-// Lessons follow the current letter layout (abc or fast). The first two
+// Lessons follow the current letter layout (abc or nrst). The first two
 // bring in every one-press letter: the four face buttons' first, then the
 // D-pad's. Two more finish the face buttons (their second presses, then the
 // rest of their letters), and every later lesson adds three letters,

@@ -24,18 +24,18 @@ const MultiTap::Groups& MultiTap::letters(LetterLayout layout) {
         {South, "abc"}, {West, "def"}, {North, "ghi"}, {East, "jkl"},
         {DDown, "mno"}, {DLeft, "pqrs"}, {DUp, "tuv"}, {DRight, "wxyz"},
     }};
-    // fast: grouped by optimising on English prose (the README and devlog)
+    // nrst: grouped by optimising on English prose (the README and devlog)
     // for the fewest presses per letter, plus a penalty for consecutive
     // letters of a word sharing a group (they need a wait or a ZR tap). Each
     // group is most used first. Against abc: 1.46 presses per letter instead
     // of 2.14, and a third as many same-group pairs (mostly doubled letters).
     // The vowels lead the face buttons and the consonants the D-pad, so most
     // words alternate thumbs.
-    static const Groups fast{{
+    static const Groups nrst{{
         {South, "euy"}, {West, "odz"}, {North, "ipk"}, {East, "awx"},
         {DDown, "tmg"}, {DLeft, "scfj"}, {DUp, "rlv"}, {DRight, "nhbq"},
     }};
-    return layout == LetterLayout::Fast ? fast : abc;
+    return layout == LetterLayout::Nrst ? nrst : abc;
 }
 
 // Every printable ASCII symbol, each in exactly one group, the most used first

@@ -952,15 +952,15 @@ static void testPadLayout() {
 static void testLetterSettings() {
     const auto savedLayout = MultiTap::letterLayout();
     const uint32_t savedMs = MultiTap::commitMs();
-    for (auto layout : {MultiTap::LetterLayout::Abc, MultiTap::LetterLayout::Fast}) {
+    for (auto layout : {MultiTap::LetterLayout::Abc, MultiTap::LetterLayout::Nrst}) {
         MultiTap::setLetterLayout(layout);
         int seen[128] = {};
         for (const auto& g : MultiTap::letters())
             for (const char* c = g.chars; *c; ++c) seen[(unsigned char)*c]++;
         for (int c = 'a'; c <= 'z'; ++c) CHECK(seen[c] == 1);
     }
-    {   // fast: e on the bottom face button, n h b q on D-pad right.
-        MultiTap::setLetterLayout(MultiTap::LetterLayout::Fast);
+    {   // nrst: e on the bottom face button, n h b q on D-pad right.
+        MultiTap::setLetterLayout(MultiTap::LetterLayout::Nrst);
         Sim s;
         s.press(South);
         s.press(DRight, 2);
@@ -1006,7 +1006,7 @@ static void testQr() {
 
 static void testTutor() {
     const auto saved = MultiTap::letterLayout();
-    for (auto layout : {MultiTap::LetterLayout::Abc, MultiTap::LetterLayout::Fast}) {
+    for (auto layout : {MultiTap::LetterLayout::Abc, MultiTap::LetterLayout::Nrst}) {
         MultiTap::setLetterLayout(layout);
         const auto ls = tutor::lessons(MultiTap::letters());
         CHECK(ls.size() == 8);
@@ -1017,7 +1017,7 @@ static void testTutor() {
         CHECK(ls[1].fresh.size() == 4);
         for (char c : ls[1].fresh) CHECK(tutor::pressesFor(MultiTap::letters(), c) == 1);
     }
-    MultiTap::setLetterLayout(MultiTap::LetterLayout::Fast);
+    MultiTap::setLetterLayout(MultiTap::LetterLayout::Nrst);
     const auto ls = tutor::lessons(MultiTap::letters());
     CHECK(ls[0].fresh == "eaoi");  // face buttons, one press each, most common first
     CHECK(ls[1].fresh == "tnsr");  // then the D-pad's one-press letters

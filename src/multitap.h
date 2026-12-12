@@ -7,7 +7,8 @@
 //     default, a setting) without input, or when a character from another
 //     group is selected.
 //   * Letters come in two layouts (a setting): abc, phone-keypad order, or
-//     fast, grouped and ordered by how often letters are used.
+//     nrst, grouped and ordered by how often letters are used (named after
+//     its D-pad's one-press letters; it was called "fast" before 0.0.6).
 //   * Hold ZL (left trigger) for numbers and symbols; hold ZR (right trigger)
 //     for newline (confirm button), backspace (back button), undo (left)
 //     and redo (top) on the face buttons, and cursor movement on the D-pad.
@@ -34,7 +35,7 @@ struct TextEvent {
 class MultiTap {
 public:
     enum class Mode { Letters, Symbols, Commands };
-    enum class LetterLayout { Abc, Fast };
+    enum class LetterLayout { Abc, Nrst };
     struct Group { Btn button; const char* chars; };
     using Groups = std::array<Group, 8>;
     struct Command { Btn button; TextEvent::Kind kind; const char* text; const char* label; };

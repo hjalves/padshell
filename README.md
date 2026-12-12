@@ -59,7 +59,9 @@ which follows the controller (see Desktop testing; the Switch is always
 nintendo) and shows what it picked. Typing is by button position either way.
 
 **Letters** picks the letter groups (see Entering text): *abc*, in
-phone-keypad order, or *fast*, grouped by how often letters are used.
+phone-keypad order, or *nrst*, grouped by how often letters are used
+(named after its D-pad's one-press letters; called *fast* before 0.0.6,
+and `letters=fast` still loads as it).
 **Commit delay** is how long a previewed character waits before it is
 committed: 250, 300, 400, 500, 600, 800, 1000 (default), 1200 or 1500 ms.
 
@@ -198,7 +200,7 @@ wait types `bd`. For two characters from the same group, wait for
 the first to commit, or tap ZR to commit it straight away. R types a space,
 committing the pending character first: B B, R, Y types `b d`.
 
-| Button | Letters: abc | Letters: fast | ZL held |
+| Button | Letters: abc | Letters: nrst | ZL held |
 |---|---|---|---|
 | B | `a b c` | `e u y` | `1 2 3` |
 | Y | `d e f` | `o d z` | `4 5 6` |
@@ -209,7 +211,7 @@ committing the pending character first: B B, R, Y types `b d`.
 | D-pad up | `t u v` | `r l v` | `- / _ @ & ~ \` |
 | D-pad right | `w x y z` | `n h b q` | ``) ] } > \| ^ ` `` |
 
-The *fast* layout was found by optimising on English prose (this README and
+The *nrst* layout was found by optimising on English prose (this README and
 the devlog) for the fewest presses per letter, with a penalty for consecutive
 letters of a word in the same group, which need a wait or a ZR tap. It takes
 about 1.46 presses per letter against 2.14 for *abc*, with a third as many
@@ -268,10 +270,10 @@ either way.
 
 ## Typing tutor
 
-**tutor** teaches the letter layout chosen in the settings (*abc* or *fast*),
+**tutor** teaches the letter layout chosen in the settings (*abc* or *nrst*),
 using the same multi-tap input as the text editor. Each layout has eight lessons. The
 first two bring in every one-press letter: the four face buttons' (in
-*fast*, e a o i), then the D-pad's (t n s r). The next two finish the face
+*nrst*, e a o i), then the D-pad's (t n s r). The next two finish the face
 buttons, their second presses and then the rest of their letters, and each
 later lesson adds three letters, ordered by presses needed and then by how
 common they are, until all 26 are in. A
@@ -301,7 +303,7 @@ lesson passes at 95% accuracy. A then goes on to the next lesson, or after a
 miss tries again, and B does the other. + opens the tutor menu: *lessons*
 lists them, and any of them can be picked at any time (B goes back to the
 menu). The lesson in use is remembered for each layout in
-`tutor.ini` in the data folder (`abc=3`, `fast=1`), with the hints setting
+`tutor.ini` in the data folder (`abc=3`, `nrst=1`; an older `fast=` still loads), with the hints setting
 (`hints=on`). Progress saved against an older order of the lessons moves to
 the lesson with the same letters.
 
