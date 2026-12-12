@@ -32,7 +32,7 @@ is stopped and joined before padshell exits.
 ## Files
 
 Files manages files where they are, with nothing copied between places.
-Press + and pick where to look: **this Switch**, the SD card, or one of
+Press + and pick where to look: **this Switch** (its SD card) or one of
 the terminal's saved connections, over SFTP.
 
 ![Files on the SD card, in padshell's own folder (the desktop build calls it this computer)](files.png)
