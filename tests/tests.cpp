@@ -27,6 +27,7 @@
 #include "../src/image.h"
 #include "../src/multitap.h"
 #include "../src/netload.h"
+#include "../src/markdown.h"
 #include "../src/skin.h"
 #include "../src/skins/family.h"
 #include "../src/pad.h"
@@ -701,6 +702,51 @@ static void testTermColors() {
     CHECK(same(t.cell(0, 3).fg, Color{1, 2, 3, 255}));
 }
 
+// The role (or kDefault) and boldness at byte `at` of a highlighted line.
+static std::pair<uint32_t, bool> mdAt(const gem::Line& l, size_t at) {
+    gem::AnsiStyle st;
+    for (const gem::AnsiSpan& s : l.spans)
+        if (s.start <= at) st = s.style;
+    if (st.fg == gem::AnsiStyle::kDefault) return {st.fg, st.bold};
+    return {st.fg & ~gem::AnsiStyle::kLook, st.bold};
+}
+
+static void testMarkdown() {
+    using A = gem::AnsiStyle;
+    const uint32_t none = A::kDefault;
+    CHECK(md::isMarkdownName("README.md") && md::isMarkdownName("x.MarkDown") && !md::isMarkdownName("md") &&
+          !md::isMarkdownName("notes.txt"));
+    const auto lines = md::highlight(
+        "---\ntitle: x\n---\n# Title\n## Sub\n#### Deep\nplain `code` and **bold** and *em* and [a link](http://x)\n"
+        "- item\n12. step\n- [x] done\n> quoted\n```sh\n# not a heading\n```\n***\nsnake_case_name stays\r\n");
+    CHECK(lines.size() == 16);
+    CHECK(lines[0].text == "---" && mdAt(lines[1], 0).first == A::Muted && mdAt(lines[2], 0).first == A::Muted);
+    CHECK(mdAt(lines[3], 0) == std::make_pair(uint32_t(A::H1), true));
+    CHECK(mdAt(lines[3], 3).first == A::H1);
+    CHECK(mdAt(lines[4], 0).first == A::H2);
+    CHECK(mdAt(lines[5], 0).first == A::H3);
+    const gem::Line& in = lines[6];
+    CHECK(mdAt(in, 0).first == none);
+    CHECK(mdAt(in, in.text.find("`code`")).first == A::Pre);
+    CHECK(mdAt(in, in.text.find("bold")).second && mdAt(in, in.text.find("bold")).first == none);
+    CHECK(!mdAt(in, in.text.find(" and *em*")).second);
+    CHECK(mdAt(in, in.text.find("em*")).first == A::Emphasis);
+    CHECK(mdAt(in, in.text.find("[a link]")).first == A::Link);
+    CHECK(mdAt(in, in.text.find("(http")).first == A::Muted);
+    CHECK(mdAt(lines[7], 0).first == A::Bullet && mdAt(lines[7], 2).first == none);
+    CHECK(mdAt(lines[8], 0).first == A::Bullet && mdAt(lines[8], 2).first == A::Bullet && mdAt(lines[8], 4).first == none);
+    CHECK(mdAt(lines[9], 2).first == A::Bullet && mdAt(lines[9], 6).first == none);
+    CHECK(mdAt(lines[10], 0).first == A::Bullet && mdAt(lines[10], 2).first == A::Quote);
+    for (int k = 11; k <= 13; ++k) CHECK(mdAt(lines[k], 0).first == A::Pre);
+    CHECK(mdAt(lines[14], 0).first == A::Muted);
+    CHECK(lines[15].text == "snake_case_name stays" && lines[15].spans.empty());
+    // The ** of bold aren't emphasis; emphasis next to bold still is.
+    const auto mix = md::highlight("**b** and *e* and ***both***");
+    CHECK(mdAt(mix[0], 0) == std::make_pair(none, true));
+    CHECK(mdAt(mix[0], 3) == std::make_pair(none, true));
+    CHECK(mdAt(mix[0], mix[0].text.find("*e*")).first == A::Emphasis);
+}
+
 static void testCursorMoves() {
     {   // ZR + D-pad commits the pending character, then moves.
         Sim s;
@@ -1332,6 +1378,7 @@ int main() {
     testFileHelpers();
     testLocalFiles();
     testTermColors();
+    testMarkdown();
     testImages();
     testIdentities();
     testNetload();

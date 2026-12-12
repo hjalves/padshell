@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <ctime>
 
+#include "../markdown.h"
 #include "../shell.h"
 #include "../utf8.h"
 
@@ -376,7 +377,7 @@ void FilesApp::openContents(const std::string& path, std::string data, Shell& sh
 }
 
 void FilesApp::showPreview() {
-    previewLines_ = gem::parsePlain(savedText_);
+    previewLines_ = md::isMarkdownName(filePath_) ? md::highlight(savedText_) : gem::parsePlain(savedText_);
     view_ = View::Preview;
 }
 
@@ -801,7 +802,7 @@ Help FilesApp::help() const {
          }},
         {"A text file",
          {
-             {{}, {}, "A text file opens to be read first, without changes."},
+             {{}, {}, "A text file opens to be read first, without changes. Markdown (.md) is highlighted."},
              {{}, {DUp, DDown}, "scroll; either stick too"},
              {{}, {DLeft, DRight}, "a page up or down"},
              {{ZR}, {DUp, DDown}, "the top or the bottom"},

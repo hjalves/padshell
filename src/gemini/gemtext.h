@@ -11,6 +11,10 @@ namespace gem {
 // kDefault, an xterm palette index (0-255) or kRgb | 0xRRGGBB.
 struct AnsiStyle {
     static constexpr uint32_t kDefault = 0xFFFFFFFF, kRgb = 0x1000000;
+    // kLook | Role: one of the page's own colours (from the skin and theme),
+    // for highlighting that follows the theme (e.g. Markdown in files).
+    static constexpr uint32_t kLook = 0x2000000;
+    enum Role : uint32_t { H1, H2, H3, Link, Pre, Quote, Bullet, Muted, Emphasis };
     uint32_t fg = kDefault, bg = kDefault;
     bool bold = false, reverse = false;
     bool plain() const { return fg == kDefault && bg == kDefault && !bold && !reverse; }
@@ -26,7 +30,7 @@ struct AnsiSpan {
 // applying SGR codes to `state`, which carries over to the next line.
 // Returns the styled spans, or none if the whole line is plain.
 std::vector<AnsiSpan> stripAnsi(std::string& text, AnsiStyle& state);
-// 0xRRGGBB for a colour (palette index or RGB); not for kDefault.
+// 0xRRGGBB for a colour (palette index or RGB); not for kDefault or kLook.
 uint32_t ansiRgb(uint32_t colour);
 
 struct Line {

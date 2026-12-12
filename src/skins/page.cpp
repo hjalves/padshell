@@ -72,9 +72,26 @@ bool external(const std::string& url) {
 // their colours, backgrounds filling their cells. `def` is the line's usual
 // colour, used where no colour is set.
 void styledRow(Gfx& g, Font& f, Font& fb, int x, int y, int ty, int lh, const PageRow& row,
-               const std::vector<gem::AnsiSpan>& spans, Color def, const Palette& P) {
+               const std::vector<gem::AnsiSpan>& spans, Color def, const Palette& P, const PageLook& look) {
     // Text colours are darkened on light themes (as elsewhere); backgrounds are not.
+    // The theme's colours (kLook), picked to tell highlighted parts apart:
+    // the page's where they differ enough, the editor's character colours
+    // where they don't.
     auto colour = [&](uint32_t c, bool bold, bool text) {
+        using A = gem::AnsiStyle;
+        if ((c & A::kLook) && !(c & A::kRgb)) {
+            switch (c & ~A::kLook) {
+                case A::H1: return look.h1;
+                case A::H2: return ink(P.chr[0], P);
+                case A::H3: return ink(P.chr[1], P);
+                case A::Link: return look.link;
+                case A::Pre: return ink(P.chr[3], P);
+                case A::Quote: return look.quote;
+                case A::Bullet: return look.bullet;
+                case A::Emphasis: return ink(P.chr[5], P);
+                default: return P.muted;
+            }
+        }
         if (bold && c < 8) c += 8;  // bold brightens the basic colours, as terminals do
         const uint32_t rgb = gem::ansiRgb(c);
         const Color col{(uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb};
@@ -244,7 +261,7 @@ void pageView(Gfx& g, Rect r, const BrowserView& v, const Palette& P, const Page
         const auto& spans = (*v.lines)[row.line].spans;
         auto body = [&](int bx, Color def) {
             if (spans.empty()) g.printWide(f, bx, ty, row.text, def);
-            else styledRow(g, f, fb, bx, y, ty, lh, row, spans, def, P);
+            else styledRow(g, f, fb, bx, y, ty, lh, row, spans, def, P, look);
         };
         switch (row.kind) {
             case K::H1: g.printWide(fb, x, ty, row.text, look.h1); break;

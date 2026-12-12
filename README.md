@@ -397,7 +397,10 @@ image; B goes up a folder; either stick scrolls, as in gemini; Y makes a new
 text file and X a new folder (on a Switch controller). A text file (UTF-8,
 up to 1 MB) opens in a preview first, to read without changing it: the
 D-pad or either stick scrolls, left/right a page, ZR + up/down the top or
-bottom; A edits it, B goes back to the folder. In the text editor, + save
+bottom; A edits it, B goes back to the folder. Markdown files (`.md`,
+`.markdown`) are highlighted in the theme's colours, markers kept as
+written: headings, list and quote markers, code, links, bold, emphasis,
+rules and front matter. In the text editor, + save
 writes it back and + close returns to the preview (asking about unsaved
 changes); a new file opens straight in the editor. On this Switch a changed
 file is also saved when you switch apps or quit. Windows line ends are kept.
