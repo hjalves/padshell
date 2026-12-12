@@ -1,18 +1,22 @@
-// Markdown syntax highlighting for the text preview in files: the source is
-// kept as written (markers and all), coloured with the page's own colours.
+// Syntax highlighting for the text preview in files: the source is kept as
+// written (markers and all), coloured with the page's own colours.
 #pragma once
 #include <string_view>
 #include <vector>
 
 #include "gemini/gemtext.h"
 
-namespace md {
+namespace hl {
 
-// One Text line per source line, with spans for headings, list and quote
-// markers, code (fenced and inline), links, emphasis, rules and front matter.
-std::vector<gem::Line> highlight(std::string_view text);
+enum class Lang { None, Markdown, Gemtext, Config, Log, Diff };
 
-// Files whose names end in .md or .markdown (any case).
-bool isMarkdownName(std::string_view name);
+// The format of a file, by its name (extension, any case): .md/.markdown,
+// .gmi/.gemini, .ini/.conf/.cfg/.toml/.properties/.env (and .gitconfig,
+// .editorconfig), .log, .diff/.patch. None for anything else.
+Lang langFor(std::string_view path);
 
-}  // namespace md
+// One Text line per source line, with spans for the format's parts. None is
+// plain text (gem::parsePlain, which keeps ANSI colours).
+std::vector<gem::Line> highlight(Lang lang, std::string_view text);
+
+}  // namespace hl

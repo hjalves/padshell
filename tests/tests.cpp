@@ -27,7 +27,7 @@
 #include "../src/image.h"
 #include "../src/multitap.h"
 #include "../src/netload.h"
-#include "../src/markdown.h"
+#include "../src/highlight.h"
 #include "../src/skin.h"
 #include "../src/skins/family.h"
 #include "../src/pad.h"
@@ -714,9 +714,13 @@ static std::pair<uint32_t, bool> mdAt(const gem::Line& l, size_t at) {
 static void testMarkdown() {
     using A = gem::AnsiStyle;
     const uint32_t none = A::kDefault;
-    CHECK(md::isMarkdownName("README.md") && md::isMarkdownName("x.MarkDown") && !md::isMarkdownName("md") &&
-          !md::isMarkdownName("notes.txt"));
-    const auto lines = md::highlight(
+    using L = hl::Lang;
+    CHECK(hl::langFor("README.md") == L::Markdown && hl::langFor("/a.b/x.MarkDown") == L::Markdown &&
+          hl::langFor("md") == L::None && hl::langFor("notes.txt") == L::None && hl::langFor("/x.md/notes") == L::None);
+    CHECK(hl::langFor("index.gmi") == L::Gemtext && hl::langFor("system_settings.ini") == L::Config &&
+          hl::langFor("Cargo.toml") == L::Config && hl::langFor(".gitconfig") == L::Config &&
+          hl::langFor("boot.LOG") == L::Log && hl::langFor("fix.patch") == L::Diff);
+    const auto lines = hl::highlight(L::Markdown,
         "---\ntitle: x\n---\n# Title\n## Sub\n#### Deep\nplain `code` and **bold** and *em* and [a link](http://x)\n"
         "- item\n12. step\n- [x] done\n> quoted\n```sh\n# not a heading\n```\n***\nsnake_case_name stays\r\n");
     CHECK(lines.size() == 16);
@@ -741,10 +745,50 @@ static void testMarkdown() {
     CHECK(mdAt(lines[14], 0).first == A::Muted);
     CHECK(lines[15].text == "snake_case_name stays" && lines[15].spans.empty());
     // The ** of bold aren't emphasis; emphasis next to bold still is.
-    const auto mix = md::highlight("**b** and *e* and ***both***");
+    const auto mix = hl::highlight(L::Markdown, "**b** and *e* and ***both***");
     CHECK(mdAt(mix[0], 0) == std::make_pair(none, true));
     CHECK(mdAt(mix[0], 3) == std::make_pair(none, true));
     CHECK(mdAt(mix[0], mix[0].text.find("*e*")).first == A::Emphasis);
+}
+
+static void testHighlighters() {
+    using A = gem::AnsiStyle;
+    using L = hl::Lang;
+    const uint32_t none = A::kDefault;
+    // Gemtext.
+    auto g = hl::highlight(L::Gemtext, "#Title\n=> gemini://x.org/ A label\n* item\n> q\n```\n# pre\n```\nplain");
+    CHECK(g.size() == 8);
+    CHECK(mdAt(g[0], 0) == std::make_pair(uint32_t(A::H1), true));
+    CHECK(mdAt(g[1], 0).first == A::Bullet && mdAt(g[1], 3).first == A::Link && mdAt(g[1], g[1].text.find("A label")).first == none);
+    CHECK(mdAt(g[2], 0).first == A::Bullet && mdAt(g[3], 2).first == A::Quote);
+    CHECK(mdAt(g[5], 0).first == A::Pre && g[7].spans.empty());
+    // Config.
+    auto c = hl::highlight(L::Config, "; comment\n[atmosphere]\nkey = u32!0x1\nname=\"x y\"\nport: 22\non = true\nHost box");
+    CHECK(mdAt(c[0], 0).first == A::Muted);
+    CHECK(mdAt(c[1], 0) == std::make_pair(uint32_t(A::H1), true));
+    CHECK(mdAt(c[2], 0).first == A::H2 && mdAt(c[2], 4).first == A::Muted && mdAt(c[2], 6).first == A::Muted &&
+          mdAt(c[2], 10).first == A::H3);
+    CHECK(mdAt(c[3], 5).first == A::Pre);
+    CHECK(mdAt(c[4], 0).first == A::H2 && mdAt(c[4], 6).first == A::H3);
+    CHECK(mdAt(c[5], 5).first == A::Emphasis);
+    CHECK(mdAt(c[6], 0).first == A::H2 && mdAt(c[6], 5).first == none);
+    // Logs.
+    auto l = hl::highlight(L::Log, "2026-12-12 17:00:01 ERROR: disk at 0x1F failed\n[warn] low\n[   12.345678] usb 1-1: new\nINFO ok; terror");
+    CHECK(mdAt(l[0], 0).first == A::Muted && mdAt(l[0], 11).first == A::Muted);
+    CHECK(mdAt(l[0], 20) == std::make_pair(uint32_t(A::Removed), true));
+    CHECK(mdAt(l[0], l[0].text.find("0x1F")).first == A::H3 && mdAt(l[0], l[0].text.find("failed")).first == A::Removed);
+    CHECK(mdAt(l[1], 1).first == A::Warning && mdAt(l[2], 0).first == A::Muted && mdAt(l[2], 16).first == none);
+    CHECK(mdAt(l[3], 0).first == A::Link && mdAt(l[3], l[3].text.find("terror")).first == none);
+    // Diffs.
+    auto d = hl::highlight(L::Diff, "diff --git a/x b/x\nindex 1..2 100644\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@ int f()\n ctx\n-old\n--- also removed\n+new\n\\ No newline at end of file");
+    CHECK(mdAt(d[0], 0).first == A::H1 && mdAt(d[1], 0).first == A::Muted);
+    CHECK(mdAt(d[2], 0) == std::make_pair(none, true) && mdAt(d[3], 0) == std::make_pair(none, true));
+    CHECK(mdAt(d[4], 0).first == A::Link && mdAt(d[4], d[4].text.find("int")).first == A::Muted);
+    CHECK(d[5].spans.empty() && mdAt(d[6], 0).first == A::Removed && mdAt(d[7], 0).first == A::Removed);
+    CHECK(mdAt(d[8], 0).first == A::Added && mdAt(d[9], 0).first == A::Muted);
+    // Anything else is plain text, ANSI colours kept.
+    auto plain = hl::highlight(L::None, "\x1b[31mred\x1b[0m");
+    CHECK(plain[0].text == "red" && !plain[0].spans.empty());
 }
 
 static void testCursorMoves() {
@@ -1379,6 +1423,7 @@ int main() {
     testLocalFiles();
     testTermColors();
     testMarkdown();
+    testHighlighters();
     testImages();
     testIdentities();
     testNetload();

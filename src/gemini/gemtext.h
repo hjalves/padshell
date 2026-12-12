@@ -14,7 +14,7 @@ struct AnsiStyle {
     // kLook | Role: one of the page's own colours (from the skin and theme),
     // for highlighting that follows the theme (e.g. Markdown in files).
     static constexpr uint32_t kLook = 0x2000000;
-    enum Role : uint32_t { H1, H2, H3, Link, Pre, Quote, Bullet, Muted, Emphasis };
+    enum Role : uint32_t { H1, H2, H3, Link, Pre, Quote, Bullet, Muted, Emphasis, Added, Removed, Warning };
     uint32_t fg = kDefault, bg = kDefault;
     bool bold = false, reverse = false;
     bool plain() const { return fg == kDefault && bg == kDefault && !bold && !reverse; }

@@ -6,6 +6,7 @@
 
 #include "../image.h"
 #include "../qr.h"
+#include "../term.h"
 #include "common.h"
 
 namespace fam {
@@ -77,6 +78,7 @@ void styledRow(Gfx& g, Font& f, Font& fb, int x, int y, int ty, int lh, const Pa
     // The theme's colours (kLook), picked to tell highlighted parts apart:
     // the page's where they differ enough, the editor's character colours
     // where they don't.
+    const term::Colors tuned = P.light ? term::Colors::TunedLight : term::Colors::TunedDark;
     auto colour = [&](uint32_t c, bool bold, bool text) {
         using A = gem::AnsiStyle;
         if ((c & A::kLook) && !(c & A::kRgb)) {
@@ -89,6 +91,10 @@ void styledRow(Gfx& g, Font& f, Font& fb, int x, int y, int ty, int lh, const Pa
                 case A::Quote: return look.quote;
                 case A::Bullet: return look.bullet;
                 case A::Emphasis: return ink(P.chr[5], P);
+                // Green, red and yellow that read on every theme: the terminal's.
+                case A::Added: return term::ansiColor(tuned, 2);
+                case A::Removed: return term::ansiColor(tuned, 1);
+                case A::Warning: return term::ansiColor(tuned, 3);
                 default: return P.muted;
             }
         }
