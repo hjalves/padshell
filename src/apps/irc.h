@@ -35,6 +35,7 @@ public:
     void onEnter() override;
     void onQuit() override;
     void update(const Gamepad& pad, Shell& shell) override;
+    void tick(Shell& shell) override;  // reads the connections, in the background too
     void render(Gfx& g, Rect area) override;
     Help help() const override;
     Glance glance() const override;

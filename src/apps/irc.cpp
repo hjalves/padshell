@@ -231,7 +231,7 @@ void IrcApp::pollNets(Shell& shell) {
 
         // Mentions elsewhere than on screen: a toast.
         for (const irc::Client::Mention& m : n.client->takeMentions()) {
-            const bool onScreen = here.net == i && here.buf >= 0 &&
+            const bool onScreen = shell.showing(this) && here.net == i && here.buf >= 0 &&
                                   n.client->fold(n.client->buffers()[here.buf].name) == n.client->fold(m.buffer);
             if (onScreen && scroll_ == 0) continue;
             shell.toast(m.buffer + " \xC2\xB7 " + m.line.nick + ": " + m.line.text);
@@ -538,12 +538,17 @@ void IrcApp::updateMenu(const Gamepad& pad, Shell& shell) {
 
 // --- frame ---------------------------------------------------------------------------
 
-void IrcApp::update(const Gamepad& pad, Shell& shell) {
-    held_ = pad.held;
+// Messages, unread counts and mentions (with their toasts) keep coming in
+// while another app is in front or the launcher is open.
+void IrcApp::tick(Shell& shell) {
     retired_.erase(std::remove_if(retired_.begin(), retired_.end(),
                                   [](const std::unique_ptr<irc::Conn>& c) { return c->finished(); }),
                    retired_.end());
     pollNets(shell);
+}
+
+void IrcApp::update(const Gamepad& pad, Shell& shell) {
+    held_ = pad.held;
 
     if (conns_.active()) {
         switch (conns_.update(pad, shell)) {

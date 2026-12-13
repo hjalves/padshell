@@ -29,6 +29,9 @@ public:
     virtual void onLeave() {}                 // backgrounded or shell quitting: save state here
     virtual void onQuit() {}                  // padshell is quitting: stop threads, close devices
     virtual void update(const Gamepad& pad, Shell& shell) = 0;
+    // Every frame, in front or not (before update): work that mustn't wait
+    // for the app to be opened, such as reading what a connection received.
+    virtual void tick(Shell&) {}
     // Draw into `area`, normally by handing a view of the app to the skin.
     virtual void render(Gfx& g, Rect area) = 0;
     // The app's controls, for the help screen its menu opens (Shell::showHelp).

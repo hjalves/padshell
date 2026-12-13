@@ -142,6 +142,7 @@ void Shell::updateHelp(const Gamepad& pad) {
 
 void Shell::update(const Gamepad& pad) {
     pad_ = pad;
+    for (auto& app : apps_) app->tick(*this);
     if (!listenerSynced_) {
         listenerSynced_ = true;
         syncListener();

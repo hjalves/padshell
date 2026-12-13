@@ -26,6 +26,10 @@ public:
     void toast(std::string msg);
     // Shows the app in front's help (App::help) until B closes it.
     void showHelp();
+    // Whether `app` is on screen: in front, with no launcher or help over it.
+    bool showing(const App* app) const {
+        return current_ >= 0 && apps_[current_].get() == app && !launcher_ && !help_;
+    }
 
 private:
     std::vector<std::string> launcherItems() const;
