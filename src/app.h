@@ -24,4 +24,6 @@ public:
     virtual void render(Gfx& g, Rect area) = 0;
     // The app's controls, for the help screen its menu opens (Shell::showHelp).
     virtual Help help() const { return {}; }
+    // Listed under "games" in the launcher, not with the apps.
+    virtual bool game() const { return false; }
 };

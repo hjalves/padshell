@@ -10,6 +10,8 @@
 #include "apps/radio.h"
 #include "apps/ssh.h"
 #include "apps/tutor.h"
+#include "apps/words.h"
+#include "apps/game.h"
 #include "gfx.h"
 #include "pad.h"
 #include "platform.h"
@@ -58,9 +60,16 @@ int main(int argc, char** argv) {
     // the launcher to pick one.
     shell.add(std::make_unique<FilesApp>(platform::dataDir()));
     shell.add(std::make_unique<BrowserApp>(platform::dataDir()));
-    shell.add(std::make_unique<RadioApp>());
     shell.add(std::make_unique<SshApp>(platform::dataDir()));
+    shell.add(std::make_unique<RadioApp>());
+    // Games: falling words is made first, to take its best score over from
+    // tutor.ini (before 0.0.6) before the tutor rewrites that file.
+    auto words = std::make_unique<WordsApp>(platform::dataDir(), platform::assetPath("tutor/words.txt"));
     shell.add(std::make_unique<TutorApp>(platform::dataDir(), platform::assetPath("tutor/words.txt")));
+    shell.add(std::move(words));
+    GameApp::loadWords(platform::assetPath("tutor/words.txt"));
+    for (auto make : {makeCountdown, makeHidden, makeLanes})
+        shell.add(make(platform::dataDir()));
 
     PadTracker tracker;
     while (shell.running()) {

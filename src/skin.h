@@ -98,6 +98,7 @@ struct TutorView {
     std::string layout;           // letter layout, "abc" or "nrst"
     int lesson = 1, lessons = 1;  // 1-based lesson number, and how many
     std::string fresh;            // letters new in this lesson
+    std::string practice;         // practising chosen letters, not a lesson: their name (letterset::name)
     const std::string* text = nullptr;
     size_t pos = 0;               // next character to type
     uint32_t errorAge = UINT32_MAX;  // ms since a wrong character was committed
@@ -119,13 +120,66 @@ struct HomeView {
     std::string version;  // e.g. "0.0.4"
 };
 
-// Falling words, the tutor's game: the game itself, and its best score.
+// Falling words: the game itself, and its best score.
 struct FallView {
     const fall::Game* game = nullptr;
     uint32_t now = 0;      // ms, for flashes and the "+points" pops
     int best = 0;          // best score before this game
-    std::string letters;   // the letters in play
+    std::string letters;   // the letters in play, e.g. "all letters"
+    std::string back = "menu";  // what B does on the game-over card
     EditorView input;      // multi-tap state and held buttons, for the status line
+};
+
+// The letter-layout games (src/apps/games.*): a header (score, info, lives,
+// a time bar), a list of things to draw in the play area, the game-over card
+// and, for the games that type, the status line. Positions are fractions of
+// the play area, so every skin can give it a different size.
+struct GameView {
+    struct Item {
+        enum Kind { Text, Box, Button } kind = Text;
+        // Colours from the theme; Btn is `btn`'s own colour.
+        enum Role { Normal, Muted, Accent, Good, Bad, Warn, Dark, Surface, Raised, Bg, Btn_ } role = Normal;
+        float x = 0, y = 0;  // Text: anchor (by `align`, centred vertically); Box: top left; Button: centre
+        float w = 0, h = 0;  // Box: size
+        std::string text;
+        int px = 32;         // Text: font size; Button: badge size
+        bool bold = false;
+        int align = 0;       // -1 left, 0 centre, 1 right
+        // Text being typed: the first `done` characters in the good colour,
+        // the next underlined (in the item's colour), the rest as normal.
+        int done = -1;
+        Btn btn = (Btn)0;
+        float alpha = 1;
+    };
+    static Item text(float x, float y, std::string s, int px, Item::Role r = Item::Normal, bool bold = false,
+                     int align = 0) {
+        Item i;
+        i.x = x, i.y = y, i.text = std::move(s), i.px = px, i.role = r, i.bold = bold, i.align = align;
+        return i;
+    }
+    static Item box(float x, float y, float w, float h, Item::Role r, float alpha = 1, Btn b = (Btn)0) {
+        Item i;
+        i.kind = Item::Box, i.x = x, i.y = y, i.w = w, i.h = h, i.role = r, i.alpha = alpha, i.btn = b;
+        return i;
+    }
+    static Item button(float x, float y, Btn b, int px, Item::Role r = Item::Btn_) {
+        Item i;
+        i.kind = Item::Button, i.x = x, i.y = y, i.btn = b, i.px = px, i.role = r;
+        return i;
+    }
+
+    std::string title;               // the game's name, for the skins that show one
+    std::string score, info;         // top left, and the middle (muted)
+    int lives = -1, maxLives = 3;    // squares at the top right (none for -1)
+    float timeLeft = -1;             // 0..1, a bar under the header (none for < 0)
+    std::vector<Item> items;
+    // The game-over card, its hints once `hints` (after a guard).
+    bool over = false, hints = false, newBest = false;
+    std::string overTitle = "game over";
+    std::vector<std::string> overLines;  // the first one is the score line
+    std::string again = "play again", back = "menu";
+    bool status = false;  // the multi-tap status line under the play area
+    EditorView input;
 };
 
 // The SSH app: the terminal's cells, written by the remote shell (or by
@@ -199,6 +253,7 @@ public:
     virtual void browser(Gfx&, Rect, const BrowserView&) {}
     virtual void tutor(Gfx&, Rect, const TutorView&) {}
     virtual void fall(Gfx&, Rect, const FallView&) {}
+    virtual void game(Gfx&, Rect, const GameView&) {}
     virtual void home(Gfx&, Rect, const HomeView&) {}
     virtual void radio(Gfx&, Rect, const RadioView&) {}
     virtual void terminal(Gfx&, Rect, const TermView&) {}

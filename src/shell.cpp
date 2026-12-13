@@ -66,6 +66,20 @@ void Shell::switchTo(int index) {
     apps_[current_]->onEnter();
 }
 
+std::vector<int> Shell::launcherApps() const {
+    std::vector<int> out;
+    for (int i = 0; i < (int)apps_.size(); ++i)
+        if (!apps_[i]->game()) out.push_back(i);
+    return out;
+}
+
+std::vector<int> Shell::gameApps() const {
+    std::vector<int> out;
+    for (int i = 0; i < (int)apps_.size(); ++i)
+        if (apps_[i]->game()) out.push_back(i);
+    return out;
+}
+
 std::vector<std::string> Shell::launcherItems() const {
     switch (page_) {
         // The pages for padshell as a whole, then one per app with settings.
@@ -87,10 +101,16 @@ std::vector<std::string> Shell::launcherItems() const {
         }
         case Page::Files: return {"editor text size: " + skins::editorSizeName()};
         case Page::Terminal: return {"colours: " + skins::termColorsName()};
+        case Page::Games: {
+            std::vector<std::string> items;
+            for (int i : gameApps()) items.push_back(apps_[i]->heading());
+            return items;
+        }
         case Page::Apps: break;
     }
     std::vector<std::string> items;
-    for (const auto& a : apps_) items.push_back(a->heading());
+    for (int i : launcherApps()) items.push_back(apps_[i]->heading());
+    if (!gameApps().empty()) items.push_back("games");
     items.push_back("settings");
     items.push_back("quit");
     return items;
@@ -131,8 +151,16 @@ void Shell::update(const Gamepad& pad) {
     if (pad.hit(Minus)) {
         help_ = false;
         launcher_ = !launcher_;
+        // Opens on the app in front: on its line, or on its game's.
         page_ = Page::Apps;
-        sel_ = std::max(current_, 0);
+        sel_ = 0;
+        const auto apps = launcherApps(), games = gameApps();
+        if (const auto it = std::find(games.begin(), games.end(), current_); it != games.end()) {
+            page_ = Page::Games;
+            sel_ = (int)(it - games.begin());
+        } else if (const auto at = std::find(apps.begin(), apps.end(), current_); at != apps.end()) {
+            sel_ = (int)(at - apps.begin());
+        }
         return;
     }
     if (pad.hit(LStick) && !launcher_) {
@@ -190,11 +218,24 @@ void Shell::update(const Gamepad& pad) {
         }
         return;
     }
+    if (page_ == Page::Games) {
+        // The games; B goes back to the launcher, on "games".
+        if (pad.hit(backBtn())) {
+            page_ = Page::Apps;
+            sel_ = (int)launcherApps().size();
+            return;
+        }
+        if (pad.hit(confirmBtn())) {
+            launcher_ = false;
+            switchTo(gameApps()[sel_]);
+        }
+        return;
+    }
     if (page_ == Page::Settings) {
         // The settings pages; B goes back to the launcher, on "settings".
         if (pad.hit(backBtn())) {
             page_ = Page::Apps;
-            sel_ = (int)apps_.size();
+            sel_ = (int)launcherApps().size() + (gameApps().empty() ? 0 : 1);
             return;
         }
         if (pad.hit(confirmBtn()) || pad.hit(DRight)) {
@@ -204,8 +245,8 @@ void Shell::update(const Gamepad& pad) {
         }
         return;
     }
-    // Launcher: apps, then "settings" and "quit".
-    const int settingsItem = n - 2, quitItem = n - 1;
+    // Launcher: apps, then "games" (if any), "settings" and "quit".
+    const int settingsItem = n - 2, quitItem = n - 1, gamesItem = gameApps().empty() ? -1 : n - 3;
     if (pad.hit(backBtn())) launcher_ = false;
     if (!pad.hit(confirmBtn())) return;
     if (sel_ == settingsItem) {
@@ -213,9 +254,14 @@ void Shell::update(const Gamepad& pad) {
         sel_ = 0;
         return;
     }
+    if (sel_ == gamesItem) {
+        page_ = Page::Games;
+        sel_ = 0;
+        return;
+    }
     launcher_ = false;
     if (sel_ == quitItem) quit();
-    else switchTo(sel_);
+    else switchTo(launcherApps()[sel_]);
 }
 
 void Shell::render(Gfx& g) {
@@ -251,7 +297,8 @@ void Shell::render(Gfx& g) {
         skin.home(g, area, home);
     }
     if (launcher_) {
-        const char* title = page_ == Page::Settings     ? "settings"
+        const char* title = page_ == Page::Games        ? "games"
+                            : page_ == Page::Settings   ? "settings"
                             : page_ == Page::Appearance ? "settings \xC2\xB7 appearance"
                             : page_ == Page::Input      ? "settings \xC2\xB7 input"
                             : page_ == Page::System     ? "settings \xC2\xB7 system"

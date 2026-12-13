@@ -1,10 +1,10 @@
-// Falling words: the tutor's game. Words drift down the screen and are typed
-// before they land, using only the letters learned so far. Typing a word's
+// Falling words: words drift down the screen and are typed before they
+// land, using only the letters given. Typing a word's
 // first letter locks onto the lowest word starting with it; its other
 // letters must follow. A word that lands costs a life; three, and the game
 // is over. Every eight words the level rises: words fall faster and come
 // more often. Pure (time comes in as milliseconds) so it can be unit tested;
-// the tutor app runs it and the skins draw it.
+// the falling words app runs it and the skins draw it.
 #pragma once
 #include <cstdint>
 #include <string>
@@ -33,7 +33,9 @@ public:
 
     // `words` are the words that may fall (only the lesson's letters);
     // `letters` fill in short drills when there are too few of them.
-    void start(const std::vector<std::string>& words, const std::string& letters, uint32_t seed, uint32_t ms);
+    // `speed` scales how fast words fall and how often they come (1 is normal).
+    void start(const std::vector<std::string>& words, const std::string& letters, uint32_t seed, uint32_t ms,
+               float speed = 1.0f);
     // Moves the words, lands them, and sends new ones. Time spent away
     // (in a menu) doesn't count: each step is at most a tenth of a second.
     void update(uint32_t ms);
@@ -68,6 +70,7 @@ private:
     int score_ = 0, lives_ = kLives, level_ = 1, cleared_ = 0;
     uint32_t last_ = 0, lastMiss_ = 0, lastLand_ = 0, ended_ = 0, now_ = 0;
     float untilSpawn_ = 0;
+    float speed_ = 1.0f;
     uint32_t rng_ = 1;
 };
 

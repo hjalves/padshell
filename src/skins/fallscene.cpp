@@ -10,12 +10,10 @@ void fallScene(Gfx& g, Rect a, const FallView& v, const Palette& P) {
     const fall::Game& game = *v.game;
     const uint32_t now = v.now;
 
-    // Score, the letters in play, and lives (squares, lost ones hollow).
+    // Score, the level and the letters, and lives (squares, lost ones hollow).
     Font& info = g.font(P.bold, 24), &small = g.font(P.mono, 18);
     g.draw(info, a.x, a.y, "score " + std::to_string(game.score()), P.text);
-    std::string letters;
-    for (char c : v.letters) letters += std::string(letters.empty() ? "" : " ") + c;
-    const std::string mid = "level " + std::to_string(game.level()) + "  \xC2\xB7  " + letters;
+    const std::string mid = "level " + std::to_string(game.level()) + "  \xC2\xB7  " + v.letters;
     g.drawCentered(small, a.x + a.w / 2, a.y + (info.lineH() - small.lineH()) / 2, mid, P.muted);
     const int s = 18;
     for (int i = 0; i < fall::Game::kLives; ++i) {
@@ -87,14 +85,14 @@ void fallScene(Gfx& g, Rect a, const FallView& v, const Palette& P) {
     if (now - game.endedAt() < 800) return;
     const int bs = 30;
     Font& hf = g.font(P.mono, 20);
-    const int w1 = bs + 8 + Gfx::measure(hf, "play again"), w2 = bs + 8 + Gfx::measure(hf, "lessons");
+    const int w1 = bs + 8 + Gfx::measure(hf, "play again"), w2 = bs + 8 + Gfx::measure(hf, v.back);
     int x = cx + (cw - (w1 + 28 + w2)) / 2;
     const int y = cy + ch - 62;
     badge(g, x, y, bs, confirmBtn(), buttonColor(confirmBtn(), P), P.dark, P.bold);
     g.draw(hf, x + bs + 8, y + (bs - hf.lineH()) / 2, "play again", P.text);
     x += w1 + 28;
     badge(g, x, y, bs, backBtn(), buttonColor(backBtn(), P), P.dark, P.bold);
-    g.draw(hf, x + bs + 8, y + (bs - hf.lineH()) / 2, "lessons", P.text);
+    g.draw(hf, x + bs + 8, y + (bs - hf.lineH()) / 2, v.back, P.text);
 }
 
 }  // namespace fam

@@ -88,9 +88,10 @@ public:
         for (char c : v.fresh) fresh += std::string(fresh.empty() ? "" : " ") + c;
         if (!focus_)
             g.draw(g.font(P.mono, 17), mx(), topY() + 44,
-               "lesson " + std::to_string(v.lesson) + " of " + std::to_string(v.lessons) + " \xC2\xB7 " + v.layout +
-                   " letters \xC2\xB7 new: " + fresh,
-               P.muted);
+                   !v.practice.empty() ? "practice \xC2\xB7 " + v.layout + " \xC2\xB7 " + v.practice
+                                       : "lesson " + std::to_string(v.lesson) + " of " + std::to_string(v.lessons) +
+                                             " \xC2\xB7 " + v.layout + " letters \xC2\xB7 new: " + fresh,
+                   P.muted);
         if (v.results) {
             tutorResults(g, v);
             return;
@@ -185,10 +186,17 @@ public:
 
     void fall(Gfx& g, Rect a, const FallView& v) override {
         sync();
-        if (!focus_) g.draw(g.font(P.mono, 17), mx(), topY() + 44, "falling words \xC2\xB7 type them before they land", P.muted);
+        if (!focus_) g.draw(g.font(P.mono, 17), mx(), topY() + 44, "type them before they land", P.muted);
         const int top = focus_ ? a.y : topY() + 90;
         fallScene(g, {mx(), top, Gfx::W - 2 * mx(), statusY() - 24 - top}, v, P);
         if (!v.game->over()) status(g, v.input);
+    }
+
+    void game(Gfx& g, Rect a, const GameView& v) override {
+        sync();
+        const int top = focus_ ? a.y : topY() + 60;
+        gameScene(g, {mx(), top, Gfx::W - 2 * mx(), statusY() - 24 - top}, v, P);
+        if (v.status && !v.over) status(g, v.input);
     }
 
     void files(Gfx& g, Rect a, const FilesView& v) override {
@@ -216,7 +224,7 @@ public:
         const tutor::Result& r = v.result;
         Font& big = g.font(P.bold, 44), &f = g.font(P.mono, 30), &fb = g.font(P.bold, 30);
         int y = topY() + 120;
-        g.draw(big, mx(), y, r.passed ? "lesson passed" : "not yet: aim for 95% accuracy",
+        g.draw(big, mx(), y, r.passed ? (v.practice.empty() ? "lesson passed" : "well done") : "not yet: aim for 95% accuracy",
                ink(r.passed ? P.letters : P.caps, P));
         y += 70;
         if (r.passed && !v.nextFresh.empty()) {
@@ -224,7 +232,7 @@ public:
             for (char c : v.nextFresh) letters += std::string(letters.empty() ? "" : " ") + c;
             g.draw(f, mx(), y, "next: lesson " + std::to_string(v.lesson + 1) + " adds " + letters, P.text);
             y += 50;
-        } else if (r.passed && v.lastLesson) {
+        } else if (r.passed && v.lastLesson && v.practice.empty()) {
             g.draw(f, mx(), y, "every letter learned", P.text);
             y += 50;
         }

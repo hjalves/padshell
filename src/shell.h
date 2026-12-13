@@ -39,9 +39,13 @@ private:
     bool launcher_ = false;
     // Which launcher page is open: the apps, the settings, or one of the
     // settings' pages.
-    enum class Page { Apps, Settings, Appearance, Input, System, Files, Terminal };
+    enum class Page { Apps, Games, Settings, Appearance, Input, System, Files, Terminal };
     Page page_ = Page::Apps;
     int sel_ = 0;
+    // The apps (indexes into apps_) on the launcher's first page and on its
+    // games page, in the order added.
+    std::vector<int> launcherApps() const;
+    std::vector<int> gameApps() const;
     bool running_ = true;
     bool focus_ = false;  // focus mode, toggled with the left stick click
     Gamepad pad_;  // last input, for controller diagrams

@@ -22,8 +22,10 @@ uint32_t Game::rand() {
     return rng_;
 }
 
-void Game::start(const std::vector<std::string>& words, const std::string& letters, uint32_t seed, uint32_t ms) {
+void Game::start(const std::vector<std::string>& words, const std::string& letters, uint32_t seed, uint32_t ms,
+                 float speed) {
     *this = Game{};
+    speed_ = speed > 0 ? speed : 1.0f;
     rng_ = seed ? seed : 0x9e3779b9u;
     for (const auto& w : words)
         if (w.size() >= 2 && w.size() <= kMaxWordLen && w.find_first_not_of(letters) == std::string::npos)
@@ -64,7 +66,7 @@ void Game::update(uint32_t ms) {
     std::erase_if(pops_, [&](const Pop& p) { return ms - p.at > kPopMs; });
     if (over()) return;
 
-    const float speed = 1.0f / fallSeconds(level_);
+    const float speed = speed_ / fallSeconds(level_);
     for (Word& w : words_) w.y += speed * dt;
     // Landed words cost a life each.
     for (int i = (int)words_.size() - 1; i >= 0; --i) {
@@ -85,7 +87,7 @@ void Game::update(uint32_t ms) {
     const int maxWords = std::min(7, 3 + level_ / 2);
     if (untilSpawn_ <= 0 && (int)words_.size() < maxWords) {
         spawn();
-        untilSpawn_ = spawnSeconds(level_);
+        untilSpawn_ = spawnSeconds(level_) / speed_;
     }
 }
 

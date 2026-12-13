@@ -3,12 +3,14 @@
 [![ci](https://github.com/hjalves/padshell/actions/workflows/ci.yml/badge.svg)](https://github.com/hjalves/padshell/actions/workflows/ci.yml)
 
 A Nintendo Switch homebrew "shell": a set of apps in one process, driven
-entirely by the gamepad. It has five apps so far, picked from the launcher
-(−): **files**, the SD card's files or another computer's over SFTP, with a
-text editor you type into with phone-style multi-tap on the face buttons and
-D-pad (no on-screen keyboard); **gemini**, a browser for the
-[Gemini protocol](https://geminiprotocol.net/); **radio**, internet radio;
-**terminal**, an SSH terminal; and **tutor**, lessons for learning to type that way.
+entirely by the gamepad. It has four apps and five games so far, picked
+from the launcher (−): **files**, the SD card's files or another computer's
+over SFTP, with a text editor you type into with phone-style multi-tap on
+the face buttons and D-pad (no on-screen keyboard); **gemini**, a browser
+for the [Gemini protocol](https://geminiprotocol.net/); **terminal**, an SSH
+terminal; **radio**, internet radio; and, under **games**, **tutor**,
+lessons for learning to type that way, **falling words**, a typing game,
+and three small games for learning the letter layout.
 
 padshell is vibe coded: written with an AI coding assistant. Its
 development log is at <https://hjalves.github.io/padshell/>.
@@ -270,7 +272,7 @@ either way.
 
 ## Typing tutor
 
-**tutor** teaches the letter layout chosen in the settings (*abc* or *nrst*),
+**tutor** (launcher → games) teaches the letter layout chosen in the settings (*abc* or *nrst*),
 using the same multi-tap input as the text editor. Each layout has eight lessons. The
 first two bring in every one-press letter: the four face buttons' (in
 *nrst*, e a o i), then the D-pad's (t n s r). The next two finish the face
@@ -288,15 +290,6 @@ lights up above the status line, with its group and the number of presses.
 The **hints** setting in the tutor menu (+) turns this off (A or
 left/right), for practising from memory.
 
-**Falling words**, in the tutor menu, is a game with the letters learned so
-far (those of the lesson in use). Words drift down the screen; type one
-before it lands. Its first letter locks onto the lowest word starting with
-it, and the rest must follow. A word that lands costs one of three lives.
-Every eight words the level rises, and words fall faster and come more
-often. Points are the word's length times ten times the level. + pauses it
-in the menu; after the game, A plays again and B goes back to the lesson.
-The best score is kept in `tutor.ini` (`fall_best=`).
-
 At the end of a lesson it shows speed (words per minute), accuracy, presses
 per letter against the fewest possible, and how many hints were shown. A
 lesson passes at 95% accuracy. A then goes on to the next lesson, or after a
@@ -306,6 +299,58 @@ menu). The lesson in use is remembered for each layout in
 `tutor.ini` in the data folder (`abc=3`, `nrst=1`; an older `fast=` still loads), with the hints setting
 (`hints=on`). Progress saved against an older order of the lessons moves to
 the lesson with the same letters.
+
+*practice* in the tutor menu types text of letters you choose instead of a
+lesson's, with the same letters menu as the games (each letter button on or
+off, and how many letters of each, counted from the first; the choice is
+shared with them). A on its results gives more of it; *lessons* goes back
+to them. Whether you're practising is remembered too (`practice=on`).
+
+## Falling words
+
+**falling words** (launcher → games) is a typing game. Words drift down the
+screen; type one before it lands. Its first letter locks onto the lowest
+word starting with it, and the rest must follow. A word that lands costs
+one of three lives. Every eight words the level rises, and words fall faster
+and come more often. Points are the word's length times ten times the level.
+
+Its menu (+) has *new game*, *speed*, *letters* and *help*, and pauses the
+game; after it, A plays again and B opens the menu. *speed* (slow, normal,
+fast or very fast) scales how fast words fall and how often they come, on
+top of the levels; each speed keeps its own best score. *letters* chooses
+the letters the words are made of, as in the letter-layout games below.
+Changing either starts a new game. The best scores and the speed are kept
+in `fall.ini` (`fall_best=` for normal, `fall_best_slow=` and so on, and
+`speed=`); a best score from before 0.0.6, when the game was in the
+tutor's menu, is taken over from `tutor.ini`.
+
+## Letter-layout games
+
+Three small games under launcher → games, each drilling a part of the
+letter layout. They share a menu (+: *new game*, *help* and, for count down and lanes,
+*speed* and *letters*), a game-over card (A plays again, B opens the
+menu), and `games.ini`, which keeps each game's best (`<game>_best=`, and
+`<game>_best_slow=` and so on for the other speeds) and speed (`<game>_speed=`).
+
+*letters* (shared with falling words) picks the letters to play with: each
+letter button on or off, and how many letters of each, counted from the
+first: all, 1 (the one-press letters), up to 2 or up to 3. *all letters*
+turns everything back on. It's kept in `games.ini` too (`keys=`, a mask of
+the buttons, and `reach=`); a change starts a new game.
+
+- **count down**: type the letter shown before its clock runs out. Letters
+  further along their button are worth more and come more often; a miss
+  costs one of three lives and shows where the letter was. Its menu has
+  *speed* (as in falling words), which scales the clock.
+- **hidden word**: guess a five-letter word in six tries; each guess's
+  letters are marked as in the right place, elsewhere, or absent, and each
+  button's letters are coloured by what's known.
+- **lanes**: notes fall down eight lanes, one per letter button, to be hit
+  as they cross the line. They spell words, each letter its button pressed
+  as many times as it takes, so the rhythm is the multi-tap's; a letter's
+  first note shows it. A missed letter costs one of five lives. Its menu has
+  *speed* too (slow, normal, fast or very fast, as in falling words), with
+  a best score for each.
 
 ## Gemini browser
 
@@ -524,6 +569,10 @@ src/
   app.h             interface every app implements
   apps/browser.*    the Gemini browser
   apps/tutor.*      the typing tutor
+  apps/words.*      falling words, the typing game (the game itself is fall.*)
+  apps/game.*       what the letter-layout games share (menu, best scores)
+  apps/letterset.*  the letters the games play with, and its menu
+  apps/games/       the letter-layout games, one file each (helpers in games.*)
   apps/radio.*      internet radio
   apps/ssh.*        terminal, the SSH client
   apps/files.*      files, SFTP file management (helpers in fileutil.*)
@@ -545,7 +594,8 @@ tools/              build script, xdotool typing helper for desktop testing,
 ### Adding an app
 
 Subclass `App` (`title`, `heading`, `update`, `render`, and optionally
-`onEnter`/`onLeave`), then register it in `main.cpp` with `shell.add(...)`;
+`onEnter`/`onLeave`; `game()` returning true lists it under games), then
+register it in `main.cpp` with `shell.add(...)`;
 padshell starts on a home screen with no app open, showing its version;
 − or A opens the launcher to pick one. Apps draw through the skin (`skin.h`)
 and those that need text input use `MultiTap` or the single-line

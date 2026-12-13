@@ -164,6 +164,16 @@ public:
         if (!v.game->over()) status(g, v.input);
     }
 
+    void game(Gfx& g, Rect, const GameView& v) override {
+        P = palette();
+        const Rect pr = panelRect();
+        std::string t = v.title;
+        for (char& c : t) c = (char)std::toupper((unsigned char)c);
+        panel(g, pr, t.c_str());
+        gameScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, v, P);
+        if (v.status && !v.over) status(g, v.input);
+    }
+
     void files(Gfx& g, Rect, const FilesView& v) override {
         P = palette();
         const Rect pr = panelRect();
@@ -193,7 +203,10 @@ public:
             std::snprintf(lesson, sizeof lesson, "%02d/%02d", v.lesson, v.lessons);
             std::string fresh;
             for (char c : v.fresh) fresh += std::string(fresh.empty() ? "" : " ") + (char)std::toupper((unsigned char)c);
-            telemetry(g, {{"DRILL", lesson}, {"LETTERS", upper(v.layout)}, {"NEW", fresh}}, "", P.caps);
+            if (!v.practice.empty())
+                telemetry(g, {{"DRILL", "PRACTICE"}, {"LETTERS", upper(v.layout)}, {"SET", upper(v.practice)}}, "", P.caps);
+            else
+                telemetry(g, {{"DRILL", lesson}, {"LETTERS", upper(v.layout)}, {"NEW", fresh}}, "", P.caps);
         }
         const Rect pr = panelRect();
         panel(g, pr, v.results ? "REPORT" : "DRILL");
@@ -665,14 +678,14 @@ private:
         int y = pr.y + 28;
         const Color hc = ink(r.passed ? P.letters : P.caps, P);
         fillPoly(g, {{x0 + 0.0f, y + 12.0f}, {x0 + 12.0f, y + 24.0f}, {x0 + 0.0f, y + 36.0f}}, hc);
-        g.draw(big, x0 + 26, y, r.passed ? "LESSON PASSED" : "NOT YET: AIM FOR 95% ACCURACY", hc);
+        g.draw(big, x0 + 26, y, r.passed ? (v.practice.empty() ? "LESSON PASSED" : "WELL DONE") : "NOT YET: AIM FOR 95% ACCURACY", hc);
         y += 62;
         std::string next;
         if (r.passed && !v.nextFresh.empty()) {
             std::string letters;
             for (char c : v.nextFresh) letters += std::string(letters.empty() ? "" : " ") + c;
             next = "next: lesson " + std::to_string(v.lesson + 1) + " adds " + letters;
-        } else if (r.passed && v.lastLesson) {
+        } else if (r.passed && v.lastLesson && v.practice.empty()) {
             next = "every letter learned";
         }
         if (!next.empty()) g.draw(f, x0 + 26, y, next, P.text);

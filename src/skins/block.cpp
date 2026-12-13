@@ -129,6 +129,15 @@ public:
         if (!v.game->over()) status(g, v.input);
     }
 
+    void game(Gfx& g, Rect, const GameView& v) override {
+        P = palette();
+        const Rect b = boxRect();
+        box(g, b, P.surface, 7, shadowAccent());
+        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, v.title, P.letters, P.dark, 2, 3);
+        gameScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
+        if (v.status && !v.over) status(g, v.input);
+    }
+
     void files(Gfx& g, Rect, const FilesView& v) override {
         P = palette();
         const Rect b = boxRect();
@@ -163,10 +172,16 @@ public:
             for (char c : v.fresh) fresh += std::string(fresh.empty() ? "" : " ") + c;
             Font& tf = g.font(P.bold, 15);
             int x = b.x + 24;
-            x += tag(g, tf, x, b.y - 14, "lesson " + std::to_string(v.lesson) + " / " + std::to_string(v.lessons), P.letters,
-                     P.dark, 2, 3) + 10;
-            x += tag(g, tf, x, b.y - 14, v.layout + " letters", P.bg, P.text, 2, 3) + 10;
-            tag(g, tf, x, b.y - 14, "new: " + fresh, P.bg, P.text, 2, 3);
+            if (!v.practice.empty()) {
+                x += tag(g, tf, x, b.y - 14, "practice", P.letters, P.dark, 2, 3) + 10;
+                x += tag(g, tf, x, b.y - 14, v.layout + " letters", P.bg, P.text, 2, 3) + 10;
+                tag(g, tf, x, b.y - 14, v.practice, P.bg, P.text, 2, 3);
+            } else {
+                x += tag(g, tf, x, b.y - 14, "lesson " + std::to_string(v.lesson) + " / " + std::to_string(v.lessons),
+                         P.letters, P.dark, 2, 3) + 10;
+                x += tag(g, tf, x, b.y - 14, v.layout + " letters", P.bg, P.text, 2, 3) + 10;
+                tag(g, tf, x, b.y - 14, "new: " + fresh, P.bg, P.text, 2, 3);
+            }
         }
         if (v.results) {
             results(g, b, v);
@@ -514,13 +529,13 @@ private:
         Font& big = g.font(P.bold, 42), &f = g.font(P.mono, 22);
         const int x0 = b.x + 30;
         int y = b.y + 36;
-        g.draw(big, x0, y, r.passed ? "lesson passed" : "not yet: aim for 95% accuracy", ink(r.passed ? P.letters : P.caps, P));
+        g.draw(big, x0, y, r.passed ? (v.practice.empty() ? "lesson passed" : "well done") : "not yet: aim for 95% accuracy", ink(r.passed ? P.letters : P.caps, P));
         y += 64;
         if (r.passed && !v.nextFresh.empty()) {
             std::string letters;
             for (char c : v.nextFresh) letters += std::string(letters.empty() ? "" : " ") + c;
             g.draw(f, x0, y, "next: lesson " + std::to_string(v.lesson + 1) + " adds " + letters, P.text);
-        } else if (r.passed && v.lastLesson) {
+        } else if (r.passed && v.lastLesson && v.practice.empty()) {
             g.draw(f, x0, y, "every letter learned", P.text);
         }
         y += 62;

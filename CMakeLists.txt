@@ -64,6 +64,7 @@ add_executable(padshell
   src/skins/backgrounds.cpp
   src/skins/block.cpp
   src/skins/fallscene.cpp
+  src/skins/gamescene.cpp
   src/skins/flat.cpp
   src/skins/homescene.cpp
   src/skins/hud.cpp
@@ -71,6 +72,13 @@ add_executable(padshell
   src/skins/settings.cpp
   src/apps/browser.cpp
   src/apps/tutor.cpp
+  src/apps/words.cpp
+  src/apps/game.cpp
+  src/apps/letterset.cpp
+  src/apps/games/countdown.cpp
+  src/apps/games/hidden.cpp
+  src/apps/games/lanes.cpp
+  src/games.cpp
   src/apps/radio.cpp
   src/radio.cpp
   src/term.cpp
@@ -142,7 +150,7 @@ else()
             ${CMAKE_CURRENT_SOURCE_DIR}/romfs $<TARGET_FILE_DIR:padshell>/romfs)
 
   enable_testing()
-  add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/tutor.cpp src/fall.cpp src/qr.cpp src/netload.cpp src/radio.cpp src/skin.cpp src/gfx.cpp src/image.cpp
+  add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/tutor.cpp src/fall.cpp src/games.cpp src/qr.cpp src/netload.cpp src/radio.cpp src/skin.cpp src/gfx.cpp src/image.cpp
     src/gemini/url.cpp src/gemini/gemtext.cpp src/highlight.cpp src/gemini/identity.cpp src/term.cpp src/ssh/session.cpp src/ssh/connections.cpp src/apps/fileutil.cpp)
   target_link_libraries(padshell_tests PRIVATE PkgConfig::SDL PkgConfig::SSH2 m mbedtls ZLIB::ZLIB Threads::Threads vterm)
   target_compile_options(padshell_tests PRIVATE ${PADSHELL_WARNINGS})

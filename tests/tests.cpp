@@ -21,6 +21,7 @@
 
 #include "../src/apps/fileutil.h"
 #include "../src/fall.h"
+#include "../src/games.h"
 #include "../src/gemini/gemtext.h"
 #include "../src/gemini/identity.h"
 #include "../src/gemini/url.h"
@@ -1298,6 +1299,14 @@ static void testFall() {
     CHECK(g.words()[0].y - y < 0.1f / fall::Game::fallSeconds(1) + 1e-4f);
 
     // Faster and more often with each level, within bounds.
+    // Twice the speed: twice as far in the same time.
+    fall::Game slow, fast;
+    slow.start({"tea"}, "aet", 4, 0, 1.0f);
+    fast.start({"tea"}, "aet", 4, 0, 2.0f);
+    for (uint32_t t = 50; t <= 1000; t += 50) slow.update(t), fast.update(t);
+    CHECK(!slow.words().empty() && !fast.words().empty());
+    if (!slow.words().empty() && !fast.words().empty())
+        CHECK(std::fabs(fast.words()[0].y - 2 * slow.words()[0].y) < 1e-3f);
     CHECK(fall::Game::fallSeconds(2) < fall::Game::fallSeconds(1) && fall::Game::fallSeconds(50) >= 6);
     CHECK(fall::Game::spawnSeconds(2) < fall::Game::spawnSeconds(1) && fall::Game::spawnSeconds(50) >= 1.3f);
 }
@@ -1399,6 +1408,32 @@ static void testSsh() {
     CHECK(term.rows() == 10 && term.cols() == 40);
 }
 
+static void testGames() {
+    using namespace games;
+    const auto& nrst = MultiTap::letters(MultiTap::LetterLayout::Nrst);
+    const auto& abc = MultiTap::letters(MultiTap::LetterLayout::Abc);
+    // Hidden word: places first, then elsewhere, no more often than the letter occurs.
+    CHECK(feedback("apple", "apple") == "ggggg");
+    CHECK(feedback("apple", "paper") == "yygy.");
+    CHECK(feedback("abbey", "babes") == "yygg.");
+    CHECK(feedback("hello", "lllll") == "..gg.");
+    CHECK(feedback("hello", "olleh") == "yygyy");
+    // Presses and pairs.
+    CHECK(buttonOf(nrst, 'e') == South && pressesOf(nrst, 'y') == 3 && pressesOf(abc, 's') == 4);
+    CHECK(lettersOn(nrst, South | DDown, 0) == "egmtuy");
+    CHECK(lettersOn(nrst, South | DDown, 1) == "et");
+    CHECK(lettersOn(abc, DLeft, 3) == "pqr");
+    CHECK(onlyFrom("tree", "ter") && !onlyFrom("tree", "te") && !onlyFrom("", "abc"));
+    // Lanes: a letter is its button pressed as many times as it takes.
+    const std::vector<Btn> n = notesFor(abc, "cab");
+    CHECK(n.size() == 6 && std::all_of(n.begin(), n.end(), [](Btn b) { return b == South; }));
+    CHECK(notesFor(nrst, "to") == (std::vector<Btn>{DDown, West}));
+    Rng r(42);
+    bool inRange = true;
+    for (int i = 0; i < 1000; ++i) inRange = inRange && r.below(7) < 7;
+    CHECK(inRange);
+}
+
 int main() {
     testBuffer();
     testSsh();
@@ -1409,6 +1444,7 @@ int main() {
     testLetterSettings();
     testTutor();
     testFall();
+    testGames();
     testQr();
     testUndo();
     testTextInput();

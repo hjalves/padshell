@@ -126,6 +126,10 @@ void homeScene(Gfx& g, Rect r, const HomeView& v, const Palette& p);
 // frame around it and the status line under it.
 void fallScene(Gfx& g, Rect field, const FallView& v, const Palette& p);
 
+// One of the letter-layout games in `field`: its header, its items and the
+// game-over card. The skins draw their own frame and the status line.
+void gameScene(Gfx& g, Rect field, const GameView& v, const Palette& p);
+
 // The SSH terminal in `r`: where it's connected and its status on a line
 // at the top, the cells under it (the remote shell's colours, the theme's
 // text and background where the shell uses the defaults), and the cursor.
