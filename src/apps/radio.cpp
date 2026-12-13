@@ -159,3 +159,12 @@ Help RadioApp::help() const {
                  {{}, {Plus}, "menu: stop, reload stations, help"},
              }}};
 }
+
+Glance RadioApp::glance() const {
+    Glance g;
+    if (playing_ < 0) return g;
+    g.active = true;
+    const std::string now = cleanTitle(player_.status().title);
+    g.info = now.empty() ? stations_[playing_].name : now + "\n" + stations_[playing_].name;
+    return g;
+}

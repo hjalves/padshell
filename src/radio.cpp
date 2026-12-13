@@ -62,6 +62,98 @@ Head parseHead(const std::string& head) {
     return h;
 }
 
+namespace {
+
+// Windows-1252's characters for 0x80-0x9F (0: undefined there), which
+// stations sending "Latin-1" mostly mean.
+const uint16_t kCp1252[32] = {0x20AC, 0,      0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
+                              0x2039, 0x0152, 0,      0x017D, 0,      0,      0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
+                              0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0,      0x017E, 0x0178};
+
+// Strict UTF-8 into code points; false when `s` isn't UTF-8.
+bool decodeUtf8(const std::string& s, std::vector<uint32_t>& out) {
+    out.clear();
+    for (size_t i = 0; i < s.size();) {
+        const unsigned char c = s[i];
+        int n = 0;
+        uint32_t cp = 0;
+        if (c < 0x80) n = 0, cp = c;
+        else if ((c & 0xE0) == 0xC0 && c >= 0xC2) n = 1, cp = c & 0x1F;
+        else if ((c & 0xF0) == 0xE0) n = 2, cp = c & 0x0F;
+        else if ((c & 0xF8) == 0xF0 && c <= 0xF4) n = 3, cp = c & 0x07;
+        else return false;
+        if (i + n >= s.size() + (n ? 0 : 1) && n) return false;
+        for (int k = 1; k <= n; ++k) {
+            const unsigned char d = s[i + k];
+            if ((d & 0xC0) != 0x80) return false;
+            cp = cp << 6 | (d & 0x3F);
+        }
+        if ((n == 2 && cp < 0x800) || (n == 3 && (cp < 0x10000 || cp > 0x10FFFF)) || (cp >= 0xD800 && cp <= 0xDFFF))
+            return false;
+        out.push_back(cp);
+        i += n + 1;
+    }
+    return true;
+}
+
+std::string encodeUtf8(uint32_t c) {
+    std::string o;
+    if (c < 0x80) o += (char)c;
+    else if (c < 0x800) o += (char)(0xC0 | c >> 6), o += (char)(0x80 | (c & 0x3F));
+    else if (c < 0x10000)
+        o += (char)(0xE0 | c >> 12), o += (char)(0x80 | (c >> 6 & 0x3F)), o += (char)(0x80 | (c & 0x3F));
+    else
+        o += (char)(0xF0 | c >> 18), o += (char)(0x80 | (c >> 12 & 0x3F)), o += (char)(0x80 | (c >> 6 & 0x3F)),
+            o += (char)(0x80 | (c & 0x3F));
+    return o;
+}
+
+// The byte a Windows-1252 (or Latin-1) character stands for; -1 for none.
+int cp1252Byte(uint32_t c) {
+    if (c < 0x80 || (c >= 0xA0 && c <= 0xFF)) return (int)c;
+    if (c >= 0x80 && c <= 0x9F) return (int)c;  // Latin-1's control range, as is
+    for (int i = 0; i < 32; ++i)
+        if (kCp1252[i] == c) return 0x80 + i;
+    return -1;
+}
+
+}  // namespace
+
+std::string fixEncoding(const std::string& s) {
+    std::vector<uint32_t> cps;
+    if (!decodeUtf8(s, cps)) {
+        // Not UTF-8: Windows-1252 (Latin-1 with curly quotes and dashes).
+        std::string out;
+        for (unsigned char c : s) {
+            const uint32_t cp = c >= 0x80 && c <= 0x9F && kCp1252[c - 0x80] ? kCp1252[c - 0x80] : c;
+            out += encodeUtf8(cp);
+        }
+        return out;
+    }
+    // UTF-8 encoded twice (its bytes read as Windows-1252 and encoded
+    // again): "Ã¡" for "á". Undo it while the result is still UTF-8 with
+    // fewer characters, so real text in those characters is left alone.
+    std::string cur = s;
+    for (int round = 0; round < 3; ++round) {
+        std::string bytes;
+        bool high = false, ok = true;
+        for (uint32_t c : cps) {
+            const int b = cp1252Byte(c);
+            if (b < 0) {
+                ok = false;
+                break;
+            }
+            high |= b >= 0x80;
+            bytes += (char)b;
+        }
+        std::vector<uint32_t> again;
+        if (!ok || !high || !decodeUtf8(bytes, again) || again.size() == cps.size()) break;
+        cur = std::move(bytes);
+        cps = std::move(again);
+    }
+    return cur;
+}
+
 std::string streamTitle(const std::string& meta) {
     const std::string key = "StreamTitle='";
     const size_t a = meta.find(key);
@@ -71,7 +163,7 @@ std::string streamTitle(const std::string& meta) {
     size_t b = meta.find("';", from);
     if (b == std::string::npos) b = meta.rfind('\'');
     if (b == std::string::npos || b < from) return "";
-    return trim(meta.substr(from, b - from));
+    return fixEncoding(trim(meta.substr(from, b - from)));
 }
 
 void IcyDemux::feed(const unsigned char* p, size_t n, std::vector<unsigned char>& audio) {

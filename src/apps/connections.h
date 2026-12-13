@@ -16,9 +16,26 @@
 
 class Shell;
 
+// What differs between the apps' connections: the usual port, what each
+// field's prompt says, and the help's note.
+struct ConnectionKind {
+    int defaultPort = 22;
+    const char* prompts[5] = {
+        "Name for this connection (left empty: user@host):",
+        "Host name or address:",
+        "Port (22 unless the server says otherwise):",
+        "User name:",
+        "Password (left empty: asked for each time; saved in plain text on the SD card):",
+    };
+    const char* noPassword = "(ask when connecting)";
+    const char* note = "console and files share the connections. A saved password is kept in plain text on the SD "
+                       "card; leave it empty to be asked each time. The first time, you're shown the server's "
+                       "key to trust; if it ever changes, you're warned.";
+};
+
 class ConnectionManager {
 public:
-    ConnectionManager(std::string path, std::string appName);
+    ConnectionManager(std::string path, std::string appName, ConnectionKind kind = {});
 
     enum class Action { None, Connect, Local, Disconnect, Help };
 
@@ -41,7 +58,7 @@ public:
     void used(const std::string& name);  // moves it to the top of the list
 
     // Help sections for the list and the form.
-    static std::vector<HelpSection> help();
+    std::vector<HelpSection> help() const;
 
 private:
     enum class Menu { None, List, Edit, Delete };
@@ -59,6 +76,7 @@ private:
     bool onConn() const { return menu_ == Menu::List && sel_ >= first() && sel_ - first() < (int)conns_.size(); }
 
     std::string path_, app_, local_;
+    ConnectionKind kind_;
     std::vector<ssh::Connection> conns_;
     ssh::Connection chosen_, draft_;
     bool connected_ = false;

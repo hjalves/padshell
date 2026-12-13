@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "gemini/gemtext.h"
+#include "app.h"
 #include "gfx.h"
 #include "help.h"
 #include "multitap.h"
@@ -200,6 +201,60 @@ struct TermView {
     TermLayout* layout = nullptr;
 };
 
+// The launcher's first page in one of the horizontal layouts ("tiles",
+// "carousel" or "dock"; "list" uses the menu): the apps, with what each is
+// doing, and the rest (games, settings, quit).
+struct LauncherView {
+    struct Item {
+        std::string name;
+        Glance glance;
+        bool current = false;  // the app in front
+    };
+    std::string style;
+    std::vector<Item> apps, more;
+    bool inMore = false;  // the selection is in `more`
+    int sel = 0;          // within its row
+};
+
+// IRC: a buffer (a channel, a conversation or the server's messages) with
+// the buffers as tabs along the top and the message being typed under it.
+// The skin says how far up the lines can scroll.
+struct ChatLayout {
+    int maxScroll = 0;  // rows the lines can scroll up (from the bottom)
+    int page = 1;       // rows that show
+    int inputTop = 0;   // the input's first row shown, kept between frames
+};
+struct ChatView {
+    struct Line {
+        enum Kind { Message, Action, Notice, Event, Error, Info };
+        Kind kind = Message;
+        std::string time;  // "17:12"
+        std::string nick;  // empty for lines without one
+        std::string text;
+        bool self = false, highlight = false;
+        bool unreadMark = false;  // the first unread line: a rule above it
+    };
+    struct Tab {
+        std::string name;
+        int unread = 0;
+        bool highlight = false;  // one of the unread mentions this user
+        bool current = false;
+        bool server = false;     // a network's own buffer
+        bool off = false;        // a channel left, or a network not connected
+    };
+    std::string where;   // the network, e.g. "libera"
+    std::string target;  // the buffer, e.g. "#padshell"
+    std::string topic;
+    std::string status;  // e.g. "12 people", "connecting…"
+    std::vector<Tab> tabs;
+    const std::vector<Line>* lines = nullptr;
+    int scroll = 0;      // rows scrolled up from the newest
+    float scrollFrac = 0;  // and part of the next row (the stick scrolls smoothly)
+    EditorView input;    // the message being typed
+    std::string placeholder;  // shown in the empty input, e.g. "message #padshell"
+    ChatLayout* layout = nullptr;
+};
+
 // An app's help, scrolled by the shell: the skin says how tall it is and
 // how much of it shows.
 struct HelpLayout {
@@ -260,6 +315,10 @@ public:
     virtual void terminal(Gfx&, Rect, const TermView&) {}
     virtual void help(Gfx&, Rect, const HelpView&) {}
     virtual void files(Gfx&, Rect, const FilesView&) {}
+    virtual void chat(Gfx&, Rect, const ChatView&) {}
+    // The horizontal launchers, in `area` (the app's, which the shell
+    // leaves empty for tiles and carousel; the dock goes over the app).
+    virtual void launcher(Gfx& g, Rect area, const LauncherView& v);
     // A modal list (app launcher, editor menu), drawn over everything.
     // Extra button hints for a menu's status line, after select and cancel.
     using MenuHints = std::vector<std::pair<Btn, std::string>>;
@@ -285,6 +344,9 @@ int fontCount();
 int fontIndex();
 std::string fontName(int i);
 void selectFont(int i);
+// The launcher's layout: "tiles", "carousel", "dock" or "list".
+std::string launcherName();
+void cycleLauncher(int step);
 // Moving background behind any theme: "none", "starfield", "constellations",
 // "fireflies", "meteors", "snow", "tunnel", "aurora", "orbits" or "grid".
 std::string backgroundName();

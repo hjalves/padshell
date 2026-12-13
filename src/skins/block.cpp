@@ -163,6 +163,15 @@ public:
         status(g, v.input);
     }
 
+    void chat(Gfx& g, Rect, const ChatView& v) override {
+        P = palette();
+        const Rect b = boxRect();
+        box(g, b, P.surface, 7, shadowAccent());
+        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "chat", P.letters, P.dark, 2, 3);
+        chatScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
+        status(g, v.input);
+    }
+
     void tutor(Gfx& g, Rect, const TutorView& v) override {
         P = palette();
         const Rect b = boxRect();
@@ -303,31 +312,61 @@ public:
               const MenuHints& extra = {}) override {
         P = palette();
         g.fill({0, 0, Gfx::W, Gfx::H}, withAlpha(P.bg, 200));
-        const int n = std::max(1, (int)items.size());
         const int top = boxTop(), bottom = statusY() - 26;
-        const int pitch = std::min(64, (bottom - top - 60) / n), h = pitch - 12;
+        const ListWindow win = listWindow((int)items.size(), sel, (bottom - top - 80) / 52);
+        const int n = std::max(1, win.count);
+        const int pitch = std::min(64, (bottom - top - 80) / n), h = pitch - 12;
         const int size = std::clamp(h * 3 / 4, 16, 32);
         Font& f = g.font(P.mono, size), &fb = g.font(P.bold, size);
         int w = 620;
         for (const auto& it : items) w = std::max(w, Gfx::measure(fb, it) + 110);
         w = std::min(w, Gfx::W - 2 * mx() - 10);
-        const Rect b{mx(), top, w, 48 + n * pitch};
+        const Rect b{mx(), top, w, 48 + n * pitch + (win.count < (int)items.size() ? 20 : 0)};
         box(g, b, P.surface, 8, shadowAccent());
         tag(g, g.font(P.bold, 17), b.x + 24, b.y - 15, title, P.letters, P.dark, 2, 3);
-        int y = b.y + 32;
-        for (int i = 0; i < (int)items.size(); ++i, y += pitch) {
+        int y = b.y + 32 + (win.above() || win.below((int)items.size()) ? 10 : 0);
+        const int first = y;
+        for (int i = win.first; i < win.first + win.count; ++i, y += pitch) {
             const bool on = i == sel;
             const Rect row{b.x + 22, y, b.w - 50, h};
             if (on) box(g, row, P.letters, 5, shadowKey(), 3);
-            g.draw(on ? fb : f, row.x + 20, y + (h - f.lineH()) / 2, items[i], on ? P.dark : P.text);
+            g.draw(on ? fb : f, row.x + 20, y + (h - f.lineH()) / 2, fitWidth(on ? fb : f, items[i], row.w - 80), on ? P.dark : P.text);
             if (on) g.draw(fb, row.x + row.w - 40, y + (h - f.lineH()) / 2, "\xE2\x86\x92", P.dark);
         }
+        listArrows(g, b.x + b.w - 50, first, y - 12, win.above(), win.below((int)items.size()), P.text);
         g.fill({0, statusY() - 12, Gfx::W, Gfx::H - statusY() + 12}, P.bg);
         std::vector<std::pair<std::vector<Btn>, std::string>> hs = {
             {{DUp, DDown}, "navigate"}, {{confirmBtn()}, "select"}, {{backBtn()}, "cancel"}};
         for (const auto& [bt, what] : extra) hs.push_back({{bt}, what});
         keyLine(g, hs, 0);
         tagRight(g, g.font(P.bold, 17), Gfx::W - mx(), statusY() + 1, "menu", P.text, P.bg);
+    }
+
+    // The launcher in the main box: tiles as boxes on hard shadows, the
+    // selected one in its colour, lifted.
+    void launcher(Gfx& g, Rect, const LauncherView& v) override {
+        P = palette();
+        LauncherLook look = launcherLook(P);
+        look.tile = [this](Gfx& g, Rect r, Color c, bool on) {
+            if (on) {
+                box(g, {r.x - 3, r.y - 3, r.w, r.h}, c, 9, shadowAccent());
+            } else {
+                box(g, r, P.surface, 5, shadowKey());
+                g.fill({r.x + 3, r.y + 3, r.w - 6, 10}, c);
+            }
+        };
+        look.dock = [this](Gfx& g, Rect r) { box(g, r, P.surface, 7, shadowAccent()); };
+        Rect in{};
+        if (v.style != "dock") {
+            const Rect b = boxRect();
+            box(g, b, P.surface, 7, shadowAccent());
+            tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "apps", P.letters, P.dark, 2, 3);
+            in = {b.x + 32, b.y + 36, b.w - 64, b.h - 50};
+        }
+        const KeyHints hs = launcherScene(g, in, v, P, look);
+        g.fill({0, statusY() - 12, Gfx::W, Gfx::H - statusY() + 12}, P.bg);
+        keyLine(g, hs, 0);
+        tagRight(g, g.font(P.bold, 17), Gfx::W - mx(), statusY() + 1, "apps", P.text, P.bg);
     }
 
 private:

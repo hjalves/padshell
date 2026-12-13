@@ -163,6 +163,15 @@ public:
         status(g, v.input);
     }
 
+    void chat(Gfx& g, Rect, const ChatView& v) override {
+        P = palette();
+        const Rect b = boxRect();
+        mainBox(g, b);
+        if (!focus_) labels(g, b, {{"chat", true}, {v.where}}, {});
+        chatScene(g, inner(b), v, P);
+        status(g, v.input);
+    }
+
     void tutor(Gfx& g, Rect, const TutorView& v) override {
         P = palette();
         const Rect b = boxRect();
@@ -297,27 +306,56 @@ public:
               const MenuHints& extra = {}) override {
         P = palette();
         g.fill({0, 0, Gfx::W, Gfx::H}, withAlpha(P.bg, 200));
-        const int n = std::max(1, (int)items.size());
         const Rect area = boxRect();
         const int top = area.y, bottom = statusY() - 26;
-        const int pitch = std::min(62, (bottom - top - 70) / n), h = pitch - 10;
+        const int avail = bottom - top - menuTop() - 60;
+        const ListWindow win = listWindow((int)items.size(), sel, avail / 50);
+        const bool scrolls = win.count < (int)items.size();
+        const int n = std::max(1, win.count);
+        const int pitch = std::min(62, avail / n), h = pitch - 10;
         const int size = std::clamp(h * 3 / 4, 16, 32);
         Font& f = g.font(P.mono, size), &fb = g.font(P.bold, size);
         int w = 620;
         for (const auto& it : items) w = std::max(w, Gfx::measure(fb, it) + 110);
         w = std::min(w, area.w);
-        const Rect b{area.x, top, w, 56 + n * pitch};
+        const Rect b{area.x, top, w, 56 + n * pitch + (scrolls ? 24 : 0)};
         menuBox(g, b, title);
-        int y = b.y + menuTop();
-        for (int i = 0; i < (int)items.size(); ++i, y += pitch) {
+        int y = b.y + menuTop() + (scrolls ? 12 : 0);
+        const int first = y;
+        for (int i = win.first; i < win.first + win.count; ++i, y += pitch) {
             const bool on = i == sel;
             const Rect r{b.x + 22, y, b.w - 44, h};
             if (on) row(g, r, true);
-            g.draw(on ? fb : f, r.x + 20, y + (h - f.lineH()) / 2, items[i], on ? rowInk() : P.text);
+            g.draw(on ? fb : f, r.x + 20, y + (h - f.lineH()) / 2, fitWidth(on ? fb : f, items[i], r.w - 40), on ? rowInk() : P.text);
         }
+        listArrows(g, b.x + b.w - 40, first, y - 10, win.above(), win.below((int)items.size()), P.muted);
         g.fill({0, statusY() - 12, Gfx::W, Gfx::H - statusY() + 12}, P.bg);
         Hints hs = {{{DUp, DDown}, "navigate"}, {{confirmBtn()}, "select"}, {{backBtn()}, "cancel"}};
         for (const auto& [bt, what] : extra) hs.push_back({{bt}, what});
+        keyLine(g, hs, 0);
+    }
+
+    // The launcher in the main box: the selected tile as a cell in its
+    // colour, the others as cards, all in the skin's shapes.
+    void launcher(Gfx& g, Rect, const LauncherView& v) override {
+        P = palette();
+        LauncherLook look = launcherLook(P);
+        look.tile = [this](Gfx& g, Rect r, Color c, bool on) {
+            if (on) cell(g, r, c, true);
+            else card(g, r, c);
+        };
+        look.tileInk = [this](Color c, bool on) { return on ? cellInk(c, true) : P.text; };
+        look.dock = [this](Gfx& g, Rect r) { card(g, r, P.letters); };
+        const Rect b = boxRect();
+        Rect in{b.x, 0, b.w, 0};
+        if (v.style != "dock") {
+            mainBox(g, b);
+            labels(g, b, {{"apps", true}}, {});
+            const Rect i = inner(b);
+            in = {i.x + 4, i.y + 8, i.w - 8, i.h - 8};
+        }
+        const Hints hs = launcherScene(g, in, v, P, look);
+        g.fill({0, statusY() - 12, Gfx::W, Gfx::H - statusY() + 12}, P.bg);
         keyLine(g, hs, 0);
     }
 

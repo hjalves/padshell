@@ -3,12 +3,13 @@
 [![ci](https://github.com/hjalves/padshell/actions/workflows/ci.yml/badge.svg)](https://github.com/hjalves/padshell/actions/workflows/ci.yml)
 
 A Nintendo Switch homebrew "shell": a set of apps in one process, driven
-entirely by the gamepad. It has four apps and five games so far, picked
+entirely by the gamepad. It has five apps and five games so far, picked
 from the launcher (−): **files**, the SD card's files or another computer's
 over SFTP, with a text editor you type into with phone-style multi-tap on
 the face buttons and D-pad (no on-screen keyboard); **gemini**, a browser
 for the [Gemini protocol](https://geminiprotocol.net/); **console**, an SSH
-terminal; **radio**, internet radio; and, under **games**, **tutor**,
+terminal; **chat**, an IRC client made for the soju bouncer; **radio**,
+internet radio; and, under **games**, **tutor**,
 lessons for learning to type that way, **falling words**, a typing game,
 and three small games for learning the letter layout.
 
@@ -41,7 +42,7 @@ keep their hints. It isn't saved: padshell always starts without it.
 
 Press − and choose *settings*, then one of its pages. **Appearance**
 has the **skin**, the colour **theme**, the **font**, the moving
-**background** and the two **margins**; **input** has the **buttons** layout, the **letters**
+**background**, the two **margins** and the **launcher**; **input** has the **buttons** layout, the **letters**
 layout and the **commit delay**. Each is independent of the others.
 **System** has the **nxlink listener** and shows the screen's current
 **resolution** (the real output in pixels, such as 1280 × 720 handheld or
@@ -52,7 +53,7 @@ Highlight one and press A, or D-pad left/right, to change it while the menu
 stays open as a preview; B goes back a page. They are saved in
 `settings.ini` in padshell's data folder (`skin=flat`, `theme=sunset`, `font=space-mono`,
 `background=grid`, `buttons=auto`, `letters=abc`, `commit=1000`,
-`side_margin=64`, `top_margin=42`, `editor_size=medium`, `term_colors=tuned`; an older `starfield=on` still loads as
+`side_margin=64`, `top_margin=42`, `launcher=tiles`, `editor_size=medium`, `term_colors=tuned`; an older `starfield=on` still loads as
 the starfield and `skin=layout` as flat).
 
 **Buttons** picks where confirm (A) and back (B) are and which labels the
@@ -72,6 +73,13 @@ them or just for a narrower page. **Side margins** are 32, 48, 64 (default),
 96 or 128 px. **Top & bottom margins** place the top bar 26, 42 (default),
 58, 74 or 90 px from the top, and the button hints as far up from the
 bottom; the text editor and the tutor show fewer lines when that leaves less room.
+
+**Launcher** is how − shows the apps: *tiles* (the default), a row of
+large tiles with what each app is doing (the song playing, unread
+messages) and games, settings and quit under them; *carousel*, one large
+tile at a time with its neighbours at the sides; *dock*, a strip along the
+bottom over the app you're in; or *list*, the plain menu. Each skin draws
+them in its own style.
 
 **Files → editor text size** is the text editor's: *small* (28 px, about
 11 lines of 60 columns), *medium* (38 px, the default, 8 lines of 50) or
@@ -491,6 +499,30 @@ list is the menu: rename, delete (a folder with everything in it), refresh, hidd
 files, connections and help. If the connection was
 lost, after the Switch slept say, the next action connects again.
 
+## Chat
+
+**chat** is an IRC client, made to work with the
+[soju](https://soju.im/) bouncer. Connected to soju, it opens every network
+soju has, each channel with its recent history (soju keeps it while the
+Switch is off), and what you read is marked read on your other clients too
+(Goguma, gamja, senpai...). It also connects to a plain IRC server.
+
++ is the menu: go to a buffer, the people in a channel (A on one opens a
+conversation), close, connections and help. Connections are saved as
+console's are, in their own list (`irc_connections.ini`): the server, the
+port (6697, TLS; 6667 is plain text), the user name (also the nick) and the
+password, sent with SASL. The server's key is trusted on first use.
+
+Every network, channel and conversation is a tab along the top; ZR + L and
+ZR + R move between them, and the tabs count what's unread (red when it's
+for you). Type a message with multi-tap and send it with ZR + A; ZR + Y
+completes a nick (again for the next one), ZR + X clears the message and
+ZR + up/down scroll a page; the left stick scrolls smoothly. Messages starting with / are commands: /join #channel,
+/part, /close, /me, /msg nick text, /query nick, /nick, /topic, /names and
+/quote; others go to the server as they are (/whois nick). A mention
+elsewhere shows as a message at the top. If the connection drops, it
+connects again by itself.
+
 ## Radio
 
 **radio** plays internet radio stations, and keeps playing while you use
@@ -613,10 +645,14 @@ src/
   apps/games/       the letter-layout games, one file each (helpers in games.*)
   apps/radio.*      internet radio
   apps/ssh.*        console, the SSH client
+  apps/irc.*        chat, the IRC client
   apps/files.*      files, SFTP file management (helpers in fileutil.*)
-  apps/connections.* the saved SSH connections, shared by console and files
+  apps/connections.* the saved connections: SSH (console and files) and IRC
   highlight.*       syntax highlighting for the text preview in files
   ssh/              the SSH session thread (libssh2): shell and SFTP
+  irc/              IRC: messages, the protocol and its soju extensions
+                    (client.*, tested without a network) and the
+                    connection thread (conn.*, TLS with mbedtls)
   gemini/           URL handling, gemtext parsing, TLS client and identities (mbedtls)
   textinput.h       single-line multi-tap field (address bar, prompts)
 tests/              host-only unit tests

@@ -26,6 +26,8 @@
 #include "../src/gemini/identity.h"
 #include "../src/gemini/url.h"
 #include "../src/image.h"
+#include "../src/irc/client.h"
+#include "../src/irc/message.h"
 #include "../src/multitap.h"
 #include "../src/netload.h"
 #include "../src/highlight.h"
@@ -1230,6 +1232,13 @@ static void testRadioParsing() {
     CHECK(radio::streamTitle("StreamTitle='Boards of Canada - Roygbiv';StreamUrl='';") == "Boards of Canada - Roygbiv");
     CHECK(radio::streamTitle("StreamTitle='Don't Stop';") == "Don't Stop");  // quotes inside
     CHECK(radio::streamTitle("StreamUrl='x';").empty());
+    // Venice Classic Radio's titles: UTF-8 encoded twice.
+    CHECK(radio::streamTitle("StreamTitle='(Budapest - \xc3\x83\xc2\x81rp\xc3\x83\xc2\xa1" "d Jo\xc3\x83\xc2\xb3)';") ==
+          "(Budapest - \xc3\x81rp\xc3\xa1" "d Jo\xc3\xb3)");
+    CHECK(radio::fixEncoding("caf\xc3\xa9") == "caf\xc3\xa9");                       // UTF-8 as it is
+    CHECK(radio::fixEncoding("caf\xe9 \x93x\x94") == "caf\xc3\xa9 \xe2\x80\x9cx\xe2\x80\x9d");  // Windows-1252
+    CHECK(radio::fixEncoding("don\xc3\xa2\xe2\x82\xac\xe2\x84\xa2t") == "don\xe2\x80\x99t");  // ’ through 1252
+    CHECK(radio::fixEncoding("\xc3\x83 x") == "\xc3\x83 x");                          // a real Ã stays
 
     // A stream with metaint 4: 4 audio bytes, a metadata block, 4 more.
     std::string meta = "StreamTitle='A - B';";
@@ -1453,6 +1462,137 @@ static void testGames() {
     CHECK(inRange);
 }
 
+static void testIrcMessages() {
+    irc::Message m;
+    CHECK(irc::parse("@time=2026-12-13T17:12:25.123Z;msgid=a\\sb :nick!u@h PRIVMSG #chan :hello there", m));
+    CHECK(m.command == "PRIVMSG" && m.source == "nick!u@h" && m.nick() == "nick");
+    CHECK(m.params.size() == 2 && m.param(0) == "#chan" && m.param(1) == "hello there");
+    CHECK(m.tag("msgid") == "a b" && m.tag("time") == "2026-12-13T17:12:25.123Z");
+    CHECK(irc::parse("ping :x", m) && m.command == "PING" && m.param(0) == "x");
+    CHECK(irc::parse(":srv 005 me CHANTYPES=# :are supported", m) && m.params.size() == 3);
+    CHECK(!irc::parse("", m));
+    CHECK(irc::line({"PRIVMSG", "#a", "hi there"}) == "PRIVMSG #a :hi there");
+    CHECK(irc::line({"JOIN", "#a"}) == "JOIN #a");
+    CHECK(irc::line({"PRIVMSG", "#a", ":)"}) == "PRIVMSG #a ::)");
+    CHECK(irc::line({"PRIVMSG", "#a", ""}) == "PRIVMSG #a :");
+    CHECK(irc::unescapeTag(irc::escapeTag("a; b\\c")) == "a; b\\c");
+    CHECK(irc::fold("Nick[A]") == "nick{a}" && irc::fold("Nick[A]", "ascii") == "nick[a]");
+    CHECK(irc::stripFormatting("\x02" "bold\x02 \x03" "04,12red\x03 \x1Dit") == "bold red it");
+    std::string cmd, rest;
+    CHECK(irc::ctcp("\x01" "ACTION waves\x01", cmd, rest) && cmd == "ACTION" && rest == "waves");
+    const long long t = irc::parseTime("2026-12-13T17:12:25.123Z");
+    CHECK(t == 1797181945123LL);
+    CHECK(irc::formatTime(t) == "2026-12-13T17:12:25.123Z");
+    CHECK(irc::parseTime("2026-12-13T17:12:25Z") == 1797181945000LL);
+    CHECK(irc::base64("test\0test\0testpass" + std::string()) == "dGVzdA==");
+    CHECK(irc::saslPlain("test", "testpass") == std::vector<std::string>{"dGVzdAB0ZXN0AHRlc3RwYXNz"});
+}
+
+// Lines in, lines out: a soju login, a bound network, history and markers.
+static void testIrcClient() {
+    auto drain = [](irc::Client& c) { return c.takeOut(); };
+    auto has = [](const std::vector<std::string>& v, const std::string& s) {
+        return std::find(v.begin(), v.end(), s) != v.end();
+    };
+    irc::Config cfg;
+    cfg.nick = cfg.user = "test";
+    cfg.password = "testpass";
+    cfg.bind = "1";
+    cfg.serverName = "alpha";  // the bouncer's name for the network
+    irc::Client c(cfg);
+    c.setNow(1797181945000LL);
+    c.start();
+    auto out = drain(c);
+    CHECK(out.size() == 3 && out[0] == "CAP LS 302" && out[1] == "NICK test");
+    c.handle(":srv CAP * LS * :sasl=PLAIN server-time batch");
+    CHECK(drain(c).empty());  // more to come
+    c.handle(":srv CAP * LS :soju.im/bouncer-networks draft/chathistory draft/read-marker echo-message message-tags");
+    out = drain(c);
+    CHECK(out.size() == 1 && out[0].rfind("CAP REQ :sasl server-time message-tags batch", 0) == 0);
+    c.handle(":srv CAP * ACK :sasl server-time batch message-tags echo-message draft/chathistory draft/read-marker soju.im/bouncer-networks");
+    CHECK(drain(c) == std::vector<std::string>{"AUTHENTICATE PLAIN"});
+    c.handle("AUTHENTICATE +");
+    CHECK(drain(c) == std::vector<std::string>{"AUTHENTICATE dGVzdAB0ZXN0AHRlc3RwYXNz"});
+    c.handle(":srv 903 test :SASL authentication successful");
+    out = drain(c);
+    CHECK(out == (std::vector<std::string>{"BOUNCER BIND 1", "CAP END"}));
+    c.handle(":srv 001 test :Welcome");
+    c.handle(":srv 005 test CASEMAPPING=ascii CHANTYPES=# NETWORK=Upstream PREFIX=(ov)@+ :are supported");
+    CHECK(c.registered() && c.networkName() == "alpha");
+    out = drain(c);
+    CHECK(out.size() == 1 && out[0].rfind("CHATHISTORY TARGETS", 0) == 0);
+
+    // Joining: the buffer, its names, the history and the read marker.
+    c.handle("@time=2026-12-13T16:59:00.000Z :test!u@h JOIN #chan");
+    CHECK(has(drain(c), "CHATHISTORY LATEST #chan * 100"));
+    c.handle(":srv 353 test = #chan :@test +bob alice");
+    c.handle(":srv 366 test #chan :End");
+    const int ch = c.find("#chan");
+    CHECK(ch == 1 && c.buffers()[ch].members.size() == 3 && c.buffers()[ch].members["bob"].prefix == "+");
+    c.handle("BATCH +h chathistory #chan");
+    c.handle("@batch=h;time=2026-12-13T17:00:00.000Z;msgid=1 :bob!u@h PRIVMSG #chan :old one");
+    c.handle("@batch=h;time=2026-12-13T17:01:00.000Z;msgid=2 :alice!u@h PRIVMSG #chan :test: hi");
+    c.handle("BATCH -h");
+    c.handle("MARKREAD #chan timestamp=2026-12-13T17:00:30.000Z");
+    const irc::Buffer& b = c.buffers()[ch];
+    CHECK(b.lines.size() == 3);  // joined, and the two
+    CHECK(b.unread == 1 && b.highlight);
+    // The same message live again is dropped.
+    c.handle("@time=2026-12-13T17:01:00.000Z;msgid=2 :alice!u@h PRIVMSG #chan :test: hi");
+    CHECK(c.buffers()[ch].lines.size() == 3);
+    c.markRead(ch);
+    CHECK(has(drain(c), "MARKREAD #chan timestamp=2026-12-13T17:01:00.000Z"));
+    CHECK(c.buffers()[ch].unread == 0);
+
+    // A private message opens a conversation (and asks for its history).
+    c.handle("@time=2026-12-13T17:02:00.000Z :bob!u@h PRIVMSG test :psst");
+    const int q = c.find("bob");
+    CHECK(q > ch && c.buffers()[q].kind == irc::Buffer::Query && c.buffers()[q].unread == 1);
+    CHECK(has(drain(c), "CHATHISTORY LATEST bob * 100"));
+    // Sending: with echo-message nothing is added until it comes back.
+    c.say(q, "hello");
+    CHECK(drain(c) == std::vector<std::string>{"PRIVMSG bob hello"});
+    CHECK(c.buffers()[q].lines.size() == 1);
+    c.handle(":test!u@h PRIVMSG bob hello");
+    CHECK(c.buffers()[q].lines.size() == 2 && c.buffers()[q].lines.back().self);
+    c.action(ch, "waves");
+    CHECK(drain(c) == std::vector<std::string>{"PRIVMSG #chan :\x01" "ACTION waves\x01"});
+
+    // Nicks, modes and leaving.
+    c.handle(":srv MODE #chan +o bob");
+    CHECK(c.buffers()[ch].members["bob"].prefix == "@+");
+    c.handle(":bob!u@h NICK robert");
+    CHECK(c.find("robert") == q && c.buffers()[ch].members.count("robert"));
+    CHECK(c.complete(ch, "ro") == std::vector<std::string>{"robert"});
+    c.handle(":alice!u@h QUIT :bye");
+    CHECK(!c.buffers()[ch].members.count("alice"));
+    c.handle("PING :abc");
+    CHECK(drain(c) == std::vector<std::string>{"PONG abc"});
+    c.close(ch);
+    CHECK(drain(c) == std::vector<std::string>{"PART #chan"} && c.find("#chan") < 0);
+
+    // The bouncer's own connection lists the networks.
+    irc::Config bc = cfg;
+    bc.bind.clear();
+    irc::Client bouncer(bc);
+    bouncer.start();
+    bouncer.handle(":srv CAP * LS :soju.im/bouncer-networks soju.im/bouncer-networks-notify batch");
+    bouncer.handle(":srv CAP * ACK :soju.im/bouncer-networks soju.im/bouncer-networks-notify batch");
+    out = drain(bouncer);
+    CHECK(out.back() == "CAP END" && has(out, "PASS testpass"));
+    bouncer.handle(":srv 001 test :Welcome");
+    bouncer.handle("BATCH +1 soju.im/bouncer-networks");
+    bouncer.handle("@batch=1 BOUNCER NETWORK 1 name=alpha;state=connected");
+    bouncer.handle("@batch=1 BOUNCER NETWORK 2 name=beta\\sx;state=connecting");
+    bouncer.handle("BATCH -1");
+    CHECK(bouncer.networksChanged() && !bouncer.networksChanged());
+    CHECK(bouncer.networks().size() == 2 && bouncer.networks()[1].name == "beta x");
+    bouncer.handle("BOUNCER NETWORK 2 state=connected");
+    CHECK(bouncer.networks()[1].state == "connected" && bouncer.networks()[1].name == "beta x");
+    bouncer.handle("BOUNCER NETWORK 1 *");
+    CHECK(bouncer.networks().size() == 1 && bouncer.networks()[0].id == "2");
+}
+
 int main() {
     testBuffer();
     testSsh();
@@ -1483,6 +1623,8 @@ int main() {
     testIdentities();
     testNetload();
     testRadioParsing();
+    testIrcMessages();
+    testIrcClient();
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);
         return 1;

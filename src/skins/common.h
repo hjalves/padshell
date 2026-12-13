@@ -135,11 +135,52 @@ void gameScene(Gfx& g, Rect field, const GameView& v, const Palette& p);
 // text and background where the shell uses the defaults), and the cursor.
 // Writes the grid that fits into v.layout.
 void termScene(Gfx& g, Rect r, const TermView& v, const Palette& p, int fontPx = 20);
+// IRC in `r`: the buffers as tabs, the buffer's name and topic, its lines
+// (time, nick in its own colour, wrapped text) scrolled by v.scroll, and the
+// message being typed at the bottom. Writes v.layout.
+void chatScene(Gfx& g, Rect r, const ChatView& v, const Palette& p);
+// A nick's colour: one of the button colours, always the same for a nick.
+Color nickColor(const std::string& nick, const Palette& p);
 // A remote folder in `r`, its hints on the row at `hintsY` (none for -1).
 void filesScene(Gfx& g, Rect r, int hintsY, const FilesView& v, const Palette& p);
 // An app's help in `r`, its hints (scroll, close) on the row at `hintsY`
 // (none for -1).
 void helpScene(Gfx& g, Rect r, int hintsY, const HelpView& v, const Palette& p);
+
+// --- long lists ---------------------------------------------------------------
+
+// The rows of a list of `n` that show when `fits` do: from `first`, keeping
+// `sel` in view (in the middle once the list scrolls).
+struct ListWindow {
+    int first = 0, count = 0;
+    bool above() const { return first > 0; }
+    bool below(int n) const { return first + count < n; }
+};
+ListWindow listWindow(int n, int sel, int fits);
+// Arrows at `x` saying the list goes on above `top` and below `bottom`.
+void listArrows(Gfx& g, int x, int top, int bottom, bool above, bool below, Color c);
+
+// --- launcher -----------------------------------------------------------------
+
+// How a skin dresses the horizontal launchers (tiles, carousel, dock); the
+// skin draws the box around them and the keys under them.
+struct LauncherLook {
+    // A tile behind its text, in its colour `c`; `on` when selected (with
+    // whatever marks the selection).
+    std::function<void(Gfx&, Rect, Color c, bool on)> tile;
+    // The text on a tile.
+    std::function<Color(Color c, bool on)> tileInk;
+    // The dock's strip along the bottom.
+    std::function<void(Gfx&, Rect)> dock;
+    bool upper = false;  // names in capitals
+};
+// The flat look, which skins start from.
+LauncherLook launcherLook(const Palette& p);
+using KeyHints = std::vector<std::pair<std::vector<Btn>, std::string>>;
+// Draws v's layout inside `in` (the dock only takes its width: it runs
+// along the bottom, over the app; none for the screen's) and returns the
+// keys for the status line.
+KeyHints launcherScene(Gfx& g, Rect in, const LauncherView& v, const Palette& p, const LauncherLook& look);
 
 // --- Gemini page view ---------------------------------------------------------
 

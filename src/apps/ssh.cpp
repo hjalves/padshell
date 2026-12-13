@@ -244,7 +244,7 @@ Help SshApp::help() const {
                    {{}, {}, "A shell on another computer, over SSH. Pick a saved connection from the list (+), "
                             "or add one."},
                }}};
-    for (HelpSection& s : ConnectionManager::help()) h.push_back(std::move(s));
+    for (HelpSection& s : conns_.help()) h.push_back(std::move(s));
     h.push_back(help::typing());
     h.push_back({"Console keys (hold " + zr + ")",
                  {

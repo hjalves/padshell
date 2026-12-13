@@ -88,7 +88,7 @@ std::vector<std::string> Shell::launcherItems() const {
             return {"skin: " + skins::skinName(), "theme: " + skins::themeName(skins::themeIndex()),
                     "font: " + skins::fontName(skins::fontIndex()),
                     "background: " + skins::backgroundName(), "side margins: " + skins::sideMarginName(),
-                    "top & bottom margins: " + skins::topMarginName()};
+                    "top & bottom margins: " + skins::topMarginName(), "launcher: " + skins::launcherName()};
         case Page::Input:
             return {"buttons: " + skins::buttonsName(), "letters: " + skins::lettersName(),
                     "commit delay: " + skins::commitName()};
@@ -175,8 +175,21 @@ void Shell::update(const Gamepad& pad) {
         return;
     }
     const int n = (int)launcherItems().size();
-    if (pad.rep(DUp)) sel_ = (sel_ + n - 1) % n;
-    if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
+    if (page_ == Page::Apps && skins::launcherName() != "list") {
+        // The horizontal launchers: left/right along a row, down to the
+        // games, settings and quit (the carousel has them all in one strip).
+        const int apps = (int)launcherApps().size();
+        const bool strip = skins::launcherName() == "carousel";
+        const bool inMore = sel_ >= apps;
+        const int lo = strip ? 0 : inMore ? apps : 0, hi = strip ? n : inMore ? n : apps;
+        if (pad.rep(DLeft)) sel_ = sel_ > lo ? sel_ - 1 : hi - 1;
+        if (pad.rep(DRight)) sel_ = sel_ + 1 < hi ? sel_ + 1 : lo;
+        if (!strip && pad.hit(DDown) && !inMore) sel_ = apps + std::min(sel_ * (n - apps) / std::max(1, apps), n - apps - 1);
+        if (!strip && pad.hit(DUp) && inMore) sel_ = std::min((sel_ - apps) * apps / std::max(1, n - apps), apps - 1);
+    } else {
+        if (pad.rep(DUp)) sel_ = (sel_ + n - 1) % n;
+        if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
+    }
 
     if (page_ == Page::System) {
         if (pad.hit(backBtn())) {
@@ -207,6 +220,7 @@ void Shell::update(const Gamepad& pad) {
             if (sel_ == 3) skins::cycleBackground(step);
             if (sel_ == 4) skins::cycleSideMargin(step);
             if (sel_ == 5) skins::cycleTopMargin(step);
+            if (sel_ == 6) skins::cycleLauncher(step);
         } else if (page_ == Page::Files) {
             if (sel_ == 0) skins::cycleEditorSize(step);
         } else if (page_ == Page::Terminal) {
@@ -282,7 +296,11 @@ void Shell::render(Gfx& g) {
     if (!platform::battery(v.battery, v.charging)) v.battery = -1;
 
     Rect area = skin.frame(g, v);
-    if (current_ >= 0 && help_) {
+    // Tiles and carousel take the app's place; the dock and the list go over it.
+    const bool launcherPage = launcher_ && page_ == Page::Apps && skins::launcherName() != "list";
+    if (launcherPage && skins::launcherName() != "dock") {
+        // nothing under the launcher
+    } else if (current_ >= 0 && help_) {
         HelpView hv;
         hv.title = apps_[current_]->heading();
         hv.help = &helpContent_;
@@ -296,7 +314,23 @@ void Shell::render(Gfx& g) {
         home.version = PADSHELL_VERSION;
         skin.home(g, area, home);
     }
-    if (launcher_) {
+    if (launcherPage) {
+        LauncherView lv;
+        lv.style = skins::launcherName();
+        const auto apps = launcherApps(), games = gameApps();
+        for (int i : apps) lv.apps.push_back({apps_[i]->heading(), apps_[i]->glance(), i == current_});
+        if (!games.empty()) {
+            LauncherView::Item gi{"games", {}, false};
+            for (int i : games) gi.glance.info += (gi.glance.info.empty() ? "" : ", ") + apps_[i]->heading();
+            gi.current = std::find(games.begin(), games.end(), current_) != games.end();
+            lv.more.push_back(gi);
+        }
+        lv.more.push_back({"settings", {"skin " + skins::skinName() + " \xC2\xB7 theme " + skins::themeName(skins::themeIndex())}, false});
+        lv.more.push_back({"quit", {"close padshell"}, false});
+        lv.inMore = sel_ >= (int)apps.size();
+        lv.sel = lv.inMore ? sel_ - (int)apps.size() : sel_;
+        skin.launcher(g, area, lv);
+    } else if (launcher_) {
         const char* title = page_ == Page::Games        ? "games"
                             : page_ == Page::Settings   ? "settings"
                             : page_ == Page::Appearance ? "settings \xC2\xB7 appearance"

@@ -29,6 +29,9 @@ Head parseHead(const std::string& head);
 
 // "StreamTitle='Artist - Title';StreamUrl='';" -> "Artist - Title".
 std::string streamTitle(const std::string& meta);
+// Text from a stream made UTF-8: Windows-1252 converted, and UTF-8 that
+// was encoded twice ("Ã¡" for "á") undone.
+std::string fixEncoding(const std::string& s);
 
 // Splits a stream with ICY metadata into audio and metadata. Feed it the
 // bytes as they arrive; audio goes to `audio`, and each complete metadata

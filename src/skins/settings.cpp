@@ -71,6 +71,9 @@ struct EditorSize {
 constexpr EditorSize kEditorSizes[] = {{"small", 28, 40, 4}, {"medium", 38, 54, 6}, {"large", 48, 68, 8}};
 int g_editorSize = 1;
 bool g_termTuned = true;  // the terminal's ANSI colours: tuned to the theme, or libvterm's
+// The launcher's layout: the list, or one of the horizontal ones.
+const char* const kLaunchers[] = {"tiles", "carousel", "dock", "list"};
+int g_launcher = 0;
 
 const char* choiceId(PadLayoutChoice c) {
     switch (c) {
@@ -84,11 +87,11 @@ const char* choiceId(PadLayoutChoice c) {
 void save() {
     if (g_settingsPath.empty()) return;
     if (FILE* f = std::fopen(g_settingsPath.c_str(), "w")) {
-        std::fprintf(f, "skin=%s\ntheme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\nnxlink=%s\nterm_colors=%s\neditor_size=%s\n",
+        std::fprintf(f, "skin=%s\ntheme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\nnxlink=%s\nterm_colors=%s\neditor_size=%s\nlauncher=%s\n",
                      kSkins[g_skin].id, kThemes[g_theme].name, kFonts[g_font].id, kBackgroundIds[(int)g_background],
                      choiceId(padLayoutChoice()), MultiTap::letterLayout() == MultiTap::LetterLayout::Nrst ? "nrst" : "abc",
                      (unsigned)MultiTap::commitMs(), g_sideMargin, g_topMargin, g_nxlink ? "on" : "off",
-                     g_termTuned ? "tuned" : "standard", kEditorSizes[g_editorSize].name);
+                     g_termTuned ? "tuned" : "standard", kEditorSizes[g_editorSize].name, kLaunchers[g_launcher]);
         std::fclose(f);
     }
 }
@@ -209,6 +212,12 @@ void cycleEditorSize(int step) {
     g_editorSize = ((g_editorSize + step) % n + n) % n;
     save();
 }
+std::string launcherName() { return kLaunchers[g_launcher]; }
+void cycleLauncher(int step) {
+    const int n = (int)(sizeof kLaunchers / sizeof kLaunchers[0]);
+    g_launcher = ((g_launcher + step) % n + n) % n;
+    save();
+}
 int editorPx() { return kEditorSizes[g_editorSize].px; }
 int editorLineH() { return kEditorSizes[g_editorSize].lineH; }
 int editorCursorH() { return kEditorSizes[g_editorSize].cursorH; }
@@ -278,6 +287,9 @@ void loadSettings(const std::string& path) {
         } else if (std::strncmp(line, "editor_size=", 12) == 0) {
             for (int i = 0; i < (int)(sizeof kEditorSizes / sizeof kEditorSizes[0]); ++i)
                 if (std::strcmp(line + 12, kEditorSizes[i].name) == 0) g_editorSize = i;
+        } else if (std::strncmp(line, "launcher=", 9) == 0) {
+            for (int i = 0; i < (int)(sizeof kLaunchers / sizeof kLaunchers[0]); ++i)
+                if (std::strcmp(line + 9, kLaunchers[i]) == 0) g_launcher = i;
         } else if (std::strncmp(line, "term_colors=", 12) == 0) {
             g_termTuned = std::strcmp(line + 12, "standard") != 0;
         } else if (std::strncmp(line, "nxlink=", 7) == 0) {

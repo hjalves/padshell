@@ -436,6 +436,18 @@ std::vector<std::string> fitLines(Font& f, const std::string& s, int w, int maxL
     return out;
 }
 
+ListWindow listWindow(int n, int sel, int fits) {
+    ListWindow w;
+    w.count = std::max(0, std::min(n, std::max(1, fits)));
+    w.first = std::clamp(sel - (w.count - 1) / 2, 0, std::max(0, n - w.count));
+    return w;
+}
+
+void listArrows(Gfx& g, int x, int top, int bottom, bool above, bool below, Color c) {
+    if (above) g.arrow((float)x, top - 10.0f, 9, Dir::Up, c);
+    if (below) g.arrow((float)x, bottom + 10.0f, 9, Dir::Down, c);
+}
+
 void batteryIcon(Gfx& g, Rect b, int pct, Color outline, Color fill, int t) {
     g.fill({b.x, b.y, b.w, t}, outline);
     g.fill({b.x, b.y + b.h - t, b.w, t}, outline);

@@ -220,6 +220,13 @@ public:
         status(g, v.input);
     }
 
+    void chat(Gfx& g, Rect a, const ChatView& v) override {
+        sync();
+        const int top = focus_ ? a.y : topY() + 44, bottom = focus_ ? timerY() - 14 : statusY() - 24;
+        chatScene(g, {mx(), top, Gfx::W - 2 * mx(), bottom - top}, v, P);
+        status(g, v.input);
+    }
+
     void tutorResults(Gfx& g, const TutorView& v) {
         const tutor::Result& r = v.result;
         Font& big = g.font(P.bold, 44), &f = g.font(P.mono, 30), &fb = g.font(P.bold, 30);
@@ -334,35 +341,55 @@ public:
         g.draw(g.font(P.mono, 21), mx(), topY() + 107, title, P.muted);
         int y = topY() + 160;
         // 72 px per item, tighter when that would run into the status line,
-        // with the text shrinking to fit (38 px at most).
-        const int n = std::max(1, (int)items.size());
-        const int pitch = std::min(72, (statusY() - 16 - y) / n), h = pitch - 8;
+        // with the text shrinking to fit (38 px at most); 52 px at least,
+        // the rest scrolling.
+        const int avail = statusY() - 40 - y;
+        const ListWindow win = listWindow((int)items.size(), sel, avail / 52);
+        const int pitch = std::min(72, avail / std::max(1, win.count)), h = pitch - 8;
         const int size = std::clamp(h * 3 / 4, 18, 38);
         Font& f = g.font(P.mono, size), &fb = g.font(P.bold, size);
         int barW = 600;  // the highlight, wide enough for the longest item
         for (const auto& it : items) barW = std::max(barW, Gfx::measure(fb, it) + 42);
-        for (int i = 0; i < (int)items.size(); ++i) {
+        barW = std::min(barW, Gfx::W - 2 * mx());
+        const int top = y;
+        for (int i = win.first; i < win.first + win.count; ++i) {
             bool on = i == sel;
             if (on) g.fill({mx(), y, barW, h}, P.letters);
-            g.draw(on ? fb : f, mx() + 21, y + (h - f.lineH()) / 2, items[i], on ? P.dark : mix(P.text, P.muted, 0.3f));
+            g.draw(on ? fb : f, mx() + 21, y + (h - f.lineH()) / 2, fitWidth(on ? fb : f, items[i], barW - 42), on ? P.dark : mix(P.text, P.muted, 0.3f));
             y += pitch;
         }
+        listArrows(g, mx() + barW - 20, top, y - 8, win.above(), win.below((int)items.size()), P.muted);
         // Status line becomes the menu's hints.
+        KeyHints hs = {{{DUp, DDown}, "navigate"}, {{confirmBtn()}, "select"}, {{backBtn()}, "cancel"}};
+        for (const auto& [b, what] : extra) hs.push_back({{b}, what});
+        keyHints(g, hs, "menu");
+    }
+
+    // The launcher: under a heading as the menu's, its tiles as flat blocks.
+    void launcher(Gfx& g, Rect, const LauncherView& v) override {
+        sync();
+        Rect in{};
+        if (v.style != "dock") {
+            g.draw(g.font(P.mono, 21), mx(), topY() + 107, "apps", P.muted);
+            in = {mx(), topY() + 160, Gfx::W - 2 * mx(), statusY() - 40 - (topY() + 160)};
+        }
+        keyHints(g, launcherScene(g, in, v, P, launcherLook(P)), "apps");
+    }
+
+    // The status line as keys and what they do, with a tag at the right.
+    void keyHints(Gfx& g, const KeyHints& hs, const std::string& what) {
         g.fill({0, statusY() - 16, Gfx::W, Gfx::H - statusY() + 16}, P.bg);
         Font& sf = g.font(P.mono, 20);
-        int x = mx(), y0 = statusY(), s = 30;
-        auto hint = [&](std::initializer_list<Btn> bs, const std::string& what) {
+        int x = mx();
+        const int y0 = statusY(), s = 30;
+        for (const auto& [bs, label] : hs) {
             for (Btn b : bs) {
                 badge(g, x, y0, s, b, buttonColor(b, P), P.dark, P.bold);
                 x += s + 4;
             }
-            x += 4 + g.draw(sf, x + 4, y0 + (s - sf.lineH()) / 2, what, P.text) + 24;
-        };
-        hint({DUp, DDown}, "navigate");
-        hint({confirmBtn()}, "select");
-        hint({backBtn()}, "cancel");
-        for (const auto& [b, what] : extra) hint({b}, what);
-        tag(g, sf, Gfx::W - mx() - 70, y0, s, "menu", P.text, P.bg);
+            x += 4 + g.draw(sf, x + 4, y0 + (s - sf.lineH()) / 2, label, P.text) + 24;
+        }
+        tag(g, sf, Gfx::W - mx() - 70, y0, s, what, P.text, P.bg);
     }
 
     // --- Gemini browser ------------------------------------------------------

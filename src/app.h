@@ -11,6 +11,15 @@
 
 class Shell;
 
+// What the launcher shows about an app on its tile: a line or two of what
+// it's doing, an unread count, and whether it's busy in the background.
+struct Glance {
+    std::string info;    // e.g. "notes.txt", "Haydn: Cello concerto"
+    int badge = 0;       // e.g. unread messages
+    bool alert = false;  // the badge is for the user (a mention)
+    bool active = false; // running in the background (playing, connected)
+};
+
 class App {
 public:
     virtual ~App() = default;
@@ -26,4 +35,13 @@ public:
     virtual Help help() const { return {}; }
     // Listed under "games" in the launcher, not with the apps.
     virtual bool game() const { return false; }
+    // For the launcher's tiles. By default the part of the title after the
+    // name ("files - notes.txt" gives "notes.txt").
+    virtual Glance glance() const {
+        Glance g;
+        const std::string t = title(), h = heading();
+        for (const char* sep : {" - ", " \xC2\xB7 "})
+            if (t.rfind(h + sep, 0) == 0) g.info = t.substr(h.size() + std::string(sep).size());
+        return g;
+    }
 };

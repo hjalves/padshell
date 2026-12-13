@@ -18,6 +18,7 @@ public:
     void update(const Gamepad& pad, Shell& shell) override;
     void render(Gfx& g, Rect area) override;
     Help help() const override;
+    Glance glance() const override;
     void onQuit() override { player_.stop(); }
 
 private:

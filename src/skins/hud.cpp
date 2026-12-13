@@ -196,6 +196,14 @@ public:
         status(g, v.input);
     }
 
+    void chat(Gfx& g, Rect, const ChatView& v) override {
+        P = palette();
+        const Rect pr = panelRect();
+        panel(g, pr, "RELAY");
+        chatScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, v, P);
+        status(g, v.input);
+    }
+
     void tutor(Gfx& g, Rect, const TutorView& v) override {
         P = palette();
         if (!focus_ && toast_.empty()) {
@@ -358,15 +366,17 @@ public:
         const Rect pr = panelRect();
         g.fill({pr.x, pr.y, pr.w, pr.h}, P.bg);
         panel(g, pr, upper(title));
-        const int n = std::max(1, (int)items.size());
         int y = pr.y + 30;
-        const int pitch = std::min(66, (pr.h - 50) / n), h = pitch - 10;
+        const int avail = pr.h - 70;
+        const ListWindow win = listWindow((int)items.size(), sel, avail / 50);
+        const int pitch = std::min(66, avail / std::max(1, win.count)), h = pitch - 10;
         const int size = std::clamp(h * 3 / 4, 18, 34);
         Font& f = g.font(P.mono, size), &fb = g.font(P.bold, size), &nf = g.font(P.bold, 15);
         int barW = 560;
         for (const auto& it : items) barW = std::max(barW, Gfx::measure(fb, it) + 130);
         barW = std::min(barW, pr.w - 48);
-        for (int i = 0; i < (int)items.size(); ++i, y += pitch) {
+        const int top = y;
+        for (int i = win.first; i < win.first + win.count; ++i, y += pitch) {
             const bool on = i == sel;
             const int x = pr.x + 24;
             char num[12];  // fits any int, as gcc checks
@@ -378,22 +388,56 @@ public:
                          P.letters);
             }
             g.draw(nf, x + 16, y + (h - nf.lineH()) / 2, num, on ? P.dark : P.muted);
-            g.draw(on ? fb : f, x + 60, y + (h - f.lineH()) / 2, items[i], on ? P.dark : P.text);
+            g.draw(on ? fb : f, x + 60, y + (h - f.lineH()) / 2, fitWidth(on ? fb : f, items[i], barW - 80), on ? P.dark : P.text);
         }
+        listArrows(g, pr.x + 24 + barW - 20, top, y - 10, win.above(), win.below((int)items.size()), ink(P.letters, P));
         // Status row: the menu's buttons.
+        KeyHints hs = {{{DUp, DDown}, "navigate"}, {{confirmBtn()}, "select"}, {{backBtn()}, "cancel"}};
+        for (const auto& [b, what] : extra) hs.push_back({{b}, what});
+        keyHints(g, hs, "MENU");
+    }
+
+    // The launcher in the main panel: cut-corner tiles, outlined in their
+    // colour, the selected one filled and bracketed.
+    void launcher(Gfx& g, Rect, const LauncherView& v) override {
+        P = palette();
+        LauncherLook look = launcherLook(P);
+        const Palette Q = P;
+        look.upper = true;
+        look.tile = [Q](Gfx& g, Rect r, Color c, bool on) {
+            const float cut = std::min(18, r.h / 4);
+            if (on) {
+                fillPoly(g, chamfer(r, cut), c);
+                brackets(g, {r.x - 8, r.y - 8, r.w + 16, r.h + 16}, 18, 3, Q.text);
+            } else {
+                fillPoly(g, chamfer(r, cut), withAlpha(mix(c, Q.surface, 0.8f), Q.light ? 200 : 170));
+                strokePoly(g, chamfer(r, cut), 2, c);
+            }
+        };
+        look.dock = [this](Gfx& g, Rect r) {
+            fillPoly(g, chamfer(r, 18), P.bg);  // nothing of the app through the panel
+            panel(g, r, "");
+        };
+        Rect in{};
+        if (v.style != "dock") {
+            const Rect pr = panelRect();
+            panel(g, pr, "APPS");
+            in = {pr.x + 34, pr.y + 34, pr.w - 68, pr.h - 50};
+        }
+        keyHints(g, launcherScene(g, in, v, P, look), "APPS");
+    }
+
+    // The status row as chips and what they do, with a tag at the right.
+    void keyHints(Gfx& g, const KeyHints& hs, const std::string& what) {
         g.fill({0, statusY() - 12, Gfx::W, Gfx::H - statusY() + 12}, P.bg);
         Font& sf = g.font(P.bold, 17);
         int x = mx();
         const int y0 = statusY(), s = 30;
-        auto hint = [&](std::initializer_list<Btn> bs, const std::string& what) {
+        for (const auto& [bs, label] : hs) {
             for (Btn b : bs) x += chip(g, x, y0, s, b, buttonColor(b, P), P.dark) + 4;
-            x += 6 + g.draw(sf, x + 6, y0 + (s - sf.lineH()) / 2, upper(what), P.text) + 26;
-        };
-        hint({DUp, DDown}, "navigate");
-        hint({confirmBtn()}, "select");
-        hint({backBtn()}, "cancel");
-        for (const auto& [b, what] : extra) hint({b}, what);
-        tagBox(g, Gfx::W - mx(), y0, s, "MENU", P.letters, true);
+            x += 6 + g.draw(sf, x + 6, y0 + (s - sf.lineH()) / 2, upper(label), P.text) + 26;
+        }
+        tagBox(g, Gfx::W - mx(), y0, s, what, P.letters, true);
     }
 
 private:

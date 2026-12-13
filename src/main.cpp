@@ -9,6 +9,7 @@
 #include "apps/files.h"
 #include "apps/radio.h"
 #include "apps/ssh.h"
+#include "apps/irc.h"
 #include "apps/tutor.h"
 #include "apps/words.h"
 #include "apps/game.h"
@@ -61,6 +62,7 @@ int main(int argc, char** argv) {
     shell.add(std::make_unique<FilesApp>(platform::dataDir()));
     shell.add(std::make_unique<BrowserApp>(platform::dataDir()));
     shell.add(std::make_unique<SshApp>(platform::dataDir()));
+    shell.add(std::make_unique<IrcApp>(platform::dataDir()));
     shell.add(std::make_unique<RadioApp>(platform::dataDir()));
     // Games: falling words is made first, to take its best score over from
     // tutor.ini (before 0.0.6) before the tutor rewrites that file.

@@ -10,13 +10,6 @@
 namespace {
 
 const char* const kFieldNames[] = {"name", "host", "port", "user", "password"};
-const char* const kFieldPrompts[] = {
-    "Name for this connection (left empty: user@host):",
-    "Host name or address:",
-    "Port (22 unless the server says otherwise):",
-    "User name:",
-    "Password (left empty: asked for each time; saved in plain text on the SD card):",
-};
 
 std::string trim(const std::string& s) {
     size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
@@ -31,8 +24,8 @@ std::string stars(const std::string& pw) {
 
 }  // namespace
 
-ConnectionManager::ConnectionManager(std::string path, std::string appName)
-    : path_(std::move(path)), app_(std::move(appName)) {
+ConnectionManager::ConnectionManager(std::string path, std::string appName, ConnectionKind kind)
+    : path_(std::move(path)), app_(std::move(appName)), kind_(kind) {
     load();
 }
 
@@ -72,6 +65,7 @@ void ConnectionManager::openMenu(Menu m, int sel) {
 void ConnectionManager::edit(int index) {
     editIndex_ = index;
     draft_ = index >= 0 ? conns_[index] : ssh::Connection();
+    if (index < 0) draft_.port = kind_.defaultPort;
     openMenu(Menu::Edit, index >= 0 ? 0 : (int)FHost);
 }
 
@@ -158,7 +152,7 @@ std::vector<std::string> ConnectionManager::items() const {
                 std::string("host: ") + d.host,
                 "port: " + std::to_string(d.port),
                 std::string("user: ") + d.user,
-                std::string("password: ") + (d.password.empty() ? "(ask when connecting)" : stars(d.password)),
+                std::string("password: ") + (d.password.empty() ? kind_.noPassword : stars(d.password)),
                 "save",
                 "save and connect",
             };
@@ -266,7 +260,7 @@ void ConnectionManager::render(Gfx& g, Rect area) {
         b.status = kFieldNames[field_];
         b.held = held_;
         b.input = true;
-        b.prompt = kFieldPrompts[field_];
+        b.prompt = kind_.prompts[field_];
         b.sensitive = field_ == FPassword;
         b.field = input_.view();
         b.layout = &fieldLayout_;
@@ -288,7 +282,7 @@ void ConnectionManager::render(Gfx& g, Rect area) {
     }
 }
 
-std::vector<HelpSection> ConnectionManager::help() {
+std::vector<HelpSection> ConnectionManager::help() const {
     return {
         {"Connections",
          {
@@ -296,9 +290,7 @@ std::vector<HelpSection> ConnectionManager::help() {
              {{}, {confirmBtn()}, "on a connection: connect"},
              {{}, {West}, "on a connection: edit"},
              {{}, {North}, "on a connection: delete"},
-             {{}, {}, "console and files share the connections. A saved password is kept in plain text on the SD "
-                      "card; leave it empty to be asked each time. The first time, you're shown the server's "
-                      "key to trust; if it ever changes, you're warned."},
+             {{}, {}, kind_.note},
          }},
         {"Editing a connection",
          {

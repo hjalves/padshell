@@ -862,7 +862,7 @@ Help FilesApp::help() const {
              {{}, {Plus}, "menu: save, close (back to the preview; asks about unsaved changes), help"},
          }},
     };
-    for (HelpSection& s : ConnectionManager::help()) h.push_back(std::move(s));
+    for (HelpSection& s : conns_.help()) h.push_back(std::move(s));
     h.push_back(help::typing());
     h.push_back({"Editing (hold " + std::string(btnLabel(ZR)) + ")",
                  {
