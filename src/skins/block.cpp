@@ -92,7 +92,7 @@ public:
             status(g, v.field);
             return;
         }
-        constexpr int kTarget = 36;
+        const int kTarget = v.links ? 36 : 0;  // the link's row (a file's preview has none)
         pageView(g, {in.x, in.y, in.w - 18, in.h - kTarget}, v, P, pageLook());
         if (!v.linkUrl.empty() && !v.image) {
             Font& f = g.font(P.mono, 17);

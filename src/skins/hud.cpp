@@ -593,7 +593,7 @@ private:
     // The page inside the panel, and the selected link's address on the
     // panel's last row.
     void pageAndTarget(Gfx& g, Rect pr, const BrowserView& v) {
-        constexpr int kTarget = 34;
+        const int kTarget = v.links ? 34 : 0;  // the link's row (a file's preview has none)
         const Rect page{pr.x + 24, pr.y + 16, pr.w - 60, pr.h - 28 - kTarget};
         pageView(g, page, v, P, pageLook());
         if (v.linkUrl.empty() || v.image) return;
