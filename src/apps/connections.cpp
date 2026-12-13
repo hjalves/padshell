@@ -296,7 +296,7 @@ std::vector<HelpSection> ConnectionManager::help() {
              {{}, {confirmBtn()}, "on a connection: connect"},
              {{}, {West}, "on a connection: edit"},
              {{}, {North}, "on a connection: delete"},
-             {{}, {}, "terminal and files share the connections. A saved password is kept in plain text on the SD "
+             {{}, {}, "console and files share the connections. A saved password is kept in plain text on the SD "
                       "card; leave it empty to be asked each time. The first time, you're shown the server's "
                       "key to trust; if it ever changes, you're warned."},
          }},

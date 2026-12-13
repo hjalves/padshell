@@ -25,7 +25,7 @@ public:
     explicit SshApp(const std::string& dataDir);
 
     std::string title() const override;
-    std::string heading() const override { return "terminal"; }
+    std::string heading() const override { return "console"; }
     void onEnter() override;
     void onQuit() override { session_.close(); }
     void update(const Gamepad& pad, Shell& shell) override;

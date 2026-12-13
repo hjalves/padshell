@@ -69,6 +69,7 @@ add_executable(padshell
   src/skins/homescene.cpp
   src/skins/hud.cpp
   src/skins/page.cpp
+  src/skins/rail.cpp
   src/skins/settings.cpp
   src/apps/browser.cpp
   src/apps/tutor.cpp
@@ -85,6 +86,7 @@ add_executable(padshell
   src/ssh/session.cpp
   src/ssh/connections.cpp
   src/skins/termscene.cpp
+  src/skins/window.cpp
   src/skins/helpscene.cpp
   src/skins/filesscene.cpp
   src/help.cpp

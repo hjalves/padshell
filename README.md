@@ -7,7 +7,7 @@ entirely by the gamepad. It has four apps and five games so far, picked
 from the launcher (−): **files**, the SD card's files or another computer's
 over SFTP, with a text editor you type into with phone-style multi-tap on
 the face buttons and D-pad (no on-screen keyboard); **gemini**, a browser
-for the [Gemini protocol](https://geminiprotocol.net/); **terminal**, an SSH
+for the [Gemini protocol](https://geminiprotocol.net/); **console**, an SSH
 terminal; **radio**, internet radio; and, under **games**, **tutor**,
 lessons for learning to type that way, **falling words**, a typing game,
 and three small games for learning the letter layout.
@@ -27,8 +27,8 @@ coloured by kind, and a status line of flat button badges with their groups.
 While a character is being selected it appears at the cursor in its button's
 colour, the status line shows its cycle, and a bar counts down to the
 commit. Tags on the right show caps and the current mode. That is the
-default skin, *flat*; *hud* and *block*
-(see Settings) arrange the same things differently.
+default skin, *flat*; *hud*, *block*, *window* and *rail* (see Settings)
+arrange the same things differently.
 
 **Focus mode** (click the left stick; again to leave) hides the top bar.
 In the text editor it also hides the counts and the status line, leaving three more
@@ -46,7 +46,7 @@ layout and the **commit delay**. Each is independent of the others.
 **System** has the **nxlink listener** and shows the screen's current
 **resolution** (the real output in pixels, such as 1280 × 720 handheld or
 1920 × 1080 docked) and the **version**. After those come the apps' own
-settings: **files** has the **editor text size**, and **terminal** the
+settings: **files** has the **editor text size**, and **console** the
 terminal's **colours**.
 Highlight one and press A, or D-pad left/right, to change it while the menu
 stays open as a preview; B goes back a page. They are saved in
@@ -77,7 +77,7 @@ bottom; the text editor and the tutor show fewer lines when that leaves less roo
 11 lines of 60 columns), *medium* (38 px, the default, 8 lines of 50) or
 *large* (48 px), for reading from across the room.
 
-**Terminal → colours** are the 16 ANSI colours the terminal shows for programs
+**Console → colours** are the 16 ANSI colours the terminal shows for programs
 that ask for them (`ls` folders, prompts). *tuned* (default) lifts the dark
 ones, the blue especially, to read at 4.5:1 or better on every theme, with a
 darker set for the light *day* theme, and shows bold text in the bright
@@ -123,6 +123,14 @@ margins apply to every skin.
   document in a big box with its counts on tabs across the top edge, and
   button keys that sink into their shadow while held. The commit timer and
   lesson progress are bars in outlined tracks.
+* **window**: a desktop. A menu bar across the top of the screen, every app
+  a window with a title bar (three lights, its labels as the title) and a
+  drop shadow, menus as dialog windows, bevelled keycaps that press in while
+  held, sunken fields and progress bars that fill in chunks.
+* **rail**: the chrome in a column down the left: padshell, the app's name
+  in large letters, messages, and a big clock with the battery at its foot.
+  Apps sit on a quiet panel beside it, the buttons are keys marked by a bar
+  in their colour, and the status line runs the full width under it.
 
 ![Themes](docs/styles.png)
 
@@ -167,7 +175,11 @@ Conventions shared by every theme (`src/skins/family.h`):
   green while ZL is held and red while ZR is held. The "ABC" tag lights up
   for caps.
 
-Each skin is a file in `src/skins/` (`flat.cpp`, `hud.cpp`, `block.cpp`) listed in `kSkins` in `settings.cpp`. A theme is a `Palette` in
+Each skin is a file in `src/skins/` (`flat.cpp`, `hud.cpp`, `block.cpp`,
+`window.cpp`, `rail.cpp`) listed in `kSkins` in `settings.cpp`. Window and
+rail share their layout in `boxbase.h` (chrome, a main box with labels, a
+status line of keys, menus as boxes) and each draws its own chrome, boxes,
+labels, keys, tags, cells, rows, cards, fields and bars. A theme is a `Palette` in
 `themes::` (`family.h`) listed in `kThemes` there, and a font is a
 Regular/Bold pair listed in `kFonts`. What the skins share is in
 `common.h`: the palette, the margins, the backgrounds (`backgrounds.cpp`)
@@ -444,9 +456,9 @@ prints the response, for testing.
 **files** manages files where they are: this Switch's SD card, or another
 computer's over SFTP (nothing is copied between them). + lists "this Switch"
 first (on desktop, "this computer"), which opens in padshell's data folder
-with `notes.txt` selected, then terminal's saved connections (a password can be
+with `notes.txt` selected, then console's saved connections (a password can be
 saved with the connection or asked for each time; host keys are trusted on
-first use, as in terminal).
+first use, as in console).
 
 The list shows a folder, folders first. A opens a folder, a text file or an
 image; B goes up a folder; either stick scrolls, as in gemini; Y makes a new
@@ -488,10 +500,10 @@ streams over plain HTTP, which most Icecast and SHOUTcast stations offer.
 
 The stations are listed in `stations.ini` in the data folder, which padshell
 writes with its built-in list (SomaFM's Groove Salad, Drone Zone and
-Christmas Lounge, Venice Classic Radio, Lofi 24/7, and RTP's Antena 1 and
-Antena 3) the first time it's missing. Each station is a section, in the
-order shown, with a description, who runs it (shown above the list) and
-one `url=` for each mirror, tried in turn:
+Christmas Lounge, Venice Classic Radio and its Auditorium channel, Lofi 24/7,
+and RTP's Antena 1 and Antena 3) the first time it's missing. Each station is
+a section, in the order shown, with a description, who runs it (shown above
+the list) and one `url=` for each mirror, tried in turn:
 
 ```ini
 [Antena 3]
@@ -590,7 +602,7 @@ src/
   image.*           image size sniffing, decoding (SDL_image) and downscaling
   shell.*           app launcher and app switching (drawing is done by skins)
   skin.*            skin interface, registry and shared helpers
-  skins/            the skins (flat, hud, block), their themes
+  skins/            the skins (flat, hud, block, window, rail), their themes
                     (family.h), settings, backgrounds and page view
   app.h             interface every app implements
   apps/browser.*    the Gemini browser
@@ -600,9 +612,9 @@ src/
   apps/letterset.*  the letters the games play with, and its menu
   apps/games/       the letter-layout games, one file each (helpers in games.*)
   apps/radio.*      internet radio
-  apps/ssh.*        terminal, the SSH client
+  apps/ssh.*        console, the SSH client
   apps/files.*      files, SFTP file management (helpers in fileutil.*)
-  apps/connections.* the saved SSH connections, shared by terminal and files
+  apps/connections.* the saved SSH connections, shared by console and files
   highlight.*       syntax highlighting for the text preview in files
   ssh/              the SSH session thread (libssh2): shell and SFTP
   gemini/           URL handling, gemtext parsing, TLS client and identities (mbedtls)

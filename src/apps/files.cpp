@@ -824,7 +824,7 @@ Help FilesApp::help() const {
          {
              {{}, {}, "The files of this Switch (its SD card) or of another computer over SFTP, managed where "
                       "they are. + lists " + localName_ + " first, then the saved connections (the same ones as "
-                      "terminal). " + localName_ + " opens in padshell's folder, where notes.txt is."},
+                      "console). " + localName_ + " opens in padshell's folder, where notes.txt is."},
              {{}, {DUp, DDown}, "select"},
              {{}, {DLeft, DRight}, "a page up or down"},
              {{}, {}, "Either stick scrolls, faster the further it's pushed."},

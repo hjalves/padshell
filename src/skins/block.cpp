@@ -158,7 +158,7 @@ public:
         P = palette();
         const Rect b = boxRect();
         box(g, b, P.surface, 7, shadowAccent());
-        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "terminal", P.letters, P.dark, 2, 3);
+        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "console", P.letters, P.dark, 2, 3);
         termScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
         status(g, v.input);
     }

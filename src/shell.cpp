@@ -83,7 +83,7 @@ std::vector<int> Shell::gameApps() const {
 std::vector<std::string> Shell::launcherItems() const {
     switch (page_) {
         // The pages for padshell as a whole, then one per app with settings.
-        case Page::Settings: return {"appearance", "input", "system", "files", "terminal"};
+        case Page::Settings: return {"appearance", "input", "system", "files", "console"};
         case Page::Appearance:
             return {"skin: " + skins::skinName(), "theme: " + skins::themeName(skins::themeIndex()),
                     "font: " + skins::fontName(skins::fontIndex()),
@@ -303,7 +303,7 @@ void Shell::render(Gfx& g) {
                             : page_ == Page::Input      ? "settings \xC2\xB7 input"
                             : page_ == Page::System     ? "settings \xC2\xB7 system"
                             : page_ == Page::Files      ? "settings \xC2\xB7 files"
-                            : page_ == Page::Terminal   ? "settings \xC2\xB7 terminal"
+                            : page_ == Page::Terminal   ? "settings \xC2\xB7 console"
                                                         : "apps";
         skin.menu(g, title, launcherItems(), sel_);
     }

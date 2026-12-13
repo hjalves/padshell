@@ -39,11 +39,15 @@ std::vector<radio::Station> builtIn() {
          kSoma, soma("dronezone")},
         {"Christmas Lounge", "Chilled holiday grooves and classic winter lounge tracks. (Kid and Parent safe!)", kSoma,
          soma("christmas")},
-        // Its main channel, Classica+, at 128 kbps MP3 from three servers.
+        // Its two channels, Classica+ and Auditorium, at 128 kbps MP3 from three servers each.
         {"Venice Classic Radio", "Classical music, broadcast from Venice: the Classica+ channel.",
          "Venice Classic Radio Italia \xC2\xB7 veniceclassicradio.eu",
          {"http://vcr2gra.ondastreaming.eu/stream1", "http://5.196.98.235/stream1",
           "http://116.202.241.212:8020/stream"}},
+        {"Venice Classic Radio Auditorium", "Classical music, broadcast from Venice: the Auditorium channel.",
+         "Venice Classic Radio Italia \xC2\xB7 veniceclassicradio.eu",
+         {"http://vcr1gra.ondastreaming.eu/stream1", "http://5.135.173.165/stream1",
+          "http://116.202.241.212:8010/stream"}},
         {"Lofi 24/7", "Lo-fi hip-hop beats to relax and study to, around the clock.", "Lofi 24/7 \xC2\xB7 lofi247.com",
          {"http://usa9.fastcast4u.com/proxy/jamz?mp=/1"}},
         // RTP, Portugal's public broadcaster, at 128 kbps MP3.

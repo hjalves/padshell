@@ -7,10 +7,10 @@
 #include "../utf8.h"
 
 SshApp::SshApp(const std::string& dataDir)
-    : knownHosts_(dataDir + "ssh_known_hosts"), conns_(dataDir + "ssh_connections.ini", "terminal") {}
+    : knownHosts_(dataDir + "ssh_known_hosts"), conns_(dataDir + "ssh_connections.ini", "console") {}
 
 std::string SshApp::title() const {
-    return mode_ == Mode::Shell ? "terminal - " + current_.name : "terminal";
+    return mode_ == Mode::Shell ? "console - " + current_.name : "console";
 }
 
 void SshApp::onEnter() {
@@ -239,14 +239,14 @@ void SshApp::render(Gfx& g, Rect area) {
 
 Help SshApp::help() const {
     const std::string zr = btnLabel(ZR);
-    Help h = {{"Terminal",
+    Help h = {{"Console",
                {
                    {{}, {}, "A shell on another computer, over SSH. Pick a saved connection from the list (+), "
                             "or add one."},
                }}};
     for (HelpSection& s : ConnectionManager::help()) h.push_back(std::move(s));
     h.push_back(help::typing());
-    h.push_back({"Terminal keys (hold " + zr + ")",
+    h.push_back({"Console keys (hold " + zr + ")",
                  {
                      {{ZR}, {confirmBtn()}, "Enter"},
                      {{ZR}, {backBtn()}, "Backspace"},
