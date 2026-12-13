@@ -2,7 +2,6 @@
 title: "padshell 0.0.7: chat, and a new launcher"
 date: 2026-12-13T18:44:00Z
 summary: "An IRC client made for the soju bouncer, a launcher of tiles that show what each app is doing, two new skins, and radio stations you can edit."
-draft: true
 ---
 padshell 0.0.7 is out. It adds a sixth app, **chat**, an IRC client made
 for the soju bouncer. Pressing − now opens a row of tiles instead of a
