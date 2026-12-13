@@ -1252,6 +1252,21 @@ static void testRadioParsing() {
     std::vector<unsigned char> audio;
     plain.feed((const unsigned char*)"xyz", 3, audio);
     CHECK(audio.size() == 3);
+
+    // stations.ini: sections in order, mirrors kept in order, comments and
+    // stations without a url skipped, CRLF and spaces around = fine.
+    auto st = radio::parseStations(
+        "# comment\r\n[Antena 3]\r\ndescription = Pop and rock\r\nurl=http://a/1\r\nurl = http://a/2\r\n"
+        "; another\n[No URL]\ndescription=skipped\n\n[  Two  ]\nsource=x\nurl=http://b\nbogus line\n");
+    CHECK(st.size() == 2);
+    CHECK(st[0].name == "Antena 3" && st[0].description == "Pop and rock" && st[0].urls.size() == 2 &&
+          st[0].urls[1] == "http://a/2");
+    CHECK(st[1].name == "Two" && st[1].source == "x" && st[1].urls.size() == 1);
+    CHECK(radio::parseStations("url=http://orphan\n[]\nurl=http://x\n").empty());
+    // What it writes reads back the same.
+    auto back = radio::parseStations(radio::formatStations(st));
+    CHECK(back.size() == 2 && back[0].name == st[0].name && back[0].urls == st[0].urls &&
+          back[1].source == "x" && back[0].description == st[0].description);
 }
 
 static void testFall() {

@@ -3,6 +3,8 @@
 // colours, smooth scrolling, the QR code for web links and image pages.
 // Skins dress it through a PageLook. Also the status-line hints list.
 #include <algorithm>
+#include <map>
+#include <tuple>
 
 #include "../image.h"
 #include "../qr.h"
@@ -359,33 +361,78 @@ int pressesFor(Btn b, char c) {
 
 // --- Battery and radio ----------------------------------------------------------
 
+// Both search for the cut with a few measurements (widths only grow with
+// length), not one per character: a radio title can be hundreds of
+// characters, and they run every frame.
+namespace {
+// Remembered results: measuring is slow on the Switch (a few long strings
+// can take a frame's time), and the same text is fitted every frame.
+struct FitKey {
+    const Font* f;
+    int w, lines;
+    std::string s;
+    bool operator<(const FitKey& o) const { return std::tie(f, w, lines, s) < std::tie(o.f, o.w, o.lines, o.s); }
+};
+std::map<FitKey, std::vector<std::string>> g_fits;
+std::vector<std::string>* cachedFit(const FitKey& k) {
+    auto it = g_fits.find(k);
+    return it == g_fits.end() ? nullptr : &it->second;
+}
+void rememberFit(FitKey k, std::vector<std::string> v) {
+    if (g_fits.size() >= 256) g_fits.clear();
+    g_fits.emplace(std::move(k), std::move(v));
+}
+}  // namespace
+
+static std::string fitWidthUncached(Font& f, const std::string& s, int w);
+
 std::string fitWidth(Font& f, const std::string& s, int w) {
+    const FitKey key{&f, w, 0, s};
+    if (auto* hit = cachedFit(key)) return hit->front();
+    std::string out = fitWidthUncached(f, s, w);
+    rememberFit(key, {out});
+    return out;
+}
+
+static std::string fitWidthUncached(Font& f, const std::string& s, int w) {
     if (Gfx::measure(f, s) <= w) return s;
-    std::string t = s;
-    while (!t.empty() && Gfx::measure(f, t + "\xE2\x80\xA6") > w) {
-        t.pop_back();
-        while (!t.empty() && ((unsigned char)t.back() & 0xC0) == 0x80) t.pop_back();  // whole codepoints
+    // Where each codepoint starts; keep the longest prefix that fits with "…".
+    std::vector<size_t> starts;
+    for (size_t i = 0; i < s.size(); ++i)
+        if (((unsigned char)s[i] & 0xC0) != 0x80) starts.push_back(i);
+    size_t lo = 0, hi = starts.size();  // prefix of starts[k] bytes; 0 always "fits"
+    while (lo + 1 < hi) {
+        const size_t mid = (lo + hi) / 2;
+        if (Gfx::measure(f, s.substr(0, starts[mid]) + "\xE2\x80\xA6") <= w) lo = mid;
+        else hi = mid;
     }
-    return t + "\xE2\x80\xA6";
+    return s.substr(0, lo < starts.size() ? starts[lo] : s.size()) + "\xE2\x80\xA6";
 }
 
 std::vector<std::string> fitLines(Font& f, const std::string& s, int w, int maxLines) {
+    const FitKey key{&f, w, maxLines, s};
+    if (auto* hit = cachedFit(key)) return *hit;
     std::vector<std::string> out;
     std::string rest = s;
     while (!rest.empty() && (int)out.size() < maxLines) {
         std::string line = rest;
         if ((int)out.size() + 1 < maxLines && Gfx::measure(f, rest) > w) {
             // The longest prefix that fits, ending before a space.
-            for (size_t cut = rest.rfind(' '); cut != std::string::npos && cut > 0; cut = rest.rfind(' ', cut - 1)) {
-                if (Gfx::measure(f, rest.substr(0, cut)) <= w) {
-                    line = rest.substr(0, cut);
-                    break;
-                }
+            std::vector<size_t> spaces;
+            for (size_t i = 1; i < rest.size(); ++i)
+                if (rest[i] == ' ') spaces.push_back(i);
+            size_t lo = 0, hi = spaces.size() + 1;  // lo: count of spaces known to fit (0: none)
+            while (lo + 1 < hi) {
+                const size_t mid = (lo + hi) / 2;
+                if (Gfx::measure(f, rest.substr(0, spaces[mid - 1])) <= w) lo = mid;
+                else hi = mid;
             }
+            if (lo > 0) line = rest.substr(0, spaces[lo - 1]);
         }
         rest = line.size() < rest.size() ? rest.substr(line.size() + 1) : "";
         out.push_back(fitWidth(f, line, w));
     }
+    rememberFit(key, out);
     return out;
 }
 

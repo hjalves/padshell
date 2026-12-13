@@ -52,6 +52,21 @@ private:
     bool hasTitle_ = false;
 };
 
+// --- stations ---
+
+struct Station {
+    std::string name, description;
+    std::string source;             // who runs it, shown above the list
+    std::vector<std::string> urls;  // mirrors, tried in turn
+};
+
+// The station list's file (stations.ini): a [section] per station, named
+// after it, in the order shown, with description=, source= and one url= per
+// mirror. Blank lines and lines starting with # or ; are skipped, and so is
+// a station with no url.
+std::vector<Station> parseStations(const std::string& text);
+std::string formatStations(const std::vector<Station>& stations);
+
 // --- the player ---
 
 enum class State { Stopped, Connecting, Buffering, Playing, Retrying };

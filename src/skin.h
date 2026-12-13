@@ -76,6 +76,7 @@ struct BrowserView {
     std::vector<std::pair<std::vector<Btn>, std::string>> hints;
     const std::vector<gem::Line>* lines = nullptr;
     const Image* image = nullptr;  // an image page (lines are then empty)
+    bool links = true;  // a page that can have links: room for the selected one's address
     const qr::Code* qr = nullptr;  // drawn to the right of the lines
     int selected = -1;   // link index
     std::string linkUrl;  // the selected link's address, resolved against the page

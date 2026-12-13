@@ -714,6 +714,7 @@ void FilesApp::render(Gfx& g, Rect area) {
         b.held = held_;
         b.hints = {{{DUp, DDown}, "scroll"}, {{confirmBtn()}, "edit"}, {{backBtn()}, "back"}};
         b.layout = &previewLayout_;
+        b.links = false;
         skin.browser(g, area, b);
     } else if (view_ == View::Image) {
         BrowserView b;
@@ -724,6 +725,7 @@ void FilesApp::render(Gfx& g, Rect area) {
         b.held = held_;
         b.hints = {{{backBtn()}, "back"}};
         b.layout = &imageLayout_;
+        b.links = false;
         skin.browser(g, area, b);
     } else {
         FilesView v;

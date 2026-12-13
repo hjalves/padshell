@@ -440,4 +440,51 @@ Status Player::status() const {
     return s_->status;
 }
 
+std::vector<Station> parseStations(const std::string& text) {
+    std::vector<Station> out;
+    bool in = false;
+    size_t pos = 0;
+    while (pos <= text.size()) {
+        size_t end = text.find('\n', pos);
+        if (end == std::string::npos) end = text.size();
+        const std::string line = trim(text.substr(pos, end - pos));
+        pos = end + 1;
+        if (line.empty() || line[0] == '#' || line[0] == ';') continue;
+        if (line[0] == '[') {
+            const size_t close = line.rfind(']');
+            const std::string name = trim(line.substr(1, close == std::string::npos ? std::string::npos : close - 1));
+            in = !name.empty();
+            if (in) out.push_back({name, "", "", {}});
+            continue;
+        }
+        const size_t eq = line.find('=');
+        if (!in || eq == std::string::npos) continue;
+        const std::string key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
+        Station& st = out.back();
+        if (key == "description") st.description = value;
+        else if (key == "source") st.source = value;
+        else if (key == "url" && !value.empty()) st.urls.push_back(value);
+    }
+    std::vector<Station> kept;
+    for (auto& st : out)
+        if (!st.urls.empty()) kept.push_back(std::move(st));
+    return kept;
+}
+
+std::string formatStations(const std::vector<Station>& stations) {
+    std::string s =
+        "# padshell's radio stations, in the order shown. Each [section] is a\n"
+        "# station, named after it, with a description=, a source= (who runs it,\n"
+        "# shown above the list) and a url= for each mirror, tried in turn.\n"
+        "# Streams must be MP3 over plain http://. The radio's menu (+) has\n"
+        "# \"reload stations\"; delete this file to get the built-in list back.\n";
+    for (const Station& st : stations) {
+        s += "\n[" + st.name + "]\n";
+        if (!st.description.empty()) s += "description=" + st.description + "\n";
+        if (!st.source.empty()) s += "source=" + st.source + "\n";
+        for (const auto& u : st.urls) s += "url=" + u + "\n";
+    }
+    return s;
+}
+
 }  // namespace radio

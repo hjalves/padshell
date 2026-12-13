@@ -1,5 +1,8 @@
 #include "radio.h"
 
+#include <fstream>
+#include <sstream>
+
 #include "../pad.h"
 #include "../shell.h"
 #include "../skin.h"
@@ -13,6 +16,7 @@ std::vector<std::string> soma(const std::string& id) {
     return urls;
 }
 const char* kSoma = "SomaFM \xC2\xB7 listener-supported, commercial-free radio \xC2\xB7 somafm.com";
+const char* kRtp = "RTP \xC2\xB7 Portugal's public radio \xC2\xB7 rtp.pt";
 
 // Some stations append a note or a code to every title, e.g.
 // "{ info: example.com}" or "[2mlT]".
@@ -26,23 +30,49 @@ std::string cleanTitle(std::string t) {
     while (!t.empty() && t.back() == ' ') t.pop_back();
     return t;
 }
+
+// The list stations.ini starts with.
+std::vector<radio::Station> builtIn() {
+    return {
+        {"Groove Salad", "A nicely chilled plate of ambient/downtempo beats and grooves.", kSoma, soma("groovesalad")},
+        {"Drone Zone", "Served best chilled, safe with most medications. Atmospheric textures with minimal beats.",
+         kSoma, soma("dronezone")},
+        {"Christmas Lounge", "Chilled holiday grooves and classic winter lounge tracks. (Kid and Parent safe!)", kSoma,
+         soma("christmas")},
+        // Its main channel, Classica+, at 128 kbps MP3 from three servers.
+        {"Venice Classic Radio", "Classical music, broadcast from Venice: the Classica+ channel.",
+         "Venice Classic Radio Italia \xC2\xB7 veniceclassicradio.eu",
+         {"http://vcr2gra.ondastreaming.eu/stream1", "http://5.196.98.235/stream1",
+          "http://116.202.241.212:8020/stream"}},
+        {"Lofi 24/7", "Lo-fi hip-hop beats to relax and study to, around the clock.", "Lofi 24/7 \xC2\xB7 lofi247.com",
+         {"http://usa9.fastcast4u.com/proxy/jamz?mp=/1"}},
+        // RTP, Portugal's public broadcaster, at 128 kbps MP3.
+        {"Antena 1", "Portuguese music, news and sport, from RTP.", kRtp, {"http://radiocast.rtp.pt/antena180a.mp3"}},
+        {"Antena 3", "Pop, rock and new Portuguese music, from RTP.", kRtp, {"http://radiocast.rtp.pt/antena380a.mp3"}},
+    };
+}
 }  // namespace
 
-RadioApp::RadioApp()
-    : stations_{
-          {"Groove Salad", "A nicely chilled plate of ambient/downtempo beats and grooves.", kSoma, soma("groovesalad")},
-          {"Drone Zone", "Served best chilled, safe with most medications. Atmospheric textures with minimal beats.",
-           kSoma, soma("dronezone")},
-          {"Christmas Lounge", "Chilled holiday grooves and classic winter lounge tracks. (Kid and Parent safe!)", kSoma,
-           soma("christmas")},
-          // Its main channel, Classica+, at 128 kbps MP3 from three servers.
-          {"Venice Classic Radio", "Classical music, broadcast from Venice: the Classica+ channel.",
-           "Venice Classic Radio Italia \xC2\xB7 veniceclassicradio.eu",
-           {"http://vcr2gra.ondastreaming.eu/stream1", "http://5.196.98.235/stream1",
-            "http://116.202.241.212:8020/stream"}},
-          {"Lofi 24/7", "Lo-fi hip-hop beats to relax and study to, around the clock.", "Lofi 24/7 \xC2\xB7 lofi247.com",
-           {"http://usa9.fastcast4u.com/proxy/jamz?mp=/1"}},
-      } {}
+RadioApp::RadioApp(const std::string& dataDir) : path_(dataDir + "stations.ini") { load(); }
+
+void RadioApp::load() {
+    std::ifstream in(path_, std::ios::binary);
+    if (in) {
+        std::stringstream ss;
+        ss << in.rdbuf();
+        stations_ = radio::parseStations(ss.str());
+    } else {
+        stations_.clear();
+        if (std::ofstream out(path_, std::ios::binary); out) out << radio::formatStations(builtIn());
+    }
+    if (stations_.empty()) stations_ = builtIn();
+    if (sel_ >= (int)stations_.size()) sel_ = 0;
+}
+
+void RadioApp::stop() {
+    player_.stop();
+    playing_ = -1;
+}
 
 std::string RadioApp::title() const {
     return playing_ >= 0 ? "radio \xC2\xB7 " + stations_[playing_].name : "radio";
@@ -54,8 +84,8 @@ void RadioApp::play(int index) {
 }
 
 std::vector<std::string> RadioApp::menuItems() const {
-    if (playing_ >= 0) return {"stop", "help"};
-    return {"help"};
+    if (playing_ >= 0) return {"stop", "reload stations", "help"};
+    return {"reload stations", "help"};
 }
 
 void RadioApp::update(const Gamepad& pad, Shell& shell) {
@@ -69,9 +99,11 @@ void RadioApp::update(const Gamepad& pad, Shell& shell) {
         menu_ = false;
         if (items[menuSel_] == "help") {
             shell.showHelp();
+        } else if (items[menuSel_] == "reload stations") {
+            stop();
+            load();
         } else {
-            player_.stop();
-            playing_ = -1;
+            stop();
         }
         return;
     }
@@ -85,21 +117,17 @@ void RadioApp::update(const Gamepad& pad, Shell& shell) {
     if (pad.rep(DDown)) sel_ = (sel_ + 1) % n;
     if (pad.hit(confirmBtn())) {
         if (sel_ == playing_) {
-            player_.stop();
-            playing_ = -1;
+            stop();
         } else {
             play(sel_);
         }
     }
-    if (pad.hit(backBtn()) && playing_ >= 0) {
-        player_.stop();
-        playing_ = -1;
-    }
+    if (pad.hit(backBtn()) && playing_ >= 0) stop();
 }
 
 void RadioApp::render(Gfx& g, Rect area) {
     RadioView v;
-    for (const Station& s : stations_) v.stations.push_back({s.name, s.description});
+    for (const radio::Station& s : stations_) v.stations.push_back({s.name, s.description});
     v.source = stations_[sel_].source;
     v.selected = sel_;
     v.playing = playing_;
@@ -124,6 +152,6 @@ Help RadioApp::help() const {
                  {{}, {DUp, DDown}, "choose a station"},
                  {{}, {confirmBtn()}, "play it (again: stop)"},
                  {{}, {backBtn()}, "stop"},
-                 {{}, {Plus}, "menu: stop, help"},
+                 {{}, {Plus}, "menu: stop, reload stations, help"},
              }}};
 }

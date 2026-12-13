@@ -5,12 +5,13 @@
 #include "../app.h"
 #include "../radio.h"
 
-// Internet radio, a first version: a few MP3 stations over plain HTTP.
+// Internet radio: MP3 stations over plain HTTP, listed in stations.ini in
+// the data folder (written with the built-in list when it's missing).
 // D-pad picks a station, A plays it (or stops it), B stops. Playback keeps
 // going in the other apps until stopped or padshell quits.
 class RadioApp : public App {
 public:
-    RadioApp();
+    explicit RadioApp(const std::string& dataDir);
 
     std::string title() const override;
     std::string heading() const override { return "radio"; }
@@ -19,19 +20,16 @@ public:
     Help help() const override;
     void onQuit() override { player_.stop(); }
 
-    struct Station {
-        std::string name, description;
-        std::string source;             // who runs it, shown above the list
-        std::vector<std::string> urls;  // mirrors, tried in turn
-    };
-
 private:
     void play(int index);
+    void load();  // stations.ini, or the built-in list
+    void stop();
 
-    std::vector<Station> stations_;
+    std::string path_;
+    std::vector<radio::Station> stations_;
     int sel_ = 0;
     int playing_ = -1;
-    bool menu_ = false;  // + : stop, help
+    bool menu_ = false;  // + : stop, reload stations, help
     int menuSel_ = 0;
     std::vector<std::string> menuItems() const;
     radio::Player player_;

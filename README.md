@@ -477,6 +477,30 @@ list is the menu: rename, delete (only empty folders), refresh, hidden
 files, connections and help. If the connection was
 lost, after the Switch slept say, the next action connects again.
 
+## Radio
+
+**radio** plays internet radio stations, and keeps playing while you use
+the other apps. Up and down pick a station, A plays it (A again, or B,
+stops it), and + is the menu: stop, reload stations and help. It plays MP3
+streams over plain HTTP, which most Icecast and SHOUTcast stations offer.
+
+The stations are listed in `stations.ini` in the data folder, which padshell
+writes with its built-in list (SomaFM's Groove Salad, Drone Zone and
+Christmas Lounge, Venice Classic Radio, Lofi 24/7, and RTP's Antena 1 and
+Antena 3) the first time it's missing. Each station is a section, in the
+order shown, with a description, who runs it (shown above the list) and
+one `url=` for each mirror, tried in turn:
+
+```ini
+[Antena 3]
+description=Pop, rock and new Portuguese music, from RTP.
+source=RTP · Portugal's public radio · rtp.pt
+url=http://radiocast.rtp.pt/antena380a.mp3
+```
+
+Edit it in **files** and choose *reload stations* in the radio's menu.
+Deleting the file brings the built-in list back.
+
 ## Building
 
 ### Desktop (Linux)

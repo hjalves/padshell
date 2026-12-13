@@ -253,7 +253,7 @@ public:
         box(g, b, P.surface, 7, shadowAccent());
         Font& tf = g.font(P.bold, 15);
         if (!focus_) {
-            tag(g, tf, b.x + 24, b.y - 14, v.source, P.bg, P.text, 2, 3);
+            if (!v.source.empty()) tag(g, tf, b.x + 24, b.y - 14, v.source, P.bg, P.text, 2, 3);
             if (v.playing >= 0)
                 tagRight(g, tf, b.x + b.w - 24, b.y - 14, v.live ? "on air" : v.state.empty() ? "tuning" : v.state,
                          v.live ? P.commands : P.caps, P.dark, 2, 3);

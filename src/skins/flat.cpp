@@ -278,10 +278,15 @@ public:
         y += 44;
 
         // Stations: the name, and under the highlighted one its description.
+        // As many as fit above what's on (or the hints), scrolled to keep the
+        // highlighted one in view.
         Font& name = g.font(P.bold, 32), &desc = g.font(P.mono, 20);
-        for (int i = 0; i < (int)v.stations.size(); ++i) {
+        const int bottom = v.playing >= 0 ? statusY() - 160 : statusY() - 16;
+        const int first = firstStation(v.selected, (int)v.stations.size(), (bottom - y - 38) / 54);
+        for (int i = first; i < (int)v.stations.size(); ++i) {
             const bool sel = i == v.selected, on = i == v.playing;
             const int rowH = sel ? 92 : 54;
+            if (y + rowH - 8 > bottom) break;
             if (sel) g.fill({mx() - 12, y - 8, w + 24, rowH - 8}, P.surface);
             if (on) g.fill({mx() - 12, y - 8, 6, rowH - 8}, P.letters);
             int x = mx() + 8;
@@ -367,7 +372,8 @@ public:
         // Focus mode on a page: no address, status or hints, just the page
         // (and the selected link's address under it). Prompts keep them all.
         if (focus_ && !v.input) {
-            Rect page{mx(), focusTop(), a.w, timerY() - 20 - focusTop() - kLinkRowH};  // the link row clear of the bar
+            const int linkRow = v.links ? kLinkRowH : 0;  // the link row clear of the bar
+            Rect page{mx(), focusTop(), a.w, timerY() - 20 - focusTop() - linkRow};
             pageView(g, page, v, P, pageLook());
             if (!v.linkUrl.empty() && !v.image) linkLine(g, {page.x, page.y + page.h + 6, page.w, kLinkRowH}, v.linkUrl);
             loadingBar(g, v);
@@ -391,8 +397,9 @@ public:
         } else {
             // The selected link's address on a row of its own above the
             // hints, as a desktop browser shows it on hover. The row is kept
-            // even with no link selected so the page doesn't jump.
-            page.h -= kLinkRowH;
+            // even with no link selected so the page doesn't jump (not for a
+            // file's preview, which has no links).
+            if (v.links) page.h -= kLinkRowH;
             pageView(g, page, v, P, pageLook());
             if (!v.linkUrl.empty() && !v.image) linkLine(g, {page.x, page.y + page.h + 6, page.w, kLinkRowH}, v.linkUrl);
             pageStatus(g, v);
