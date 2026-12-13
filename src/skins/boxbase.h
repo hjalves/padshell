@@ -172,6 +172,15 @@ public:
         status(g, v.input);
     }
 
+    void weather(Gfx& g, Rect, const WeatherView& v) override {
+        P = palette();
+        const Rect b = boxRect();
+        mainBox(g, b);
+        if (!focus_) labels(g, b, {{"weather", true}}, {});
+        weatherScene(g, inner(b), v, P);
+        if (!focus_) keyLine(g, v.hints, 0);
+    }
+
     void tutor(Gfx& g, Rect, const TutorView& v) override {
         P = palette();
         const Rect b = boxRect();

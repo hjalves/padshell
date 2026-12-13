@@ -83,7 +83,7 @@ std::vector<int> Shell::gameApps() const {
 std::vector<std::string> Shell::launcherItems() const {
     switch (page_) {
         // The pages for padshell as a whole, then one per app with settings.
-        case Page::Settings: return {"appearance", "input", "system", "files", "console"};
+        case Page::Settings: return {"appearance", "input", "system", "files", "console", "weather"};
         case Page::Appearance:
             return {"skin: " + skins::skinName(), "theme: " + skins::themeName(skins::themeIndex()),
                     "font: " + skins::fontName(skins::fontIndex()),
@@ -101,6 +101,7 @@ std::vector<std::string> Shell::launcherItems() const {
         }
         case Page::Files: return {"editor text size: " + skins::editorSizeName()};
         case Page::Terminal: return {"colours: " + skins::termColorsName()};
+        case Page::Weather: return {"hours: " + skins::weatherHoursName()};
         case Page::Games: {
             std::vector<std::string> items;
             for (int i : gameApps()) items.push_back(apps_[i]->heading());
@@ -204,11 +205,14 @@ void Shell::update(const Gamepad& pad) {
         }
         return;
     }
-    if (page_ == Page::Appearance || page_ == Page::Input || page_ == Page::Files || page_ == Page::Terminal) {
+    if (page_ == Page::Appearance || page_ == Page::Input || page_ == Page::Files || page_ == Page::Terminal ||
+        page_ == Page::Weather) {
         // Each line cycles in place (A or left/right) so the change previews
         // behind the menu; B goes back to the settings, on this page's line.
         if (pad.hit(backBtn())) {
-            sel_ = page_ == Page::Appearance ? 0 : page_ == Page::Input ? 1 : page_ == Page::Files ? 3 : 4;
+            sel_ = page_ == Page::Appearance ? 0 : page_ == Page::Input ? 1 : page_ == Page::Files ? 3
+                   : page_ == Page::Terminal                         ? 4
+                                                                     : 5;
             page_ = Page::Settings;
             return;
         }
@@ -226,6 +230,8 @@ void Shell::update(const Gamepad& pad) {
             if (sel_ == 0) skins::cycleEditorSize(step);
         } else if (page_ == Page::Terminal) {
             if (sel_ == 0) skins::cycleTermColors(step);
+        } else if (page_ == Page::Weather) {
+            if (sel_ == 0) skins::cycleWeatherHours(step);
         } else {
             if (sel_ == 0) skins::cycleButtons(step);
             if (sel_ == 1) skins::cycleLetters(step);
@@ -254,7 +260,8 @@ void Shell::update(const Gamepad& pad) {
             return;
         }
         if (pad.hit(confirmBtn()) || pad.hit(DRight)) {
-            static const Page pages[] = {Page::Appearance, Page::Input, Page::System, Page::Files, Page::Terminal};
+            static const Page pages[] = {Page::Appearance, Page::Input, Page::System, Page::Files, Page::Terminal,
+                                         Page::Weather};
             page_ = pages[sel_];
             sel_ = 0;
         }
@@ -339,6 +346,7 @@ void Shell::render(Gfx& g) {
                             : page_ == Page::System     ? "settings \xC2\xB7 system"
                             : page_ == Page::Files      ? "settings \xC2\xB7 files"
                             : page_ == Page::Terminal   ? "settings \xC2\xB7 console"
+                            : page_ == Page::Weather    ? "settings \xC2\xB7 weather"
                                                         : "apps";
         skin.menu(g, title, launcherItems(), sel_);
     }

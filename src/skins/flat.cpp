@@ -227,6 +227,14 @@ public:
         status(g, v.input);
     }
 
+    void weather(Gfx& g, Rect a, const WeatherView& v) override {
+        sync();
+        // Below where the menu starts clearing (topY() + 80), so the menu hides it all.
+        const int top = focus_ ? a.y : topY() + 84, bottom = focus_ ? timerY() - 10 : statusY() - 24;
+        weatherScene(g, {mx(), top, Gfx::W - 2 * mx(), bottom - top}, v, P);
+        if (!focus_) keyHints(g, v.hints, "weather");
+    }
+
     void tutorResults(Gfx& g, const TutorView& v) {
         const tutor::Result& r = v.result;
         Font& big = g.font(P.bold, 44), &f = g.font(P.mono, 30), &fb = g.font(P.bold, 30);

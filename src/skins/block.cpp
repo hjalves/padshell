@@ -172,6 +172,17 @@ public:
         status(g, v.input);
     }
 
+    void weather(Gfx& g, Rect, const WeatherView& v) override {
+        P = palette();
+        const Rect b = boxRect();
+        box(g, b, P.surface, 7, shadowAccent());
+        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "weather", P.letters, P.dark, 2, 3);
+        weatherScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
+        if (focus_) return;
+        keyLine(g, v.hints, 0);
+        tagRight(g, g.font(P.bold, 17), Gfx::W - mx(), statusY() + 1, "weather", P.text, P.bg);
+    }
+
     void tutor(Gfx& g, Rect, const TutorView& v) override {
         P = palette();
         const Rect b = boxRect();

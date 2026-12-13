@@ -147,6 +147,11 @@ void filesScene(Gfx& g, Rect r, int hintsY, const FilesView& v, const Palette& p
 // (none for -1).
 void helpScene(Gfx& g, Rect r, int hintsY, const HelpView& v, const Palette& p);
 
+// weather: the forecast in `r` (the skin draws the box around it and the
+// keys); and one of MET's symbols as an icon in `r`, on a background `bg`.
+void weatherScene(Gfx& g, Rect r, const WeatherView& v, const Palette& p);
+void weatherIcon(Gfx& g, Rect r, const std::string& symbol, const Palette& p, Color bg);
+
 // --- long lists ---------------------------------------------------------------
 
 // The rows of a list of `n` that show when `fits` do: from `first`, keeping

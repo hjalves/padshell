@@ -2,6 +2,7 @@
 // state and behaviour; each frame they hand a read-only "view" of it to the
 // current skin, which draws everything. One file per skin in src/skins/.
 #pragma once
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -255,6 +256,44 @@ struct ChatView {
     ChatLayout* layout = nullptr;
 };
 
+// weather: a place's forecast, from now through the next hours and days.
+// Temperatures in °C, NAN when unknown; symbols are MET's codes
+// ("partlycloudy_day"), drawn by the skin.
+struct WeatherView {
+    struct Hour {
+        std::string time;    // "19"
+        std::string symbol;
+        float temp = NAN;
+        float precip = NAN;  // mm in that hour
+    };
+    struct Day {
+        std::string name;    // "today", "Mon 14"
+        std::string symbol;
+        float min = NAN, max = NAN;
+        float precip = 0;    // mm
+    };
+    std::string place;       // "Lisbon"
+    std::string where;       // e.g. "2 of 3"
+    std::string status;      // "updated 18:38", "updating…", or what went wrong
+    bool problem = false;    // status is an error
+    bool has = false;        // there's a forecast to show
+    std::string empty;       // shown instead when there isn't
+    std::string symbol, summary;  // now
+    float temp = NAN;
+    std::vector<std::pair<std::string, std::string>> details;  // ("wind", "5 m/s NW")
+    std::vector<Hour> hours;
+    // Sunrises and sunsets during the hours: where, in columns from the
+    // first hour's (1.5 = halfway between the second and third), and when.
+    struct Sun {
+        float at = 0;
+        bool rise = false;
+        std::string time;  // "07:48"
+    };
+    std::vector<Sun> sun;
+    std::vector<Day> days;
+    std::vector<std::pair<std::vector<Btn>, std::string>> hints;
+};
+
 // An app's help, scrolled by the shell: the skin says how tall it is and
 // how much of it shows.
 struct HelpLayout {
@@ -316,6 +355,7 @@ public:
     virtual void help(Gfx&, Rect, const HelpView&) {}
     virtual void files(Gfx&, Rect, const FilesView&) {}
     virtual void chat(Gfx&, Rect, const ChatView&) {}
+    virtual void weather(Gfx&, Rect, const WeatherView&) {}
     // The horizontal launchers, in `area` (the app's, which the shell
     // leaves empty for tiles and carousel; the dock goes over the app).
     virtual void launcher(Gfx& g, Rect area, const LauncherView& v);
@@ -377,6 +417,10 @@ void cycleEditorSize(int step);
 int editorPx();
 int editorLineH();
 int editorCursorH();
+// The weather app's hourly forecast: a step of 1 (every hour) or 3 hours.
+int weatherHours();
+std::string weatherHoursName();  // "every hour", "every 3 hours"
+void cycleWeatherHours(int step);
 // Listen for builds sent with nxlink while padshell runs (see netload.h).
 bool nxlinkListen();
 void setNxlinkListen(bool on);

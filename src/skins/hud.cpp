@@ -204,6 +204,14 @@ public:
         status(g, v.input);
     }
 
+    void weather(Gfx& g, Rect, const WeatherView& v) override {
+        P = palette();
+        const Rect pr = panelRect();
+        panel(g, pr, "FORECAST");
+        weatherScene(g, {pr.x + 28, pr.y + 24, pr.w - 56, pr.h - 36}, v, P);
+        if (!focus_) keyHints(g, v.hints, "WEATHER");
+    }
+
     void tutor(Gfx& g, Rect, const TutorView& v) override {
         P = palette();
         if (!focus_ && toast_.empty()) {

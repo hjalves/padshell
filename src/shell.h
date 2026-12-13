@@ -43,7 +43,7 @@ private:
     bool launcher_ = false;
     // Which launcher page is open: the apps, the settings, or one of the
     // settings' pages.
-    enum class Page { Apps, Games, Settings, Appearance, Input, System, Files, Terminal };
+    enum class Page { Apps, Games, Settings, Appearance, Input, System, Files, Terminal, Weather };
     Page page_ = Page::Apps;
     int sel_ = 0;
     // The apps (indexes into apps_) on the launcher's first page and on its

@@ -3,13 +3,13 @@
 [![ci](https://github.com/hjalves/padshell/actions/workflows/ci.yml/badge.svg)](https://github.com/hjalves/padshell/actions/workflows/ci.yml)
 
 A Nintendo Switch homebrew "shell": a set of apps in one process, driven
-entirely by the gamepad. It has five apps and five games so far, picked
+entirely by the gamepad. It has six apps and five games so far, picked
 from the launcher (−): **files**, the SD card's files or another computer's
 over SFTP, with a text editor you type into with phone-style multi-tap on
 the face buttons and D-pad (no on-screen keyboard); **gemini**, a browser
 for the [Gemini protocol](https://geminiprotocol.net/); **console**, an SSH
 terminal; **chat**, an IRC client made for the soju bouncer; **radio**,
-internet radio; and, under **games**, **tutor**,
+internet radio; **weather**, forecasts from MET Norway; and, under **games**, **tutor**,
 lessons for learning to type that way, **falling words**, a typing game,
 and three small games for learning the letter layout.
 
@@ -47,13 +47,14 @@ layout and the **commit delay**. Each is independent of the others.
 **System** has the **nxlink listener** and shows the screen's current
 **resolution** (the real output in pixels, such as 1280 × 720 handheld or
 1920 × 1080 docked) and the **version**. After those come the apps' own
-settings: **files** has the **editor text size**, and **console** the
-terminal's **colours**.
+settings: **files** has the **editor text size**, **console** the
+terminal's **colours**, and **weather** its **hours**: the forecast for
+the next hours every hour, or every 3 hours.
 Highlight one and press A, or D-pad left/right, to change it while the menu
 stays open as a preview; B goes back a page. They are saved in
 `settings.ini` in padshell's data folder (`skin=flat`, `theme=sunset`, `font=space-mono`,
 `background=grid`, `buttons=auto`, `letters=abc`, `commit=1000`,
-`side_margin=64`, `top_margin=42`, `launcher=tiles`, `editor_size=medium`, `term_colors=tuned`; an older `starfield=on` still loads as
+`side_margin=64`, `top_margin=42`, `launcher=tiles`, `editor_size=medium`, `term_colors=tuned`, `weather_hours=1`; an older `starfield=on` still loads as
 the starfield and `skin=layout` as flat).
 
 **Buttons** picks where confirm (A) and back (B) are and which labels the
@@ -547,6 +548,39 @@ url=http://radiocast.rtp.pt/antena380a.mp3
 Edit it in **files** and choose *reload stations* in the radio's menu.
 Deleting the file brings the built-in list back.
 
+## Weather
+
+**weather** shows forecasts from [MET Norway](https://api.met.no/)'s
+Locationforecast API for the places you add: the weather now (temperature,
+wind, rain in the next hour, humidity, clouds and pressure), the next hours
+and the next nine days. L and R (or the D-pad's left and right) move between
+places, A updates, and + is the menu: go to a place, add a place, delete the
+one shown, update now and help. The next hours are shown every hour, or
+every 3 hours with *settings › weather › hours* (each with the rain of its
+three hours). Sunrise and sunset are marked among the hours where they
+fall, with their times, worked out on the console from the place's
+latitude and longitude (none in polar day or night).
+
+A place is a name and its latitude and longitude in decimal degrees, north
+and east positive (`38.72, -9.14` for Lisbon); any map app shows them. The
+places are kept in `weather_places.ini` in the data folder, a section each;
+it starts out with Proença-a-Nova (39.73, -7.91):
+
+```ini
+current=Lisbon
+
+[Lisbon]
+lat=38.7200
+lon=-9.1400
+```
+
+Forecasts are fetched over HTTPS (checked against the bundled Mozilla CA
+list, `romfs/certs/cacert.pem`) on a thread of their own, only once the app
+has been opened, and kept in `weather_cache/` so a place shows its last
+forecast at once, offline too. As MET's terms ask, a forecast isn't fetched
+again before it expires, and requests name padshell in their User-Agent.
+Weather data: MET Norway, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Building
 
 ### Desktop (Linux)
@@ -644,6 +678,10 @@ src/
   apps/letterset.*  the letters the games play with, and its menu
   apps/games/       the letter-layout games, one file each (helpers in games.*)
   apps/radio.*      internet radio
+  apps/weather.*    weather, its view (the forecasts are fetched by weather.*)
+  weather.*         MET Norway forecasts: places, parsing, the fetching thread
+  https.*           a small HTTPS GET client (mbedtls)
+  json.*            a small JSON parser
   apps/ssh.*        console, the SSH client
   apps/irc.*        chat, the IRC client
   apps/files.*      files, SFTP file management (helpers in fileutil.*)
@@ -660,7 +698,8 @@ romfs/              bundled fonts: DejaVu Sans Mono, plus JetBrains Mono,
                     IBM Plex Mono, Fira Mono, Space Mono, Courier Prime,
                     Noto Emoji and Noto symbol subsets under the SIL OFL
                     (licences alongside); the
-                    tutor's word list (tutor/words.txt)
+                    tutor's word list (tutor/words.txt); the Mozilla CA
+                    certificates (certs/cacert.pem, from curl)
 tools/              build script, xdotool typing helper for desktop testing,
                     subset-symbol-fonts.py (remakes the Noto symbol subsets)
 ```

@@ -25,7 +25,9 @@
 #include "../src/gemini/gemtext.h"
 #include "../src/gemini/identity.h"
 #include "../src/gemini/url.h"
+#include "../src/https.h"
 #include "../src/image.h"
+#include "../src/json.h"
 #include "../src/irc/client.h"
 #include "../src/irc/message.h"
 #include "../src/multitap.h"
@@ -38,6 +40,7 @@
 #include "../src/radio.h"
 #include "../src/ssh/connections.h"
 #include "../src/ssh/session.h"
+#include "../src/weather.h"
 #include "../src/term.h"
 #include "../src/textbuffer.h"
 #include "../src/tutor.h"
@@ -1220,6 +1223,59 @@ static void testNetload() {
     CHECK(e && e->ok && e->path == dir + "again.nro");
 }
 
+static void testWeather() {
+    json::Value v;
+    std::string err;
+    CHECK(json::parse(R"({"a":[1,2.5,-3e2],"b":{"c":"xé\n😀"},"t":true,"n":null})", v, &err));
+    CHECK(v["a"].items().size() == 3 && v["a"][1].number() == 2.5 && v["a"][2].number() == -300);
+    CHECK(v["b"]["c"].string() == "x\xc3\xa9\n\xf0\x9f\x98\x80");
+    CHECK(v["missing"]["deeper"][3].number(7) == 7);
+    CHECK(!json::parse("{\"a\":1,}", v, &err) && !err.empty());
+    CHECK(!json::parse("[1,2", v));
+
+    https::Response r;
+    CHECK(https::parseResponse("HTTP/1.1 304 Not Modified\r\nExpires: Thu, 10 Dec 2026 12:30:00 GMT\r\n\r\n", r));
+    CHECK(r.status == 304 && r.header("expires") == "Thu, 10 Dec 2026 12:30:00 GMT");
+    CHECK(https::parseDate(r.header("expires")) == https::unixTime(2026, 12, 10, 12, 30, 0));
+    CHECK(https::unixTime(1970, 1, 2, 0, 0, 0) == 86400);
+
+    double lat, lon;
+    CHECK(weather::parseCoords("38.72, -9.14", lat, lon) && lat == 38.72 && lon == -9.14);
+    CHECK(weather::parseCoords("60.1 10.7", lat, lon) && lon == 10.7);
+    CHECK(!weather::parseCoords("91, 0", lat, lon) && !weather::parseCoords("lisbon", lat, lon));
+    CHECK(weather::describe("lightrainshowers_day") == "light rain showers");
+    CHECK(weather::describe("partlycloudy_night") == "partly cloudy");
+    CHECK(weather::compass(0) == "N" && weather::compass(225) == "SW" && weather::compass(350) == "N");
+
+    const std::string fc = R"({"properties":{"meta":{"updated_at":"2026-12-10T10:00:00Z"},"timeseries":[
+      {"time":"2026-12-10T10:00:00Z","data":{"instant":{"details":{"air_temperature":12.5,"wind_speed":3.1,
+        "wind_from_direction":200,"relative_humidity":80}},"next_1_hours":{"summary":{"symbol_code":"rain"},
+        "details":{"precipitation_amount":0.4}},"next_6_hours":{"summary":{"symbol_code":"cloudy"}}}},
+      {"time":"2026-12-10T11:00:00Z","data":{"instant":{"details":{"air_temperature":14}}}},
+      {"time":"2026-12-11T12:00:00Z","data":{"instant":{"details":{"air_temperature":9}},
+        "next_6_hours":{"summary":{"symbol_code":"fair_day"},"details":{"precipitation_amount":1.5}}}}]}})";
+    weather::Forecast f;
+    CHECK(weather::parseForecast(fc, f, &err));
+    CHECK(f.points.size() == 3 && f.updated == https::unixTime(2026, 12, 10, 10, 0, 0));
+    CHECK(f.points[0].temp == 12.5f && f.points[0].symbol1 == "rain" && f.points[0].precip1 == 0.4f);
+    CHECK(std::isnan(f.points[1].wind) && f.points[2].symbol6 == "fair_day");
+    const auto d = weather::days(f, https::unixTime(2026, 12, 10, 10, 30, 0), 0, 7);
+    CHECK(d.size() == 2 && d[0].min == 12.5f && d[0].max == 14 && d[1].max == 9);
+    CHECK(d[1].symbol == "fair_day");
+
+    // Sunrise and sunset: Lisbon on 2026-12-13 (07:46 and 17:13 UTC by the
+    // almanac), none in Tromsø's polar night, a short night in Oslo in June.
+    const long long day = https::unixTime(2026, 12, 13, 0, 0, 0);
+    const auto lis = weather::sunEvents(38.72, -9.14, day, day + 86400);
+    CHECK(lis.size() == 2 && lis[0].rise && !lis[1].rise);
+    CHECK(std::llabs(lis[0].time - https::unixTime(2026, 12, 13, 7, 46, 0)) < 240);
+    CHECK(std::llabs(lis[1].time - https::unixTime(2026, 12, 13, 17, 13, 0)) < 240);
+    CHECK(weather::sunEvents(69.65, 18.96, day, day + 86400).empty());
+    const long long june = https::unixTime(2026, 6, 21, 0, 0, 0);
+    const auto osl = weather::sunEvents(59.91, 10.75, june, june + 86400);
+    CHECK(osl.size() == 2 && osl[0].rise && osl[1].time - osl[0].time > 18 * 3600);
+}
+
 static void testRadioParsing() {
     radio::Head h = radio::parseHead(
         "HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nicy-name: Groove Salad\r\nicy-metaint: 45000\r\n\r\n");
@@ -1623,6 +1679,7 @@ int main() {
     testIdentities();
     testNetload();
     testRadioParsing();
+    testWeather();
     testIrcMessages();
     testIrcClient();
     if (g_failed) {
