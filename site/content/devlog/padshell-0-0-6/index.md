@@ -1,7 +1,6 @@
 ---
 title: "padshell 0.0.6: games for learning the letters"
 date: 2026-12-13T13:35:00Z
-draft: true
 summary: "A games menu with three small games that drill the letter layout, falling words with a speed setting, practice on letters you choose in the tutor, and a files preview that highlights what it shows."
 ---
 padshell 0.0.6 is out. Its biggest change is a new **games** entry in
