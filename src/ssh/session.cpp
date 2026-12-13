@@ -388,7 +388,7 @@ std::string sftpError(Conn& c, FileOp op) {
         case LIBSSH2_FX_NO_SPACE_ON_FILESYSTEM:
         case LIBSSH2_FX_QUOTA_EXCEEDED: return "The server is out of space.";
         case LIBSSH2_FX_FAILURE:
-            if (op == FileOp::Rmdir) return "The folder isn't empty (only empty folders can be deleted).";
+            if (op == FileOp::Rmdir) return "Could not delete everything in the folder.";
             if (op == FileOp::Mkdir) return "Could not make the folder: the name may be taken.";
             return "The server refused.";
         default: return "The server refused (SFTP error " + std::to_string(libssh2_sftp_last_error(c.sftp)) + ").";
@@ -397,6 +397,33 @@ std::string sftpError(Conn& c, FileOp op) {
 
 std::string joinPath(const std::string& dir, const std::string& name) {
     return dir.empty() || dir.back() == '/' ? dir + name : dir + "/" + name;
+}
+
+// Deletes a folder and everything in it, never following links (a link is
+// deleted, not what it points to). False on the first failure, with the
+// SFTP error left for sftpError().
+bool removeTree(LIBSSH2_SFTP* sftp, const std::string& path, int depth = 0) {
+    if (depth > 64) return false;
+    LIBSSH2_SFTP_HANDLE* h = libssh2_sftp_opendir(sftp, path.c_str());
+    if (!h) return false;
+    std::vector<std::string> names;
+    char name[512];
+    LIBSSH2_SFTP_ATTRIBUTES a{};
+    for (;;) {
+        const int n = libssh2_sftp_readdir(h, name, sizeof name, &a);
+        if (n <= 0) break;
+        const std::string nm(name, (size_t)n);
+        if (nm != "." && nm != "..") names.push_back(nm);
+    }
+    libssh2_sftp_closedir(h);
+    for (const std::string& nm : names) {
+        const std::string p = joinPath(path, nm);
+        LIBSSH2_SFTP_ATTRIBUTES st{};
+        if (libssh2_sftp_lstat(sftp, p.c_str(), &st) != 0) return false;
+        const bool dir = (st.flags & LIBSSH2_SFTP_ATTR_PERMISSIONS) && LIBSSH2_SFTP_S_ISDIR(st.permissions);
+        if (dir ? !removeTree(sftp, p, depth + 1) : libssh2_sftp_unlink(sftp, p.c_str()) != 0) return false;
+    }
+    return libssh2_sftp_rmdir(sftp, path.c_str()) == 0;
 }
 
 // Carries out one request (blocking, each step within the session timeout).
@@ -523,7 +550,7 @@ FileReply doFile(Conn& c, const FileRequest& r) {
             if (libssh2_sftp_unlink(sftp, r.path.c_str()) != 0) return fail();
             break;
         case FileOp::Rmdir:
-            if (libssh2_sftp_rmdir(sftp, r.path.c_str()) != 0) return fail();
+            if (!removeTree(sftp, r.path)) return fail();
             break;
     }
     rep.ok = true;

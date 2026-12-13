@@ -67,7 +67,11 @@ private:
 
     // A file.
     // A text file opens in the preview, or straight in the editor (a new file).
-    void openContents(const std::string& path, std::string data, Shell& shell, bool edit = false);
+    // False when it can't be shown (said in a toast, unless stepping).
+    bool openContents(const std::string& path, std::string data, Shell& shell, bool edit = false);
+    // Left/right in the preview or an image: the previous or next file in the
+    // folder as listed, skipping folders and files that can't be shown.
+    void step(int dir, Shell& shell);
     void showPreview();  // the preview of the text as last saved
     void edit();
     void updatePreview(const Gamepad& pad, Shell& shell);
@@ -132,6 +136,7 @@ private:
     bool closeAfterSave_ = false;
     std::shared_ptr<Image> image_;
     std::string imageInfo_;
+    int stepDir_ = 0;  // stepping to the previous (-1) or next (1) file
     static const std::vector<gem::Line> kNoLines;
 
     Menu menu_ = Menu::None;

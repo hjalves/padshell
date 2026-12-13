@@ -125,12 +125,36 @@ std::string localError(int err, ssh::FileOp op) {
         case EACCES:
         case EPERM:
         case EROFS: return "Permission denied.";
-        case EEXIST: return op == ssh::FileOp::Rmdir ? "The folder isn't empty (only empty folders can be deleted)."
-                                                     : "That name is already taken.";
-        case ENOTEMPTY: return "The folder isn't empty (only empty folders can be deleted).";
+        case EEXIST: return op == ssh::FileOp::Rmdir ? "The folder isn't empty." : "That name is already taken.";
+        case ENOTEMPTY: return "The folder isn't empty.";
         case ENOSPC: return "The card is full.";
         default: return std::strerror(err);
     }
+}
+
+// Deletes a folder and everything in it, never following links (a link
+// is deleted, not what it points to). 0, or the errno of what failed.
+int removeTree(const std::string& path, int depth = 0) {
+    if (depth > 64) return ELOOP;
+    DIR* d = opendir(path.c_str());
+    if (!d) return errno;
+    std::vector<std::string> names;
+    while (const dirent* de = readdir(d)) {
+        const std::string n = de->d_name;
+        if (n != "." && n != "..") names.push_back(n);
+    }
+    closedir(d);
+    for (const std::string& n : names) {
+        const std::string p = join(path, n);
+        struct stat st{};
+        if (lstat(p.c_str(), &st) != 0) return errno;
+        if (S_ISDIR(st.st_mode)) {
+            if (const int err = removeTree(p, depth + 1)) return err;
+        } else if (unlink(p.c_str()) != 0) {
+            return errno;
+        }
+    }
+    return rmdir(path.c_str()) == 0 ? 0 : errno;
 }
 
 }  // namespace
@@ -215,7 +239,7 @@ ssh::FileReply local(const ssh::FileRequest& r, const std::string& home) {
             if (unlink(r.path.c_str()) != 0) return fail(errno);
             break;
         case FileOp::Rmdir:
-            if (rmdir(r.path.c_str()) != 0) return fail(errno == EEXIST ? ENOTEMPTY : errno);
+            if (const int err = removeTree(r.path)) return fail(err == EEXIST ? ENOTEMPTY : err);
             break;
     }
     rep.ok = true;

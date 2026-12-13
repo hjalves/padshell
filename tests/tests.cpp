@@ -642,9 +642,13 @@ static void testLocalFiles() {
     r = run(FileOp::Rename, dir + "/a.txt", dir + "/sub");
     CHECK(!r.ok && r.error == "That name is already taken.");
     CHECK(run(FileOp::Rename, dir + "/a.txt", dir + "/c.txt").ok);
-    r = run(FileOp::Rmdir, dir + "/sub");
-    CHECK(!r.ok && r.error.find("isn't empty") != std::string::npos);
-    CHECK(run(FileOp::Remove, dir + "/sub/b").ok && run(FileOp::Rmdir, dir + "/sub").ok);
+    // A folder goes with everything in it; a link in it goes, not what it points to.
+    CHECK(run(FileOp::Mkdir, dir + "/sub/deeper").ok && run(FileOp::Write, dir + "/sub/deeper/d", "", "x").ok);
+    CHECK(run(FileOp::Mkdir, dir + "/kept").ok && run(FileOp::Write, dir + "/kept/k", "", "k").ok);
+    CHECK(symlink((dir + "/kept").c_str(), (dir + "/sub/link").c_str()) == 0);
+    CHECK(run(FileOp::Rmdir, dir + "/sub").ok);
+    CHECK(!run(FileOp::List, dir + "/sub").ok && run(FileOp::Read, dir + "/kept/k").data == "k");
+    CHECK(run(FileOp::Remove, dir + "/kept/k").ok && run(FileOp::Rmdir, dir + "/kept").ok);
     CHECK(run(FileOp::Remove, dir + "/c.txt").ok);
     r = run(FileOp::Read, dir + "/c.txt");
     CHECK(!r.ok && r.error == "There's no such file or folder.");

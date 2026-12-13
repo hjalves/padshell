@@ -194,8 +194,13 @@ void FilesApp::onReply(const ssh::FileReply& r, Shell& shell) {
             return;
         case FileOp::Read:
             if (r.id != openId_) return;
-            if (r.ok) openContents(r.path, r.data, shell);
-            else shell.toast(r.error);
+            if (r.ok && openContents(r.path, r.data, shell)) {
+                stepDir_ = 0;
+            } else if (stepDir_) {
+                step(stepDir_, shell);  // that one can't be shown: the next one
+            } else if (!r.ok) {
+                shell.toast(r.error);
+            }
             return;
         case FileOp::Write:
             if (r.id != writeId_) return;
@@ -349,20 +354,27 @@ void FilesApp::updateList(const Gamepad& pad, Shell& shell) {
 
 // --- a file --------------------------------------------------------------------------
 
-void FilesApp::openContents(const std::string& path, std::string data, Shell& shell, bool edit) {
+bool FilesApp::openContents(const std::string& path, std::string data, Shell& shell, bool edit) {
     const std::string name = files::baseName(path);
+    auto fail = [&](const std::string& why) {
+        if (!stepDir_) shell.toast(why);
+        return false;
+    };
     if (files::isImageName(name)) {
         std::string error;
-        image_ = img::decode(data, Gfx::W, Gfx::H, error);
-        if (!image_) return shell.toast(error);
+        auto image = img::decode(data, Gfx::W, Gfx::H, error);
+        if (!image) return fail(error);
+        image_ = std::move(image);
         filePath_ = path;
         imageInfo_ = std::to_string(image_->srcW) + "\xC3\x97" + std::to_string(image_->srcH) + "  " +
                      files::formatSize(data.size());
+        previewLines_.clear();
         view_ = View::Image;
-        return;
+        return true;
     }
-    if (!files::isText(data)) return shell.toast("can't open " + name + ": only text files and images open here");
-    if (data.size() > kMaxTextBytes) return shell.toast(name + " is too large to edit here (over 1 MB)");
+    if (!files::isText(data)) return fail("can't open " + name + ": only text files and images open here");
+    if (data.size() > kMaxTextBytes) return fail(name + " is too large to edit here (over 1 MB)");
+    image_.reset();
     crlf_ = data.find("\r\n") != std::string::npos;
     buf_.setText(data);
     savedText_ = buf_.text();
@@ -370,10 +382,28 @@ void FilesApp::openContents(const std::string& path, std::string data, Shell& sh
     filePath_ = path;
     if (edit) {
         view_ = View::Text;
-        return;
+        return true;
     }
     previewScroll_ = 0;
     showPreview();
+    return true;
+}
+
+void FilesApp::step(int dir, Shell& shell) {
+    for (int i = sel_ + dir; i >= 0 && i < (int)shown_.size(); i += dir) {
+        const ssh::Entry& e = shown_[i];
+        // Folders, and files too big to be text that aren't images, are passed over unread.
+        if (e.dir || (!files::isImageName(e.name) && e.size > kMaxTextBytes)) continue;
+        sel_ = i;
+        stepDir_ = dir;
+        send({ssh::FileOp::Read, files::join(path_, e.name), "", "", 0}, &openId_);
+        return;
+    }
+    // None left that way: stay on the file shown.
+    stepDir_ = 0;
+    for (int i = 0; i < (int)shown_.size(); ++i)
+        if (shown_[i].name == files::baseName(filePath_)) sel_ = i;
+    shell.toast(dir < 0 ? "the first file" : "the last file");
 }
 
 void FilesApp::showPreview() {
@@ -392,9 +422,9 @@ void FilesApp::scrollPreview(float rows) {
     previewScroll_ = std::clamp(previewScroll_ + rows, 0.0f, maxScroll);
 }
 
-// The preview: the D-pad and the sticks scroll, A edits, B goes back.
+// The preview: up/down and the sticks scroll, L/R a page, left/right the
+// previous or next file, A edits, B goes back.
 void FilesApp::updatePreview(const Gamepad& pad, Shell& shell) {
-    (void)shell;
     if (pad.hit(Plus)) return openMenu(Menu::PreviewActions);
     if (pad.hit(confirmBtn())) return edit();
     if (pad.hit(backBtn())) return closeText();
@@ -405,8 +435,10 @@ void FilesApp::updatePreview(const Gamepad& pad, Shell& shell) {
     } else {
         if (pad.rep(DUp)) scrollPreview(-1);
         if (pad.rep(DDown)) scrollPreview(1);
-        if (pad.rep(DLeft)) scrollPreview((float)-page);
-        if (pad.rep(DRight)) scrollPreview((float)page);
+        if (pad.rep(L)) scrollPreview((float)-page);
+        if (pad.rep(R)) scrollPreview((float)page);
+        if (pad.hit(DLeft)) step(-1, shell);
+        if (pad.hit(DRight)) step(1, shell);
     }
     const float dt = lastMs_ ? std::min(0.1f, (pad.ms - lastMs_) / 1000.0f) : 0;
     const float stick = std::fabs(pad.ly) > std::fabs(pad.ry) ? pad.ly : pad.ry;
@@ -661,7 +693,9 @@ void FilesApp::update(const Gamepad& pad, Shell& shell) {
         case View::Text: return updateText(pad);
         case View::Image:
             if (pad.hit(Plus)) return openMenu(Menu::ImageActions);
-            if (pad.hit(backBtn())) closeText();
+            if (pad.hit(backBtn())) return closeText();
+            if (pad.hit(DLeft)) step(-1, shell);
+            if (pad.hit(DRight)) step(1, shell);
             return;
         case View::List: return updateList(pad, shell);
     }
@@ -712,7 +746,7 @@ void FilesApp::render(Gfx& g, Rect area) {
         b.lines = &previewLines_;
         b.scroll = previewScroll_;
         b.held = held_;
-        b.hints = {{{DUp, DDown}, "scroll"}, {{confirmBtn()}, "edit"}, {{backBtn()}, "back"}};
+        b.hints = {{{DUp, DDown}, "scroll"}, {{DLeft, DRight}, "files"}, {{confirmBtn()}, "edit"}, {{backBtn()}, "back"}};
         b.layout = &previewLayout_;
         b.links = false;
         skin.browser(g, area, b);
@@ -723,7 +757,7 @@ void FilesApp::render(Gfx& g, Rect area) {
         b.lines = &kNoLines;
         b.image = image_.get();
         b.held = held_;
-        b.hints = {{{backBtn()}, "back"}};
+        b.hints = {{{DLeft, DRight}, "files"}, {{backBtn()}, "back"}};
         b.layout = &imageLayout_;
         b.links = false;
         skin.browser(g, area, b);
@@ -767,7 +801,8 @@ void FilesApp::render(Gfx& g, Rect area) {
             break;
         case Menu::Delete: {
             const ssh::Entry* e = selected();
-            const std::string what = e ? (e->dir && !e->link ? "the folder " : "") + e->name : "";
+            const bool folder = e && e->dir && !e->link;
+            const std::string what = e ? (folder ? "the folder " + e->name + " and everything in it" : e->name) : "";
             skin.menu(g, "delete " + what + "? It can't be undone.", menuItems(), menuSel_);
             break;
         }
@@ -799,18 +834,26 @@ Help FilesApp::help() const {
              {{}, {West}, "new text file"},
              {{}, {North}, "new folder"},
              {{}, {Plus}, "menu: rename, delete, refresh, hidden files, connections, help"},
-             {{}, {}, "Only empty folders can be deleted. If the connection is lost (after sleep, say), the "
+             {{}, {}, "Deleting a folder deletes everything in it. If the connection is lost (after sleep, say), the "
                       "next action makes it again."},
          }},
         {"A text file",
          {
              {{}, {}, "A text file opens to be read first, without changes. Markdown, Gemtext, config files, logs and diffs are highlighted."},
              {{}, {DUp, DDown}, "scroll; either stick too"},
-             {{}, {DLeft, DRight}, "a page up or down"},
+             {{}, {L, R}, "a page up or down"},
              {{ZR}, {DUp, DDown}, "the top or the bottom"},
+             {{}, {DLeft, DRight}, "the previous or next file in the folder"},
              {{}, {confirmBtn()}, "edit it"},
              {{}, {backBtn()}, "back to the folder"},
              {{}, {Plus}, "menu: edit, close, help"},
+         }},
+        {"An image",
+         {
+             {{}, {}, "PNG, JPEG, GIF, WebP and BMP images are shown fitted to the screen."},
+             {{}, {DLeft, DRight}, "the previous or next file in the folder"},
+             {{}, {backBtn()}, "back to the folder"},
+             {{}, {Plus}, "menu: close, help"},
          }},
         {"Editing a text file",
          {
