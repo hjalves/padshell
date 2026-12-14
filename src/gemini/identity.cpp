@@ -1,4 +1,5 @@
 #include "identity.h"
+#include "../fsutil.h"
 
 #include <dirent.h>
 #include <mbedtls/ctr_drbg.h>
@@ -37,8 +38,9 @@ bool writeFile(const std::string& path, const std::string& data) {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         if (!out || !(out << data) || !out.flush()) return false;
     }
-    std::remove(path.c_str());
-    return std::rename(tmp.c_str(), path.c_str()) == 0;
+    if (replaceFile(tmp, path)) return true;
+    std::remove(tmp.c_str());
+    return false;
 }
 
 std::string mbedError(int ret) {

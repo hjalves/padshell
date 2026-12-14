@@ -1,4 +1,5 @@
 #include "platform.h"
+#include "fsutil.h"
 
 #include <sys/stat.h>
 
@@ -23,6 +24,14 @@ extern char** __system_argv;
 #include <unistd.h>
 
 #include <cstdio>
+#else
+#include <unistd.h>
+
+#include <cstdio>
+#include <cstring>
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 #endif
 
 namespace platform {
@@ -104,13 +113,50 @@ void logMemory() {
     const uint64_t now = armTicksToNs(armGetSystemTick()) / 1000000;
     if (now < next) return;
     next = now + 5000;
-    uint64_t used = 0, total = 0;
-    svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0);
-    svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
-    struct mallinfo mi = mallinfo();
-    std::printf("memory: process %.1f / %.1f MB, malloc heap %.1f MB in use\n", used / 1048576.0, total / 1048576.0,
-                mi.uordblks / 1048576.0);
+    Memory m;
+    memory(m);
+    std::printf("memory: process %.1f / %.1f MB, malloc heap %.1f MB in use\n", m.used / 1048576.0,
+                m.limit / 1048576.0, m.heap / 1048576.0);
     std::fflush(stdout);
+#endif
+}
+
+bool memory(Memory& m) {
+#ifdef __SWITCH__
+    if (R_FAILED(svcGetInfo(&m.used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0))) return false;
+    svcGetInfo(&m.limit, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
+    m.heap = (uint64_t)mallinfo().uordblks;
+    return true;
+#else
+    m = {};
+    FILE* f = std::fopen("/proc/self/statm", "r");
+    if (!f) return false;
+    unsigned long long size = 0, resident = 0;
+    const bool ok = std::fscanf(f, "%llu %llu", &size, &resident) == 2;
+    std::fclose(f);
+    if (!ok) return false;
+    m.used = resident * (uint64_t)sysconf(_SC_PAGESIZE);
+#if defined(__GLIBC__) && (__GLIBC__ > 2 || __GLIBC_MINOR__ >= 33)
+    m.heap = (uint64_t)mallinfo2().uordblks;
+#endif
+    return true;
+#endif
+}
+
+int threadCount() {
+#ifdef __SWITCH__
+    // Unknown: svcGetThreadList lists the whole console's threads without a
+    // debug handle, and refuses the current-process pseudo-handle.
+    return 0;
+#else
+    FILE* f = std::fopen("/proc/self/status", "r");
+    if (!f) return 0;
+    char line[256];
+    int n = 0;
+    while (std::fgets(line, sizeof line, f))
+        if (std::strncmp(line, "Threads:", 8) == 0) n = std::atoi(line + 8);
+    std::fclose(f);
+    return n;
 #endif
 }
 
@@ -195,8 +241,7 @@ void refreshHbmenuCopy() {
     if (in) std::fclose(in);
     if (out && std::fclose(out) != 0) ok = false;
     if (ok) {
-        std::remove(dst.c_str());
-        ok = std::rename(part.c_str(), dst.c_str()) == 0;
+        ok = replaceFile(part, dst);
     }
     if (!ok) std::remove(part.c_str());
     SDL_Log("netload: %s %s", ok ? "updated" : "couldn't update", dst.c_str());

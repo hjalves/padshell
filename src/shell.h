@@ -26,6 +26,11 @@ public:
     void toast(std::string msg);
     // Shows the app in front's help (App::help) until B closes it.
     void showHelp();
+    // For the contact sheet (sheet.h): the apps, and opening one directly
+    // (-1: the home screen), with the launcher and help closed.
+    int appCount() const { return (int)apps_.size(); }
+    std::string appHeading(int i) const { return apps_[i]->heading(); }
+    void openApp(int index);
     // Whether `app` is on screen: in front, with no launcher or help over it.
     bool showing(const App* app) const {
         return current_ >= 0 && apps_[current_].get() == app && !launcher_ && !help_;

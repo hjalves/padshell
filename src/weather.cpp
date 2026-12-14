@@ -11,6 +11,7 @@
 
 #include "https.h"
 #include "json.h"
+#include "fsutil.h"
 
 namespace weather {
 
@@ -41,9 +42,11 @@ bool writeFile(const std::string& path, const std::string& data) {
     const std::string tmp = path + ".tmp";
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-        if (!(out << data)) return false;
+        if (!(out << data) || !out.flush()) return false;
     }
-    return std::rename(tmp.c_str(), path.c_str()) == 0;
+    if (replaceFile(tmp, path)) return true;
+    std::remove(tmp.c_str());
+    return false;
 }
 
 }  // namespace

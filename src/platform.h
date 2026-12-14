@@ -17,6 +17,15 @@ void shutdown();          // after SDL_Quit() (Switch teardown is in userAppExit
 // Debug aid: on the Switch, when launched with `nxlink -s`, logs memory use
 // every few seconds. Call once per frame; does nothing otherwise.
 void logMemory();
+// Memory use, for the stats overlay: the process's (resident, on the
+// desktop), what it may use (0 when there's no set limit, on the desktop)
+// and malloc's heap in use. False when it can't be read.
+struct Memory {
+    uint64_t used = 0, limit = 0, heap = 0;
+};
+bool memory(Memory& m);
+// The process's threads; 0 when unknown (always, on the Switch).
+int threadCount();
 
 std::string assetPath(const std::string& rel);  // read-only bundled files
 std::string dataDir();                          // writable, created on demand

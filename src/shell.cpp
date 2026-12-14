@@ -59,6 +59,18 @@ void Shell::pollListener() {
     }
 }
 
+void Shell::openApp(int index) {
+    launcher_ = help_ = false;
+    page_ = Page::Apps;
+    sel_ = 0;
+    if (index < 0) {
+        if (current_ >= 0) apps_[current_]->onLeave();
+        current_ = -1;
+        return;
+    }
+    switchTo(index);
+}
+
 void Shell::switchTo(int index) {
     if (index == current_) return;
     if (current_ >= 0) apps_[current_]->onLeave();
@@ -97,7 +109,8 @@ std::vector<std::string> Shell::launcherItems() const {
             if (listener_) state = address_.empty() ? "on" : "on \xC2\xB7 " + address_;
             else if (skins::nxlinkListen()) state = "on \xC2\xB7 not listening";
             std::string res = std::to_string(outW_) + " \xC3\x97 " + std::to_string(outH_);
-            return {"nxlink listener: " + state, "resolution: " + res, "version: " PADSHELL_VERSION};
+            return {"nxlink listener: " + state, std::string("stats overlay: ") + (skins::statsOverlay() ? "on" : "off"),
+                    "resolution: " + res, "version: " PADSHELL_VERSION};
         }
         case Page::Files: return {"editor text size: " + skins::editorSizeName()};
         case Page::Terminal: return {"colours: " + skins::termColorsName()};
@@ -203,6 +216,8 @@ void Shell::update(const Gamepad& pad) {
             skins::setNxlinkListen(!skins::nxlinkListen());
             syncListener();
         }
+        if (sel_ == 1 && (pad.hit(confirmBtn()) || pad.hit(DLeft) || pad.hit(DRight)))
+            skins::setStatsOverlay(!skins::statsOverlay());
         return;
     }
     if (page_ == Page::Appearance || page_ == Page::Input || page_ == Page::Files || page_ == Page::Terminal ||

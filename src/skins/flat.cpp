@@ -30,16 +30,8 @@ public:
         background(g, P);
         focus_ = v.focus;
         toast_ = !v.toast.empty();
-        if (focus_) {
-            // No top bar; a toast floats at the top right over the content.
-            if (toast_) {
-                Font& t = g.font(P.mono, 17);
-                const int w = Gfx::measure(t, v.toast);
-                g.fill({Gfx::W - mx() - w - 16, 8, w + 32, t.lineH() + 12}, P.surface);
-                g.draw(t, Gfx::W - mx() - w, 14, v.toast, ink(P.caps, P));
-            }
-            return {mx(), focusTop(), Gfx::W - 2 * mx(), Gfx::H - focusTop()};
-        }
+        toastText_ = v.toast;  // drawn in finish(), over the app and any menu
+        if (focus_) return {mx(), focusTop(), Gfx::W - 2 * mx(), Gfx::H - focusTop()};
         Font& brand = g.font(P.bold, 30);
         int x = mx() + g.draw(brand, mx(), topY(), "padshell", ink(P.letters, P));
         g.draw(g.font(P.mono, 30), x + 16, topY(), v.heading, P.muted);
@@ -47,11 +39,39 @@ public:
         const int clockX = Gfx::W - mx() - Gfx::measure(clock, v.clock);
         g.draw(clock, clockX, topY(), v.clock, P.text);
         if (v.battery >= 0) battery(g, clockX - 28, topY() + clock.lineH() / 2, v.battery, v.charging);
-        if (toast_) {
-            Font& t = g.font(P.mono, 15);
-            g.draw(t, Gfx::W - mx() - Gfx::measure(t, v.toast), topY() + 44, v.toast, ink(P.caps, P));
-        }
         return {mx(), topY() + 44, Gfx::W - 2 * mx(), Gfx::H - (topY() + 44)};
+    }
+
+    // The content: under the top bar down to above the hint line (in focus
+    // mode from the top margin to above the timer).
+    Layout layout() const override {
+        if (focus_) return {{mx(), focusTop(), Gfx::W - 2 * mx(), timerY() - 10 - focusTop()}, {}};
+        const int top = topY() + 44;
+        return {{mx(), top, Gfx::W - 2 * mx(), statusY() - 24 - top}, {mx(), statusY(), Gfx::W - 2 * mx(), 30}};
+    }
+
+    // Where the content starts; what flat draws in it is placed from here.
+    int contentTop() const { return layout().content.y; }
+
+    Rect appPanel(Gfx& g, const std::string& title, const KeyHints& hints) override {
+        sync();
+        if (!focus_) keyHints(g, hints, title);
+        return layout().content;
+    }
+
+    // The toast, last: at the top right under the clock (floating at the
+    // top in focus mode), over whatever the app or a menu drew there.
+    void finish(Gfx& g) override {
+        if (!toast_) return;
+        Font& t = g.font(P.mono, focus_ ? 17 : 15);
+        const int w = Gfx::measure(t, toastText_), x = Gfx::W - mx() - w;
+        if (focus_) {
+            g.fill({x - 16, 8, w + 32, t.lineH() + 12}, P.surface);
+            g.draw(t, x, 14, toastText_, ink(P.caps, P));
+        } else {
+            g.fill({x - 10, topY() + 42, w + 10, t.lineH() + 4}, P.bg);
+            g.draw(t, x, topY() + 44, toastText_, ink(P.caps, P));
+        }
     }
 
     void editor(Gfx& g, Rect a, const EditorView& v) override {
@@ -68,14 +88,14 @@ public:
             return;
         }
         Font& meta = g.font(P.mono, 17);
-        g.draw(meta, mx(), topY() + 44,
+        g.draw(meta, mx(), contentTop(),
                (v.name.empty() ? "" : v.name + " \xC2\xB7 ") + "ln " + std::to_string(v.cursorLine + 1) + ", col " + std::to_string(v.cursorCol + 1) +
                    " \xC2\xB7 " + std::to_string(v.lineCount()) + (v.lineCount() == 1 ? " line" : " lines") +
                    " \xC2\xB7 " + std::to_string(v.chars()) + " chars" + (v.modified ? " \xC2\xB7 unsaved" : ""),
                P.muted);
 
-        const int rows = std::max(3, (statusY() - 30 - (topY() + 97)) / lh);  // 8 at the default margins and size
-        document(g, {mx(), topY() + 97, a.w, rows * lh}, v, P, doc, top_);
+        const int rows = std::max(3, (statusY() - 30 - (contentTop() + 53)) / lh);  // 8 at the default margins and size
+        document(g, {mx(), contentTop() + 53, a.w, rows * lh}, v, P, doc, top_);
 
         status(g, v);
     }
@@ -87,7 +107,7 @@ public:
         std::string fresh;
         for (char c : v.fresh) fresh += std::string(fresh.empty() ? "" : " ") + c;
         if (!focus_)
-            g.draw(g.font(P.mono, 17), mx(), topY() + 44,
+            g.draw(g.font(P.mono, 17), mx(), contentTop(),
                    !v.practice.empty() ? "practice \xC2\xB7 " + v.layout + " \xC2\xB7 " + v.practice
                                        : "lesson " + std::to_string(v.lesson) + " of " + std::to_string(v.lessons) +
                                              " \xC2\xB7 " + v.layout + " letters \xC2\xB7 new: " + fresh,
@@ -115,10 +135,10 @@ public:
         int cur = 0;
         while (cur + 1 < (int)rows.size() && v.pos >= rows[cur].second) ++cur;
         // Up to four rows, fewer when the margins leave less room above the hint.
-        const int maxRows = std::clamp((statusY() - 72 - (topY() + 110)) / pitch, 2, 4);
+        const int maxRows = std::clamp((statusY() - 72 - (contentTop() + 66)) / pitch, 2, 4);
         const int first = std::max(0, std::min(cur - 1, (int)rows.size() - maxRows));
         const bool flash = v.errorAge < 450;
-        int y = topY() + 110;
+        int y = contentTop() + 66;
         for (int r = first; r < (int)rows.size() && r < first + maxRows; ++r, y += pitch) {
             for (size_t k = rows[r].first; k < rows[r].second; ++k) {
                 const int x = mx() + (int)(k - rows[r].first) * cw;
@@ -184,61 +204,63 @@ public:
         homeScene(g, {mx(), a.y, Gfx::W - 2 * mx(), statusY() - a.y}, v, P);
     }
 
-    void fall(Gfx& g, Rect a, const FallView& v) override {
+    void fall(Gfx& g, Rect, const FallView& v) override {
         sync();
-        if (!focus_) g.draw(g.font(P.mono, 17), mx(), topY() + 44, "type them before they land", P.muted);
-        const int top = focus_ ? a.y : topY() + 90;
-        fallScene(g, {mx(), top, Gfx::W - 2 * mx(), statusY() - 24 - top}, v, P);
+        Rect c = layout().content;
+        if (!focus_) {  // a subtitle over the game
+            g.draw(g.font(P.mono, 17), c.x, c.y, "type them before they land", P.muted);
+            c.y += 46, c.h -= 46;
+        }
+        if (focus_) c.h = statusY() - 24 - c.y;  // over the (absent) hint line, as it always was
+        fallScene(g, c, v, P);
         if (!v.game->over()) status(g, v.input);
     }
 
-    void game(Gfx& g, Rect a, const GameView& v) override {
+    void game(Gfx& g, Rect, const GameView& v) override {
         sync();
-        const int top = focus_ ? a.y : topY() + 60;
-        gameScene(g, {mx(), top, Gfx::W - 2 * mx(), statusY() - 24 - top}, v, P);
+        Rect c = layout().content;
+        if (!focus_) c.y += 16, c.h -= 16;
+        else c.h = statusY() - 24 - c.y;
+        gameScene(g, c, v, P);
         if (v.status && !v.over) status(g, v.input);
     }
 
-    void files(Gfx& g, Rect a, const FilesView& v) override {
+    void files(Gfx& g, Rect, const FilesView& v) override {
         sync();
-        const int top = focus_ ? a.y : topY() + 44, bottom = focus_ ? timerY() - 10 : statusY() - 24;
         FilesView w = v;
         if (toast_) w.status.clear();  // a toast from the shell takes this spot while it shows
-        filesScene(g, {mx(), top, Gfx::W - 2 * mx(), bottom - top}, focus_ ? -1 : statusY(), w, P);
+        filesScene(g, layout().content, focus_ ? -1 : statusY(), w, P);
     }
 
-    void help(Gfx& g, Rect a, const HelpView& v) override {
+    void help(Gfx& g, Rect, const HelpView& v) override {
         sync();
-        const int top = focus_ ? a.y : topY() + 64, bottom = focus_ ? timerY() - 10 : statusY() - 24;
-        helpScene(g, {mx(), top, Gfx::W - 2 * mx(), bottom - top}, focus_ ? -1 : statusY(), v, P);
+        helpScene(g, layout().content, focus_ ? -1 : statusY(), v, P);
     }
 
-    void terminal(Gfx& g, Rect a, const TermView& v) override {
+    void terminal(Gfx& g, Rect, const TermView& v) override {
         sync();
-        const int top = focus_ ? a.y : topY() + 44, bottom = focus_ ? timerY() - 14 : statusY() - 24;
-        termScene(g, {mx(), top, Gfx::W - 2 * mx(), bottom - top}, v, P);
+        termScene(g, typingArea(), v, P);
         status(g, v.input);
     }
 
-    void chat(Gfx& g, Rect a, const ChatView& v) override {
+    void chat(Gfx& g, Rect, const ChatView& v) override {
         sync();
-        const int top = focus_ ? a.y : topY() + 44, bottom = focus_ ? timerY() - 14 : statusY() - 24;
-        chatScene(g, {mx(), top, Gfx::W - 2 * mx(), bottom - top}, v, P);
+        chatScene(g, typingArea(), v, P);
         status(g, v.input);
     }
 
-    void weather(Gfx& g, Rect a, const WeatherView& v) override {
-        sync();
-        // Below where the menu starts clearing (topY() + 80), so the menu hides it all.
-        const int top = focus_ ? a.y : topY() + 84, bottom = focus_ ? timerY() - 10 : statusY() - 24;
-        weatherScene(g, {mx(), top, Gfx::W - 2 * mx(), bottom - top}, v, P);
-        if (!focus_) keyHints(g, v.hints, "weather");
+    // The content of views typed into: in focus mode a little higher off
+    // the timer, which shows the multi-tap commit under it.
+    Rect typingArea() const {
+        Rect c = layout().content;
+        if (focus_) c.h -= 4;
+        return c;
     }
 
     void tutorResults(Gfx& g, const TutorView& v) {
         const tutor::Result& r = v.result;
         Font& big = g.font(P.bold, 44), &f = g.font(P.mono, 30), &fb = g.font(P.bold, 30);
-        int y = topY() + 120;
+        int y = contentTop() + 76;
         g.draw(big, mx(), y, r.passed ? (v.practice.empty() ? "lesson passed" : "well done") : "not yet: aim for 95% accuracy",
                ink(r.passed ? P.letters : P.caps, P));
         y += 70;
@@ -345,9 +367,10 @@ public:
     void menu(Gfx& g, const std::string& title, const std::vector<std::string>& items, int sel,
               const MenuHints& extra = {}) override {
         sync();
-        g.fill({0, topY() + 80, Gfx::W, statusY() - 16 - (topY() + 80)}, P.bg);
-        g.draw(g.font(P.mono, 21), mx(), topY() + 107, title, P.muted);
-        int y = topY() + 160;
+        const Rect c = layout().content;  // all of it, so nothing the app drew shows
+        g.fill({0, c.y, Gfx::W, statusY() - 16 - c.y}, P.bg);
+        g.draw(g.font(P.mono, 21), mx(), contentTop() + 63, title, P.muted);
+        int y = contentTop() + 116;
         // 72 px per item, tighter when that would run into the status line,
         // with the text shrinking to fit (38 px at most); 52 px at least,
         // the rest scrolling.
@@ -378,8 +401,8 @@ public:
         sync();
         Rect in{};
         if (v.style != "dock") {
-            g.draw(g.font(P.mono, 21), mx(), topY() + 107, "apps", P.muted);
-            in = {mx(), topY() + 160, Gfx::W - 2 * mx(), statusY() - 40 - (topY() + 160)};
+            g.draw(g.font(P.mono, 21), mx(), contentTop() + 63, "apps", P.muted);
+            in = {mx(), contentTop() + 116, Gfx::W - 2 * mx(), statusY() - 40 - (contentTop() + 116)};
         }
         keyHints(g, launcherScene(g, in, v, P, launcherLook(P)), "apps");
     }
@@ -397,6 +420,7 @@ public:
             }
             x += 4 + g.draw(sf, x + 4, y0 + (s - sf.lineH()) / 2, label, P.text) + 24;
         }
+        if (x - 24 > Gfx::W - mx() - 80) skins::layoutNote("flat: " + what + "'s hints run into its tag");
         tag(g, sf, Gfx::W - mx() - 70, y0, s, what, P.text, P.bg);
     }
 
@@ -416,7 +440,7 @@ public:
         }
         // URL and response status under the top bar.
         Font& meta = g.font(P.mono, 17);
-        const int metaY = topY() + 44;
+        const int metaY = contentTop();
         int sw = Gfx::measure(meta, v.status);
         if (!toast_)  // a toast from the shell takes this spot while it shows
             g.draw(meta, Gfx::W - mx() - sw, metaY, v.status, v.loading ? ink(P.caps, P) : P.muted);
@@ -425,7 +449,7 @@ public:
         if ((int)utf8::length(url) > maxUrl) url = "\xE2\x80\xA6" + url.substr(utf8::offset(url, utf8::length(url) - maxUrl + 1));
         g.draw(meta, mx(), metaY, url, P.muted);
 
-        Rect page{mx(), topY() + 80, a.w, statusY() - 24 - (topY() + 80)};
+        Rect page{mx(), contentTop() + 36, a.w, statusY() - 24 - (contentTop() + 36)};
         if (v.input) {
             prompt(g, page, v);
             inputStatus(g, v);
@@ -596,6 +620,7 @@ private:
     int top_ = 0;         // first visible document row
     int fieldTop_ = 0;    // first visible row of a multi-line input field
     bool toast_ = false;  // a shell toast is showing in the top-right corner
+    std::string toastText_;
     bool focus_ = false;  // focus mode, from the shell view of this frame
 };
 

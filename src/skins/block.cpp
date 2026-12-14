@@ -125,7 +125,7 @@ public:
         const Rect b = boxRect();
         box(g, b, P.surface, 7, shadowAccent());
         if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "falling words", P.letters, P.dark, 2, 3);
-        fallScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
+        fallScene(g, layout().content, v, P);
         if (!v.game->over()) status(g, v.input);
     }
 
@@ -134,7 +134,7 @@ public:
         const Rect b = boxRect();
         box(g, b, P.surface, 7, shadowAccent());
         if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, v.title, P.letters, P.dark, 2, 3);
-        gameScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
+        gameScene(g, layout().content, v, P);
         if (v.status && !v.over) status(g, v.input);
     }
 
@@ -143,7 +143,7 @@ public:
         const Rect b = boxRect();
         box(g, b, P.surface, 7, shadowAccent());
         if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "files", P.letters, P.dark, 2, 3);
-        filesScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, focus_ ? -1 : statusY(), v, P);
+        filesScene(g, layout().content, focus_ ? -1 : statusY(), v, P);
     }
 
     void help(Gfx& g, Rect, const HelpView& v) override {
@@ -151,7 +151,7 @@ public:
         const Rect b = boxRect();
         box(g, b, P.surface, 7, shadowAccent());
         if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "help", P.letters, P.dark, 2, 3);
-        helpScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, focus_ ? -1 : statusY(), v, P);
+        helpScene(g, layout().content, focus_ ? -1 : statusY(), v, P);
     }
 
     void terminal(Gfx& g, Rect, const TermView& v) override {
@@ -159,7 +159,7 @@ public:
         const Rect b = boxRect();
         box(g, b, P.surface, 7, shadowAccent());
         if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "console", P.letters, P.dark, 2, 3);
-        termScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
+        termScene(g, layout().content, v, P);
         status(g, v.input);
     }
 
@@ -168,19 +168,29 @@ public:
         const Rect b = boxRect();
         box(g, b, P.surface, 7, shadowAccent());
         if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "chat", P.letters, P.dark, 2, 3);
-        chatScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
+        chatScene(g, layout().content, v, P);
         status(g, v.input);
     }
 
-    void weather(Gfx& g, Rect, const WeatherView& v) override {
+    // The content: inside the box, under its tag.
+    Layout layout() const override {
+        const Rect b = boxRect();
+        const Rect content{b.x + 28, b.y + 26, b.w - 56, b.h - 36};
+        if (focus_) return {content, {}};
+        return {content, {mx(), statusY(), Gfx::W - 2 * mx(), 30}};
+    }
+
+    // The box with the app's tag on its edge; the hints with its tag at the right.
+    Rect appPanel(Gfx& g, const std::string& title, const KeyHints& hints) override {
         P = palette();
         const Rect b = boxRect();
         box(g, b, P.surface, 7, shadowAccent());
-        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "weather", P.letters, P.dark, 2, 3);
-        weatherScene(g, {b.x + 28, b.y + 26, b.w - 56, b.h - 36}, v, P);
-        if (focus_) return;
-        keyLine(g, v.hints, 0);
-        tagRight(g, g.font(P.bold, 17), Gfx::W - mx(), statusY() + 1, "weather", P.text, P.bg);
+        if (!focus_) {
+            tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, title, P.letters, P.dark, 2, 3);
+            keyLine(g, hints, 0);
+            tagRight(g, g.font(P.bold, 17), Gfx::W - mx(), statusY() + 1, title, P.text, P.bg);
+        }
+        return layout().content;
     }
 
     void tutor(Gfx& g, Rect, const TutorView& v) override {
@@ -515,6 +525,7 @@ private:
             for (Btn b : bs) x += key(g, x, y, ks, b, b == Plus ? P.muted : buttonColor(b, P), held & b) + 2;
             x += 6 + g.draw(f, x + 6, y + (ks - f.lineH()) / 2, what, P.text) + 22;
         }
+        if (x - 22 > Gfx::W - mx()) skins::layoutNote(std::string(name()) + ": the hints run off the screen");
     }
 
     void pageStatus(Gfx& g, const BrowserView& v) {

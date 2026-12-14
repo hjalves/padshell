@@ -160,7 +160,7 @@ public:
         P = palette();
         const Rect pr = panelRect();
         panel(g, pr, "INTERCEPT");
-        fallScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, v, P);
+        fallScene(g, layout().content, v, P);
         if (!v.game->over()) status(g, v.input);
     }
 
@@ -170,7 +170,7 @@ public:
         std::string t = v.title;
         for (char& c : t) c = (char)std::toupper((unsigned char)c);
         panel(g, pr, t.c_str());
-        gameScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, v, P);
+        gameScene(g, layout().content, v, P);
         if (v.status && !v.over) status(g, v.input);
     }
 
@@ -178,21 +178,21 @@ public:
         P = palette();
         const Rect pr = panelRect();
         panel(g, pr, "REMOTE");
-        filesScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, focus_ ? -1 : statusY(), v, P);
+        filesScene(g, layout().content, focus_ ? -1 : statusY(), v, P);
     }
 
     void help(Gfx& g, Rect, const HelpView& v) override {
         P = palette();
         const Rect pr = panelRect();
         panel(g, pr, "MANUAL");
-        helpScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, focus_ ? -1 : statusY(), v, P);
+        helpScene(g, layout().content, focus_ ? -1 : statusY(), v, P);
     }
 
     void terminal(Gfx& g, Rect, const TermView& v) override {
         P = palette();
         const Rect pr = panelRect();
         panel(g, pr, "UPLINK");
-        termScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, v, P);
+        termScene(g, layout().content, v, P);
         status(g, v.input);
     }
 
@@ -200,16 +200,28 @@ public:
         P = palette();
         const Rect pr = panelRect();
         panel(g, pr, "RELAY");
-        chatScene(g, {pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34}, v, P);
+        chatScene(g, layout().content, v, P);
         status(g, v.input);
     }
 
-    void weather(Gfx& g, Rect, const WeatherView& v) override {
-        P = palette();
+    // The content: inside the panel, clear of its outline and label tab.
+    Layout layout() const override {
         const Rect pr = panelRect();
-        panel(g, pr, "FORECAST");
-        weatherScene(g, {pr.x + 28, pr.y + 24, pr.w - 56, pr.h - 36}, v, P);
-        if (!focus_) keyHints(g, v.hints, "WEATHER");
+        const Rect content{pr.x + 28, pr.y + 22, pr.w - 56, pr.h - 34};
+        if (focus_) return {content, {}};
+        return {content, {mx(), statusY(), Gfx::W - 2 * mx(), 30}};
+    }
+
+    // The panel, labelled in this skin's words for the app, and the hints.
+    Rect appPanel(Gfx& g, const std::string& title, const KeyHints& hints) override {
+        P = palette();
+        static const std::pair<const char*, const char*> names[] = {{"weather", "FORECAST"}};
+        std::string label = upper(title);
+        for (const auto& [app, name] : names)
+            if (title == app) label = name;
+        panel(g, panelRect(), label);
+        if (!focus_) keyHints(g, hints, upper(title));
+        return layout().content;
     }
 
     void tutor(Gfx& g, Rect, const TutorView& v) override {
@@ -445,6 +457,7 @@ public:
             for (Btn b : bs) x += chip(g, x, y0, s, b, buttonColor(b, P), P.dark) + 4;
             x += 6 + g.draw(sf, x + 6, y0 + (s - sf.lineH()) / 2, upper(label), P.text) + 26;
         }
+        if (x - 26 > Gfx::W - mx() - Gfx::measure(sf, what) - 40) skins::layoutNote("hud: " + what + "'s hints run into its tag");
         tagBox(g, Gfx::W - mx(), y0, s, what, P.letters, true);
     }
 

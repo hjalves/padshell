@@ -54,6 +54,7 @@ add_executable(padshell
   src/netload.cpp
   src/platform.cpp
   src/shell.cpp
+  src/overlay.cpp
   src/textbuffer.cpp
   src/gemini/url.cpp
   src/gemini/gemtext.cpp
@@ -157,6 +158,7 @@ else()
   add_executable(gemfetch tools/gemfetch.cpp src/gemini/url.cpp src/gemini/client.cpp src/gemini/identity.cpp)
   target_link_libraries(gemfetch PRIVATE mbedtls Threads::Threads)
   target_compile_options(gemfetch PRIVATE ${PADSHELL_WARNINGS})
+  target_sources(padshell PRIVATE src/sheet.cpp)  # the contact sheet (tools/contact-sheet.sh)
   # Desktop reads assets from <build>/romfs, mirroring romfs:/ on the Switch.
   add_custom_command(TARGET padshell POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory

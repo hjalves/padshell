@@ -1,4 +1,5 @@
 #include "https.h"
+#include "stats.h"
 
 #include <fcntl.h>
 #include <mbedtls/ctr_drbg.h>
@@ -57,6 +58,7 @@ int sendCb(void* ctx, const unsigned char* buf, size_t len) {
 int recvCb(void* ctx, unsigned char* buf, size_t len) {
     const int fd = *static_cast<int*>(ctx);
     ssize_t n = ::recv(fd, buf, len, 0);
+    stats::netIn(n);
     if (n >= 0) return (int)n;
     if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return MBEDTLS_ERR_SSL_WANT_READ;
     return MBEDTLS_ERR_NET_RECV_FAILED;

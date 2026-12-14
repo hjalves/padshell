@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "utf8.h"
+#include "fsutil.h"
 
 namespace {
 constexpr size_t kMaxUndo = 500;  // steps kept; the oldest go first
@@ -212,8 +213,10 @@ bool TextBuffer::save(const std::string& path) {
     bool ok = std::fwrite(data.data(), 1, data.size(), f) == data.size();
     ok = (std::fclose(f) == 0) && ok;
     if (!ok) { std::remove(tmp.c_str()); return false; }
-    std::remove(path.c_str());  // rename() won't overwrite on every libc
-    if (std::rename(tmp.c_str(), path.c_str()) != 0) return false;
+    if (!replaceFile(tmp, path)) {  // the old file is still there
+        std::remove(tmp.c_str());
+        return false;
+    }
     modified_ = false;
     return true;
 }

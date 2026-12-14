@@ -62,6 +62,7 @@ int wrap(int i, int n) { return ((i % n) + n) % n; }
 constexpr uint32_t kCommitChoices[] = {250, 300, 400, 500, 600, 800, 1000, 1200, 1500};
 constexpr int kCommitChoiceCount = sizeof kCommitChoices / sizeof *kCommitChoices;
 
+bool g_statsOverlay = false;  // the stats overlay (overlay.h)
 bool g_nxlink = false;  // off by default: it accepts code from anyone on the LAN
 // The text editor's size: small, medium (the original 38 px) or large.
 struct EditorSize {
@@ -88,11 +89,12 @@ const char* choiceId(PadLayoutChoice c) {
 void save() {
     if (g_settingsPath.empty()) return;
     if (FILE* f = std::fopen(g_settingsPath.c_str(), "w")) {
-        std::fprintf(f, "skin=%s\ntheme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\nnxlink=%s\nterm_colors=%s\neditor_size=%s\nlauncher=%s\nweather_hours=%d\n",
+        std::fprintf(f, "skin=%s\ntheme=%s\nfont=%s\nbackground=%s\nbuttons=%s\nletters=%s\ncommit=%u\nside_margin=%d\ntop_margin=%d\nnxlink=%s\nterm_colors=%s\neditor_size=%s\nlauncher=%s\nweather_hours=%d\nstats=%s\n",
                      kSkins[g_skin].id, kThemes[g_theme].name, kFonts[g_font].id, kBackgroundIds[(int)g_background],
                      choiceId(padLayoutChoice()), MultiTap::letterLayout() == MultiTap::LetterLayout::Nrst ? "nrst" : "abc",
                      (unsigned)MultiTap::commitMs(), g_sideMargin, g_topMargin, g_nxlink ? "on" : "off",
-                     g_termTuned ? "tuned" : "standard", kEditorSizes[g_editorSize].name, kLaunchers[g_launcher], g_weatherHours);
+                     g_termTuned ? "tuned" : "standard", kEditorSizes[g_editorSize].name, kLaunchers[g_launcher], g_weatherHours,
+                     g_statsOverlay ? "on" : "off");
         std::fclose(f);
     }
 }
@@ -229,6 +231,12 @@ int editorPx() { return kEditorSizes[g_editorSize].px; }
 int editorLineH() { return kEditorSizes[g_editorSize].lineH; }
 int editorCursorH() { return kEditorSizes[g_editorSize].cursorH; }
 
+bool statsOverlay() { return g_statsOverlay; }
+void setStatsOverlay(bool on) {
+    g_statsOverlay = on;
+    save();
+}
+
 bool nxlinkListen() { return g_nxlink; }
 void setNxlinkListen(bool on) {
     g_nxlink = on;
@@ -301,6 +309,8 @@ void loadSettings(const std::string& path) {
             g_weatherHours = std::strtol(line + 14, nullptr, 10) == 3 ? 3 : 1;
         } else if (std::strncmp(line, "term_colors=", 12) == 0) {
             g_termTuned = std::strcmp(line + 12, "standard") != 0;
+        } else if (std::strncmp(line, "stats=", 6) == 0) {
+            g_statsOverlay = std::strcmp(line + 6, "on") == 0;
         } else if (std::strncmp(line, "nxlink=", 7) == 0) {
             g_nxlink = std::strcmp(line + 7, "on") == 0;
         } else if (std::strncmp(line, "font=", 5) == 0) {

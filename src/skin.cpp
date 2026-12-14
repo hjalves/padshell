@@ -1,9 +1,13 @@
 #include "skin.h"
 
+#include <SDL.h>
+
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <set>
 
 #include "utf8.h"
 
@@ -38,6 +42,23 @@ EditorView::Layout EditorView::layout(int cols) const {
 }
 
 namespace skins {
+
+namespace {
+std::set<std::string> g_logged;        // notes logged, once each
+std::vector<std::string> g_notes;      // since takeLayoutNotes()
+}  // namespace
+
+void layoutNote(const std::string& note) {
+    static const bool log = std::getenv("PADSHELL_LAYOUT") != nullptr;
+    if (std::find(g_notes.begin(), g_notes.end(), note) == g_notes.end() && g_notes.size() < 64) g_notes.push_back(note);
+    if (log && g_logged.insert(note).second) SDL_Log("layout: %s", note.c_str());
+}
+
+std::vector<std::string> takeLayoutNotes() {
+    std::vector<std::string> out;
+    out.swap(g_notes);
+    return out;
+}
 
 // --- helpers ------------------------------------------------------------------
 

@@ -172,13 +172,23 @@ public:
         status(g, v.input);
     }
 
-    void weather(Gfx& g, Rect, const WeatherView& v) override {
+    // The content: inside the main box.
+    Layout layout() const override {
+        const Rect content = inner(boxRect());
+        if (focus_) return {content, {}};
+        return {content, {mx(), statusY(), Gfx::W - 2 * mx(), 30}};
+    }
+
+    // The main box with the app's label, and the hints in this skin's keys.
+    Rect appPanel(Gfx& g, const std::string& title, const KeyHints& hints) override {
         P = palette();
         const Rect b = boxRect();
         mainBox(g, b);
-        if (!focus_) labels(g, b, {{"weather", true}}, {});
-        weatherScene(g, inner(b), v, P);
-        if (!focus_) keyLine(g, v.hints, 0);
+        if (!focus_) {
+            labels(g, b, {{title, true}}, {});
+            keyLine(g, hints, 0);
+        }
+        return layout().content;
     }
 
     void tutor(Gfx& g, Rect, const TutorView& v) override {
@@ -543,6 +553,7 @@ protected:
             for (Btn b : bs) x += key(g, x, y, ks, b, b == Plus ? P.muted : buttonColor(b, P), held & b) + 4;
             x += 6 + g.draw(f, x + 6, y + (ks - f.lineH()) / 2, what, P.text) + 22;
         }
+        if (x - 22 > Gfx::W - mx()) skins::layoutNote(std::string(name()) + ": the hints run off the screen");
     }
 
     void pageStatus(Gfx& g, const BrowserView& v) {

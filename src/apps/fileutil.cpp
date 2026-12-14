@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "../utf8.h"
+#include "../fsutil.h"
 
 namespace {
 const char* const kImageExts[] = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"};
@@ -224,8 +225,11 @@ ssh::FileReply local(const ssh::FileRequest& r, const std::string& home) {
                 std::remove(tmp.c_str());
                 return fail(err ? err : EIO);
             }
-            std::remove(r.path.c_str());  // rename() won't overwrite on every libc
-            if (std::rename(tmp.c_str(), r.path.c_str()) != 0) return fail(errno);
+            if (!replaceFile(tmp, r.path)) {  // the old file is still there
+                const int e = errno;
+                std::remove(tmp.c_str());
+                return fail(e ? e : EIO);
+            }
             break;
         }
         case FileOp::Mkdir:

@@ -136,6 +136,10 @@ protected:
     void menuBox(Gfx& g, Rect b, const std::string& title) override {
         g.fill(b, P.surface);
         g.fill({b.x, b.y, 4, b.h}, P.letters);
+        // Its label goes where the app's is: the strip over the box is the
+        // menu's while it's open (opaque, so the app's label doesn't show).
+        const Rect box = boxRect();
+        g.fill({box.x, box.y - 34, box.w, 30}, P.bg);
         labels(g, b, {{title, true}}, {});
     }
 

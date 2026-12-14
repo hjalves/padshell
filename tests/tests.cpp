@@ -4,6 +4,7 @@
 #include <mbedtls/pk.h>
 #include <mbedtls/x509_crt.h>
 #include <arpa/inet.h>
+#include <sys/stat.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -21,6 +22,7 @@
 
 #include "../src/apps/fileutil.h"
 #include "../src/fall.h"
+#include "../src/fsutil.h"
 #include "../src/games.h"
 #include "../src/gemini/gemtext.h"
 #include "../src/gemini/identity.h"
@@ -593,6 +595,48 @@ static void testDeleteLastLine() {
     b.setText("");
     b.deleteLastLine();
     CHECK(b.text().empty() && !b.modified());
+}
+
+static void testReplaceFile() {
+    char tmpl[] = "/tmp/padshell-replace-XXXXXX";
+    const std::string dir = mkdtemp(tmpl);
+    auto write = [](const std::string& path, const char* text) {
+        FILE* f = std::fopen(path.c_str(), "w");
+        std::fputs(text, f);
+        std::fclose(f);
+    };
+    auto read = [](const std::string& path) {
+        std::string out;
+        if (FILE* f = std::fopen(path.c_str(), "r")) {
+            char buf[64];
+            size_t n;
+            while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+            std::fclose(f);
+        }
+        return out;
+    };
+    auto exists = [](const std::string& path) {
+        struct stat st;
+        return stat(path.c_str(), &st) == 0;
+    };
+    // A plain rename, where it replaces (here).
+    const std::string path = dir + "/notes.txt", tmp = path + ".tmp";
+    write(path, "old");
+    write(tmp, "new");
+    CHECK(replaceFile(tmp, path) && read(path) == "new" && !exists(tmp) && !exists(path + ".old"));
+    // Where a plain rename is refused (as on the Switch; here, onto an empty
+    // directory): the old one is moved aside, then dropped.
+    const std::string d = dir + "/was-a-dir";
+    mkdir(d.c_str(), 0755);
+    write(d + ".tmp", "file");
+    CHECK(replaceFile(d + ".tmp", d) && read(d) == "file" && !exists(d + ".old") && !exists(d + ".tmp"));
+    // Can't be done: the target is left alone, the new file kept.
+    write(tmp, "newer");
+    CHECK(!replaceFile(tmp, dir + "/missing/notes.txt") && read(tmp) == "newer" && read(path) == "new");
+    std::remove(tmp.c_str());
+    std::remove(path.c_str());
+    std::remove(d.c_str());
+    rmdir(dir.c_str());
 }
 
 static void testFileHelpers() {
@@ -1671,6 +1715,7 @@ int main() {
     testGemtext();
     testAnsi();
     testFileHelpers();
+    testReplaceFile();
     testLocalFiles();
     testTermColors();
     testMarkdown();

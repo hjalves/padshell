@@ -15,6 +15,9 @@
 #include "fall.h"
 #include "tutor.h"
 
+// Key hints for a hint line: the buttons, and what they do.
+using KeyHints = std::vector<std::pair<std::vector<Btn>, std::string>>;
+
 struct ShellView {
     std::string heading;  // short lowercase app name, e.g. "files"
     std::string title;    // longer app title, e.g. "files - notes.txt *"
@@ -291,7 +294,7 @@ struct WeatherView {
     };
     std::vector<Sun> sun;
     std::vector<Day> days;
-    std::vector<std::pair<std::vector<Btn>, std::string>> hints;
+    KeyHints hints;
 };
 
 // An app's help, scrolled by the shell: the skin says how tall it is and
@@ -338,12 +341,30 @@ struct RadioView {
     bool live = false;       // audio is coming out
 };
 
+// Where things go on screen, worked out once by each skin (from its
+// margins, and for focus mode) so that everything drawn agrees with it:
+// an app's scene goes in `content`, inside the skin's box or panel; its key
+// hints on `hints`; and a menu covers (or dims) all of `content`, its own
+// box opaque. Skins and scenes take their places from here rather than
+// from offsets of their own.
+struct Layout {
+    Rect content;
+    Rect hints;  // empty in focus mode, which has no hint line
+};
+
 class Skin {
 public:
     virtual ~Skin() = default;
     virtual const char* name() const = 0;
     // Background and shell chrome. Returns the area the app may draw in.
     virtual Rect frame(Gfx& g, const ShellView& v) = 0;
+    // This frame's layout (valid once frame() has run: it follows focus mode).
+    virtual Layout layout() const = 0;
+    // The frame around an app's scene: the skin's box or panel, titled,
+    // and `hints` on the hint line (not in focus mode). Returns
+    // layout().content, where the scene goes. A view that's a scene and its
+    // hints needs no code in the skins: see weather().
+    virtual Rect appPanel(Gfx& g, const std::string& title, const KeyHints& hints) = 0;
     virtual void editor(Gfx& g, Rect area, const EditorView& v) = 0;
     virtual void browser(Gfx&, Rect, const BrowserView&) {}
     virtual void tutor(Gfx&, Rect, const TutorView&) {}
@@ -355,7 +376,7 @@ public:
     virtual void help(Gfx&, Rect, const HelpView&) {}
     virtual void files(Gfx&, Rect, const FilesView&) {}
     virtual void chat(Gfx&, Rect, const ChatView&) {}
-    virtual void weather(Gfx&, Rect, const WeatherView&) {}
+    virtual void weather(Gfx& g, Rect area, const WeatherView& v);  // appPanel() and the scene
     // The horizontal launchers, in `area` (the app's, which the shell
     // leaves empty for tiles and carousel; the dock goes over the app).
     virtual void launcher(Gfx& g, Rect area, const LauncherView& v);
@@ -421,10 +442,21 @@ int editorCursorH();
 int weatherHours();
 std::string weatherHoursName();  // "every hour", "every 3 hours"
 void cycleWeatherHours(int step);
+// The stats overlay over everything: frame times, memory, caches (overlay.h).
+bool statsOverlay();
+void setStatsOverlay(bool on);
 // Listen for builds sent with nxlink while padshell runs (see netload.h).
 bool nxlinkListen();
 void setNxlinkListen(bool on);
 void loadSettings(const std::string& path);
+
+// Layout notes: a skin or scene that had to drop or squeeze something says
+// so ("weather: 3 of 5 details fit"), so it shows in the log (with
+// PADSHELL_LAYOUT=1, each note once) and on the contact sheet
+// (tools/contact-sheet.sh), not only on screen when someone happens to look.
+void layoutNote(const std::string& note);
+// The notes since the last call, each once (for the contact sheet).
+std::vector<std::string> takeLayoutNotes();
 
 // --- helpers shared by skins ---
 // Characters of a group with the current case applied, joined by `sep`.

@@ -3,6 +3,7 @@
 #include <SDL_ttf.h>
 
 #include <algorithm>
+#include <cstring>
 #include <memory>
 
 #include "apps/browser.h"
@@ -15,6 +16,8 @@
 #include "apps/words.h"
 #include "apps/game.h"
 #include "gfx.h"
+#include "overlay.h"
+#include "sheet.h"
 #include "pad.h"
 #include "platform.h"
 #include "shell.h"
@@ -86,7 +89,20 @@ int main(int argc, char** argv) {
     for (auto make : {makeCountdown, makeHidden, makeLanes})
         shell.add(make(platform::dataDir()));
 
+    int exitCode = 0;
+#ifndef __SWITCH__
+    // --contact-sheet DIR: every app in every skin into DIR, then exit
+    // (tools/contact-sheet.sh).
+    for (int i = 1; i + 1 < argc; ++i)
+        if (std::strcmp(argv[i], "--contact-sheet") == 0) {
+            exitCode = runContactSheet(shell, gfx, ren, argv[i + 1]);
+            shell.quit();
+        }
+#endif
+
     PadTracker tracker;
+    StatsOverlay overlay;
+    uint64_t lastFrame = 0;
     while (shell.running()) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -138,6 +154,9 @@ int main(int argc, char** argv) {
         shell.render(gfx);
         platform::logMemory();
         const uint64_t t2 = SDL_GetPerformanceCounter();
+        overlay.frame((t1 - t0) * tickMs, (t2 - t1) * tickMs, lastFrame ? (t0 - lastFrame) * tickMs : 0);
+        lastFrame = t0;
+        overlay.draw(gfx);
 #ifndef __SWITCH__
         if (shot) {  // F12 with PADSHELL_FPS: the frame to padshell-shot.bmp
             shot = false;
@@ -185,5 +204,5 @@ int main(int argc, char** argv) {
     IMG_Quit();
     SDL_Quit();
     platform::shutdown();
-    return 0;
+    return exitCode;
 }

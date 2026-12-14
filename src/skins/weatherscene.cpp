@@ -130,6 +130,7 @@ void weatherScene(Gfx& g, Rect r, const WeatherView& v, const Palette& P) {
     if (!v.where.empty()) g.draw(small, x + 16, r.y + title.lineH() - small.lineH() - 4, v.where, P.muted);
     if (!v.status.empty()) {
         const int sw = std::min(Gfx::measure(small, v.status), r.w / 2);
+        if (sw < Gfx::measure(small, v.status)) skins::layoutNote("weather: the status is cut short");
         g.draw(small, r.x + r.w - sw, r.y + title.lineH() - small.lineH() - 4, fitWidth(small, v.status, sw),
                v.problem ? ink(P.commands, P) : P.muted);
     }
@@ -144,19 +145,40 @@ void weatherScene(Gfx& g, Rect r, const WeatherView& v, const Palette& P) {
         return;
     }
 
-    // Rows: now, the hours, the days, sized to what fits.
+    // Rows: now, the hours, the days. Each has a size it would like and the
+    // least it can be drawn in; when even the least doesn't fit, whole rows
+    // go (the days first, then the hours) rather than a squeezed one.
     const int avail = r.y + r.h - top;
-    // The days: a name, an icon, the temperatures and the rain, with room
-    // for an icon of 40 px at least.
+    constexpr int nowMin = 60, gapHours = 6, gapDays = 8;
+    // The days: a name, an icon, the temperatures and the rain.
     Font& dayNameF = g.font(P.mono, 19), &dayTempF = g.font(P.bold, 22);
     const int dayRest = 10 + dayNameF.lineH() + 4 + 4 + dayTempF.lineH() + 2 + small.lineH();
-    const int daysH = std::max(std::clamp(avail * 30 / 100, 118, 160), dayRest + 36);
-    // The hours, with a row at their foot for sunrise and sunset (always
-    // there, so the layout stays put as they come and go).
+    const int daysMin = dayRest + 30;  // an icon of 26 px at least, as below
+    int daysH = std::max(std::clamp(avail * 30 / 100, 118, 160), daysMin);
+    // The hours: the time, an icon (28 px at least), a band for the
+    // temperature line (24 px at least), and a row at their foot for sunrise
+    // and sunset (always there, so the layout stays put as they come and go).
     Font& sunF = g.font(P.bold, 15);
     const int glyphR = 6, sunRowH = sunF.lineH() + 6;
-    const int hoursH = std::clamp(avail * 28 / 100, 110, 150) + sunRowH;
-    const int nowH = avail - daysH - hoursH - 20;
+    const int hoursFixed = 8 + small.lineH() + 2 + 6 + smallB.lineH() + 6 + sunRowH;  // all but icon and band
+    const int hoursMin = hoursFixed + 28 + 24;
+    int hoursH = std::max(std::clamp(avail * 28 / 100, 110, 150) + sunRowH, hoursMin);
+    bool showHours = true, showDays = true;
+    auto nowLeft = [&] {
+        return avail - (showHours ? hoursH + gapHours : 0) - (showDays ? daysH + gapDays : 0) - 6;
+    };
+    if (nowLeft() < nowMin) daysH = daysMin, hoursH = hoursMin;
+    if (nowLeft() < nowMin) {
+        showDays = false;
+        skins::layoutNote("weather: no room for the days");
+        hoursH = std::max(std::clamp(avail * 28 / 100, 110, 150) + sunRowH, hoursMin);
+        if (nowLeft() < nowMin) hoursH = hoursMin;
+    }
+    if (nowLeft() < nowMin) {
+        showHours = false;
+        skins::layoutNote("weather: no room for the hours");
+    }
+    const int nowH = std::max(nowMin, nowLeft());
     const Color rule = mix(P.raised, P.bg, 0.3f);
 
     // Now.
@@ -173,6 +195,8 @@ void weatherScene(Gfx& g, Rect r, const WeatherView& v, const Palette& P) {
         const int dx = r.x + r.w * 56 / 100;
         // As many as fit at 22 px apart at least.
         const int rows = std::clamp(nowH / 22, 1, std::max(1, (int)v.details.size()));
+        if (rows < (int)v.details.size())
+            skins::layoutNote("weather: " + std::to_string(rows) + " of " + std::to_string(v.details.size()) + " details fit");
         const int pitch = std::min(36, nowH / rows);
         Font& lf = g.font(P.mono, std::clamp(pitch * 6 / 10, 16, 22)), &vf = g.font(P.bold, std::clamp(pitch * 6 / 10, 16, 22));
         int y = top + std::max(0, (nowH - rows * pitch) / 2);
@@ -185,16 +209,16 @@ void weatherScene(Gfx& g, Rect r, const WeatherView& v, const Palette& P) {
     }
 
     // The hours: time, icon, and the temperature on a line through them.
-    int y = top + nowH + 6;
-    g.fill({r.x, y, r.w, 1}, rule);
+    int y = top + nowH + gapHours;
+    if (showHours) g.fill({r.x, y, r.w, 1}, rule);
     {
-        const int n = std::min((int)v.hours.size(), std::max(1, r.w / 84));
+        const int n = showHours ? std::min((int)v.hours.size(), std::max(1, r.w / 84)) : 0;
         if (n > 0) {
             const int cw = r.w / n;
-            const int icon = std::clamp(hoursH * 30 / 100, 28, 48);
+            const int icon = std::clamp(std::min(hoursH * 30 / 100, hoursH - hoursFixed - 24), 28, 48);
             const int ty = y + 8, iy = ty + small.lineH() + 2, band = iy + icon + 6;
             const int foot = y + hoursH - sunRowH;  // the hours' bottom, above the sun row
-            const int bandH = std::max(10, foot - band - smallB.lineH() - 6);
+            const int bandH = foot - band - smallB.lineH() - 6;  // 24 px at least, by hoursMin
             float lo = 1e9f, hi = -1e9f;
             for (int i = 0; i < n; ++i)
                 if (!std::isnan(v.hours[i].temp)) lo = std::min(lo, v.hours[i].temp), hi = std::max(hi, v.hours[i].temp);
@@ -251,10 +275,12 @@ void weatherScene(Gfx& g, Rect r, const WeatherView& v, const Palette& P) {
     }
 
     // The days.
-    y += hoursH + 8;
+    if (!showDays) return;
+    if (showHours) y += hoursH + gapDays;
     g.fill({r.x, y, r.w, 1}, rule);
     {
         const int n = std::min((int)v.days.size(), std::max(1, r.w / 120));
+        if (n < std::min(5, (int)v.days.size())) skins::layoutNote("weather: only " + std::to_string(n) + " days fit");
         if (n > 0) {
             const int cw = r.w / n;
             Font& nf = dayNameF, &tf = dayTempF, &mf = g.font(P.mono, 22);
@@ -281,3 +307,9 @@ void weatherScene(Gfx& g, Rect r, const WeatherView& v, const Palette& P) {
 }
 
 }  // namespace fam
+
+// weather needs nothing from the skins but their panel and layout.
+void Skin::weather(Gfx& g, Rect, const WeatherView& v) {
+    const Rect content = appPanel(g, "weather", v.hints);
+    fam::weatherScene(g, content, v, fam::palette());
+}

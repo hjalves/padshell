@@ -1,4 +1,5 @@
 #include "radio.h"
+#include "stats.h"
 
 #include <mpg123.h>
 #include <netdb.h>
@@ -292,6 +293,7 @@ ssize_t readSome(int fd, unsigned char* buf, size_t len) {
     if (n == 0) return 0;
     if (n < 0) return errno == EINTR ? 0 : -1;
     const ssize_t r = ::recv(fd, buf, len, 0);
+    stats::netIn(r);
     return r > 0 ? r : -1;
 }
 

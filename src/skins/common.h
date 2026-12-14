@@ -181,7 +181,7 @@ struct LauncherLook {
 };
 // The flat look, which skins start from.
 LauncherLook launcherLook(const Palette& p);
-using KeyHints = std::vector<std::pair<std::vector<Btn>, std::string>>;
+using ::KeyHints;  // (skin.h)
 // Draws v's layout inside `in` (the dock only takes its width: it runs
 // along the bottom, over the app; none for the screen's) and returns the
 // keys for the status line.

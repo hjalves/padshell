@@ -1,4 +1,5 @@
 #include "conn.h"
+#include "../stats.h"
 
 #include "message.h"
 
@@ -121,6 +122,7 @@ int sendCb(void* ctx, const unsigned char* buf, size_t len) {
 int recvCb(void* ctx, unsigned char* buf, size_t len) {
     Bio& b = *static_cast<Bio*>(ctx);
     ssize_t n = ::recv(b.fd, buf, len, 0);
+    stats::netIn(n);
     if (n >= 0) return (int)n;  // 0 = peer closed
     if (errno == EAGAIN || errno == EWOULDBLOCK)
         return b.nonblocking ? MBEDTLS_ERR_SSL_WANT_READ : MBEDTLS_ERR_SSL_TIMEOUT;
@@ -332,6 +334,7 @@ void run(Conn::Shared& s, Socket& sock, Tls* tls) {
         while (true) {
             int n = tls ? mbedtls_ssl_read(&tls->ssl, (unsigned char*)buf, sizeof buf)
                         : (int)::recv(sock.bio.fd, buf, sizeof buf, 0);
+            if (!tls) stats::netIn(n);  // (TLS reads are counted in recvCb)
             if (n > 0) {
                 inBuf.append(buf, (size_t)n);
                 continue;

@@ -1,4 +1,6 @@
 #include "netload.h"
+#include "stats.h"
+#include "fsutil.h"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -99,6 +101,7 @@ bool recvAll(int fd, void* buf, size_t len, Listener::Shared& s, std::string& er
     while (len) {
         if (!waitReadable(fd, s, err)) return false;
         const ssize_t n = ::recv(fd, p, len, 0);
+        stats::netIn(n);
         if (n == 0) {
             err = "connection closed";
             return false;
@@ -256,8 +259,7 @@ Event receive(int fd, Listener::Shared& s) {
     }
 
     if (ok) {
-        std::remove(path.c_str());  // rename won't replace a file on the Switch
-        if (std::rename(part.c_str(), path.c_str()) != 0) {
+        if (!replaceFile(part, path)) {
             err = "can't rename " + part;
             ok = false;
         }

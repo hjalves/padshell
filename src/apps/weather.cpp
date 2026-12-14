@@ -112,15 +112,33 @@ void WeatherApp::rebuild() {
         v.place = p->name;
         if (places_.size() > 1) v.where = std::to_string(cur_ + 1) + " of " + std::to_string(places_.size());
     }
-    if (state_.loading) v.status = "updating\xE2\x80\xA6";
-    else if (!state_.error.empty()) v.status = state_.error, v.problem = true;
-    else if (state_.fetched) v.status = "MET Norway \xC2\xB7 " + localTime(state_.fetched, "%H:%M");
+    // When the forecast was fetched: the time, with the date when it
+    // wasn't today (an old forecast, kept from when the console was online).
+    const bool fetchedToday = state_.fetched && localTime(state_.fetched, "%F") == localTime(now, "%F");
+    const std::string fetched = !state_.fetched ? ""
+                                : fetchedToday  ? localTime(state_.fetched, "%H:%M")
+                                                : localTime(state_.fetched, "%d %b %H:%M");
+    if (!place()) {
+        // (no status: nothing is being fetched)
+    } else if (state_.loading) {
+        v.status = "updating\xE2\x80\xA6";
+    } else if (!state_.error.empty()) {
+        // (an old forecast on screen says how old, before what went wrong)
+        v.status = (state_.has && !fetchedToday && !fetched.empty() ? "from " + fetched + " \xC2\xB7 " : "") + state_.error;
+        v.problem = true;
+    } else if (!fetched.empty()) {
+        v.status = "MET Norway \xC2\xB7 " + fetched;
+    }
 
     if (!place()) {
         v.empty = "No places yet. Press + and choose \"add a place\": give it a name, then its latitude and "
                   "longitude, which any map app shows.";
     } else if (!state_.has) {
         v.empty = state_.error.empty() ? "Getting the forecast\xE2\x80\xA6" : state_.error;
+    } else if (now >= state_.forecast.points.back().time + 6 * 3600) {
+        // Past its last step (six hours long at most): nothing in it is now.
+        v.empty = "The last forecast" + (fetched.empty() ? std::string() : " (from " + fetched + ")") +
+                  " has run out. A new one comes when the console is online.";
     } else {
         const weather::Forecast& f = state_.forecast;
         // Now: the step this hour is in.

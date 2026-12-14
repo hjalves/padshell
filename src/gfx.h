@@ -49,6 +49,8 @@ public:
     SDL_Texture* string(std::string_view s, float* w, float* h);
     // A font to try for characters this one lacks. Opened lazily, the first
     // time such a character is drawn (most screens never need it).
+    size_t glyphCount() const { return glyphs_.size(); }
+    size_t stringCount() const { return strings_.size(); }
     void addFallback(Gfx* g, std::string file, int px, bool solid) {
         fallbacks_.push_back({g, std::move(file), px, solid, nullptr});
     }
@@ -129,6 +131,17 @@ public:
     // Draws an ARGB8888 surface scaled into dst (linear filtering). The
     // texture for the last `id` drawn is cached; it is released by shutdown().
     void image(Rect dst, SDL_Surface* s, uint64_t id);
+
+    // What's cached, for the stats overlay: fonts (one per file and size),
+    // and their glyph and string textures.
+    struct CacheStats {
+        size_t fonts = 0, glyphs = 0, strings = 0;
+    };
+    CacheStats cacheStats() const {
+        CacheStats c;
+        for (const auto& [key, f] : fonts_) c.fonts++, c.glyphs += f->glyphCount(), c.strings += f->stringCount();
+        return c;
+    }
 
 private:
     // A logical coordinate moved to the nearest real pixel, so text textures

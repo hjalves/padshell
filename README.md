@@ -44,7 +44,7 @@ Press − and choose *settings*, then one of its pages. **Appearance**
 has the **skin**, the colour **theme**, the **font**, the moving
 **background**, the two **margins** and the **launcher**; **input** has the **buttons** layout, the **letters**
 layout and the **commit delay**. Each is independent of the others.
-**System** has the **nxlink listener** and shows the screen's current
+**System** has the **nxlink listener**, the **stats overlay** and shows the screen's current
 **resolution** (the real output in pixels, such as 1280 × 720 handheld or
 1920 × 1080 docked) and the **version**. After those come the apps' own
 settings: **files** has the **editor text size**, **console** the
@@ -54,13 +54,31 @@ Highlight one and press A, or D-pad left/right, to change it while the menu
 stays open as a preview; B goes back a page. They are saved in
 `settings.ini` in padshell's data folder (`skin=flat`, `theme=sunset`, `font=space-mono`,
 `background=grid`, `buttons=auto`, `letters=abc`, `commit=1000`,
-`side_margin=64`, `top_margin=42`, `launcher=tiles`, `editor_size=medium`, `term_colors=tuned`, `weather_hours=1`; an older `starfield=on` still loads as
+`side_margin=64`, `top_margin=42`, `launcher=tiles`, `editor_size=medium`, `term_colors=tuned`, `weather_hours=1`, `stats=off`; an older `starfield=on` still loads as
 the starfield and `skin=layout` as flat).
+
+The **stats overlay** puts a small panel in the bottom-right corner, over
+every app and skin, refreshed twice a second: frames per second and the
+slowest frame, the time each frame spends updating and drawing, the
+memory in use (on the Switch, of what padshell may use) and malloc's heap,
+the cached text (glyphs, strings, fonts), the threads (desktop only), the network bytes
+coming in (radio, weather, chat, gemini; not SSH) and the output size.
 
 **Buttons** picks where confirm (A) and back (B) are and which labels the
 hints show: *nintendo* (A on the right), *xbox* (A at the bottom), or *auto*,
 which follows the controller (see Desktop testing; the Switch is always
 nintendo) and shows what it picked. Typing is by button position either way.
+
+#### Checking the skins
+
+`tools/contact-sheet.sh [build dir] [out dir]` runs padshell with a scratch
+data folder and writes a contact sheet per skin, `sheet-<skin>-default.png`
+and `sheet-<skin>-extreme.png`: the home screen, the launcher, and every app
+with and without its + menu, first at the default settings and then at the
+widest margins with the widest font. Each picture is captioned with the
+layout notes it made, the places where something didn't fit and was
+shortened or left out (it takes about a minute). The same notes go to the
+log while padshell runs with `PADSHELL_LAYOUT=1` set.
 
 **Letters** picks the letter groups (see Entering text): *abc*, in
 phone-keypad order, or *nrst*, grouped by how often letters are used
@@ -659,6 +677,10 @@ Or use the official container, with no local install:
 src/
   main.cpp          SDL setup and main loop
   platform.*        Switch and desktop differences: paths, init, controller mapping
+  sheet.*           the contact sheet of every app in every skin (desktop only)
+  fsutil.h          replacing a file with a new one written beside it
+  overlay.*         the stats overlay (frame times, memory, caches, threads, network)
+  stats.h           counters it reads, such as the network bytes received
   pad.h             logical gamepad state + edge/repeat tracking
   multitap.*        multi-tap text entry (pure logic, unit tested)
   tutor.*           typing tutor lessons, text and scoring (pure logic, unit tested)
@@ -713,6 +735,17 @@ padshell starts on a home screen with no app open, showing its version;
 − or A opens the launcher to pick one. Apps draw through the skin (`skin.h`)
 and those that need text input use `MultiTap` or the single-line
 `TextInput`.
+
+Every skin describes its screen with `layout()`: the content rectangle an
+app may draw in and the line for the button hints, so scenes, menus and
+hints agree in every skin, whatever the margins and font. An app whose
+screen is a scene of its own needs no skin code: its `render` calls
+`skin.appPanel(gfx, title, hints)`, which draws the skin's frame and hints
+and returns the content rectangle, and draws the scene inside it (the
+weather app does this, `skins/weatherscene.cpp`). When something doesn't
+fit, a scene says so with `skins::layoutNote(...)` and leaves it out or
+shortens it rather than drawing over its neighbours; the contact sheet
+shows those notes.
 
 ## Licence
 

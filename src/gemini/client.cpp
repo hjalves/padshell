@@ -1,4 +1,5 @@
 #include "client.h"
+#include "../stats.h"
 
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
@@ -85,6 +86,7 @@ int sendCb(void* ctx, const unsigned char* buf, size_t len) {
 int recvCb(void* ctx, unsigned char* buf, size_t len) {
     int fd = *static_cast<int*>(ctx);
     ssize_t n = ::recv(fd, buf, len, 0);
+    stats::netIn(n);
     if (n >= 0) return (int)n;  // 0 = peer closed
     if (errno == EAGAIN || errno == EWOULDBLOCK) return MBEDTLS_ERR_SSL_TIMEOUT;
     return MBEDTLS_ERR_NET_RECV_FAILED;
