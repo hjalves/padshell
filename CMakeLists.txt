@@ -161,6 +161,12 @@ else()
   add_custom_command(TARGET padshell POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_CURRENT_SOURCE_DIR}/romfs $<TARGET_FILE_DIR:padshell>/romfs)
+  if(APPLE)
+    set_property(TARGET padshell APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/icon/dock.png)
+    add_custom_command(TARGET padshell POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+              ${CMAKE_CURRENT_SOURCE_DIR}/icon/dock.png $<TARGET_FILE_DIR:padshell>/romfs/dock.png)
+  endif()
 
   enable_testing()
   add_executable(padshell_tests tests/tests.cpp src/textbuffer.cpp src/multitap.cpp src/tutor.cpp src/fall.cpp src/games.cpp src/qr.cpp src/netload.cpp src/radio.cpp src/skin.cpp src/gfx.cpp src/image.cpp

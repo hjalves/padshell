@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="background" x2="0" y2="1">
+      <stop stop-color="#23263b"/>
+      <stop offset="0.5" stop-color="#10121f"/>
+      <stop offset="1" stop-color="#07080f"/>
+    </linearGradient>
+    <linearGradient id="shine" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".24"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".17"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#background)"/>
+  <rect x="9" y="9" width="238" height="238" rx="55" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width="2"/>
+  <g fill="#dfe6ff">
+    <circle cx="53" cy="48" r="1.2" opacity=".5"/>
+    <circle cx="84" cy="32" r=".8" opacity=".55"/>
+    <circle cx="173" cy="43" r="1.1" opacity=".5"/>
+    <circle cx="213" cy="70" r=".8" opacity=".5"/>
+    <circle cx="35" cy="151" r="1" opacity=".4"/>
+    <circle cx="222" cy="149" r="1.1" opacity=".45"/>
+    <circle cx="55" cy="207" r=".9" opacity=".45"/>
+    <circle cx="179" cy="222" r=".8" opacity=".5"/>
+    <circle cx="205" cy="197" r="1.2" opacity=".4"/>
+  </g>
+  <g>
+    <rect x="101" y="39" width="54" height="54" rx="12" fill="#ffe000"/>
+    <rect x="159" y="97" width="54" height="54" rx="12" fill="#ff2d4b"/>
+    <rect x="101" y="155" width="54" height="54" rx="12" fill="#00e66e"/>
+    <rect x="43" y="97" width="54" height="54" rx="12" fill="#00b0ff"/>
+    <g fill="url(#shine)">
+      <rect x="101" y="39" width="54" height="54" rx="12"/>
+      <rect x="159" y="97" width="54" height="54" rx="12"/>
+      <rect x="101" y="155" width="54" height="54" rx="12"/>
+      <rect x="43" y="97" width="54" height="54" rx="12"/>
+    </g>
+  </g>
+  <!-- Space Mono Bold glyph outlines, matching icon.svg without requiring the font to be installed. -->
+  <g fill="#05040a">
+    <path transform="translate(116.984 79) scale(1 -1)" d="M1.188 0 L6.372 12.312 L6.372 12.960 L1.188 25.200 L6.336 25.200 L10.584 14.904 L11.448 14.904 L15.696 25.200 L20.844 25.200 L15.660 12.960 L15.660 12.312 L20.844 0 L15.696 0 L11.448 10.368 L10.584 10.368 L6.336 0 Z"/>
+    <path transform="translate(174.984 137) scale(1 -1)" d="M0.540 0 L6.552 25.200 L15.480 25.200 L21.492 0 L16.524 0 L15.300 5.400 L6.732 5.400 L5.508 0 Z M7.740 9.936 L14.256 9.936 L11.340 22.824 L10.692 22.824 Z"/>
+    <path transform="translate(116.984 195) scale(1 -1)" d="M1.656 0 L1.656 4.536 L4.032 4.536 L4.032 20.664 L1.656 20.664 L1.656 25.200 L12.708 25.200 Q16.344 25.200 18.252 23.328 Q20.160 21.456 20.160 18.648 L20.160 18.216 Q20.160 16.056 18.954 14.760 Q17.748 13.464 15.912 12.960 L15.912 12.312 Q17.748 11.844 18.954 10.494 Q20.160 9.144 20.160 7.020 L20.160 6.588 Q20.160 3.744 18.252 1.872 Q16.344 0 12.708 0 Z M8.784 14.904 L12.240 14.904 Q13.752 14.904 14.688 15.552 Q15.624 16.200 15.624 17.676 L15.624 17.892 Q15.624 19.368 14.688 20.016 Q13.752 20.664 12.240 20.664 L8.784 20.664 Z M8.784 4.536 L12.240 4.536 Q13.752 4.536 14.688 5.202 Q15.624 5.868 15.624 7.344 L15.624 7.560 Q15.624 9.036 14.688 9.702 Q13.752 10.368 12.240 10.368 L8.784 10.368 Z"/>
+    <path transform="translate(58.984 137) scale(1 -1)" d="M8.640 0 L8.640 8.856 L7.560 8.856 L0.324 25.200 L5.508 25.200 L10.692 13.176 L11.340 13.176 L16.524 25.200 L21.708 25.200 L14.472 8.856 L13.392 8.856 L13.392 0 Z"/>
+  </g>
+  <rect x="113" y="132" width="30" height="7" rx="3.5" fill="#ff790b"/>
+</svg>

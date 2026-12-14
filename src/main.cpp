@@ -35,6 +35,17 @@ int main(int argc, char** argv) {
 
     SDL_Window* win = SDL_CreateWindow("padshell", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, Gfx::W,
                                        Gfx::H, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+#ifdef __APPLE__
+    if (win) {
+        const std::string iconPath = platform::assetPath("dock.png");
+        if (SDL_Surface* icon = IMG_Load(iconPath.c_str())) {
+            SDL_SetWindowIcon(win, icon);
+            SDL_FreeSurface(icon);
+        } else {
+            SDL_Log("could not load icon %s: %s", iconPath.c_str(), IMG_GetError());
+        }
+    }
+#endif
     SDL_Renderer* ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC) : nullptr;
     if (!ren && win) ren = SDL_CreateRenderer(win, -1, 0);  // software fallback
     Gfx gfx;
