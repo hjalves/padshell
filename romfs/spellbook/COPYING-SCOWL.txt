@@ -1,7 +1,10 @@
 romfs/spellbook/words.txt: the spells Spellbook accepts. Built from SCOWL
 (http://wordlist.aspell.net/, version 2020.12.07): english-words and
 american-words up to size 50, lowercase a-z only, 3 to 12 letters, less the
-words in its misc/offensive and misc/profane lists. Its copyright notice:
+words in its misc/offensive and misc/profane lists. romfs/tutor/words.txt
+adds SCOWL's english-words and american-words up to size 20 (2 to 10
+letters, the same filtering) to the tutor's own list. SCOWL's copyright
+notice:
 
 The collective work is Copyright 2000-2018 by Kevin Atkinson as well
 as any of the copyrights mentioned below:

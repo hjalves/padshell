@@ -320,7 +320,9 @@ later lesson adds three letters, ordered by presses needed and then by how
 common they are, until all 26 are in. A
 lesson is a line or two of common English words using only the letters
 learned so far, at least half of them with the new ones; where too few words
-fit (the first lessons), short letter drills fill in. The words are in `romfs/tutor/words.txt`.
+fit (the first lessons), short letter drills fill in. The words are in `romfs/tutor/words.txt`:
+about 9,800 common words, SCOWL's English and American words up to size 20
+(licence in `romfs/spellbook/COPYING-SCOWL.txt`).
 
 Type the text; the character being cycled shows under the current one in its
 button's colour. A wrong character flashes red and doesn't advance, so there
@@ -720,7 +722,8 @@ romfs/              bundled fonts: DejaVu Sans Mono, plus JetBrains Mono,
                     IBM Plex Mono, Fira Mono, Space Mono, Courier Prime,
                     Noto Emoji and Noto symbol subsets under the SIL OFL
                     (licences alongside); the
-                    tutor's word list (tutor/words.txt); the Mozilla CA
+                    tutor's word list (tutor/words.txt) and Spellbook's
+                    (spellbook/words.txt), both from SCOWL; the Mozilla CA
                     certificates (certs/cacert.pem, from curl)
 tools/              build script, xdotool typing helper for desktop testing,
                     subset-symbol-fonts.py (remakes the Noto symbol subsets)
