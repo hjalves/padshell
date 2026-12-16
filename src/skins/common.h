@@ -181,6 +181,11 @@ struct LauncherLook {
 };
 // The flat look, which skins start from.
 LauncherLook launcherLook(const Palette& p);
+// The icon of an app, a game or one of the launcher's own entries ("games",
+// "settings", "quit"), by its heading, in the square centred in `r`: lines
+// in `c` with one detail in `accent`. False (and nothing drawn) for a name
+// without one.
+bool appIcon(Gfx& g, Rect r, const std::string& name, Color c, Color accent, const Palette& p);
 using ::KeyHints;  // (skin.h)
 // Draws v's layout inside `in` (the dock only takes its width: it runs
 // along the bottom, over the app; none for the screen's) and returns the

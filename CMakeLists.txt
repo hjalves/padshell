@@ -62,6 +62,7 @@ add_executable(padshell
   src/gemini/client.cpp
   src/gemini/identity.cpp
   src/skin.cpp
+  src/skins/appicons.cpp
   src/skins/backgrounds.cpp
   src/skins/block.cpp
   src/skins/fallscene.cpp

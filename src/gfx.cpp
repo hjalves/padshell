@@ -123,6 +123,7 @@ void Gfx::setScale(float scale) {
 }
 
 void Gfx::shutdown() {
+    dropSmooth();
     fonts_.clear();
     if (imageTex_) SDL_DestroyTexture(imageTex_);
     imageTex_ = nullptr;
@@ -258,6 +259,57 @@ void Gfx::triangle(float x0, float y0, float x1, float y1, float x2, float y2, C
     SDL_Color col{c.r, c.g, c.b, c.a};
     SDL_Vertex v[3] = {{{x0, y0}, col, {0, 0}}, {{x1, y1}, col, {0, 0}}, {{x2, y2}, col, {0, 0}}};
     SDL_RenderGeometry(r_, nullptr, v, 3, nullptr, 0);
+}
+
+void Gfx::dropSmooth() {
+    for (auto& [key, t] : smooth_) SDL_DestroyTexture(t);
+    smooth_.clear();
+}
+
+void Gfx::smooth(Rect dst, const std::string& key, const std::function<void(Rect)>& paint) {
+    // The size in real pixels, in steps of 4 so a tile that grows or shrinks
+    // (the carousel) reuses a few pictures, drawn a little scaled.
+    const int px = std::max(4, (int)std::lround(std::max(dst.w, dst.h) * scale_ / 4.0f) * 4);
+    const std::string k = key + "@" + std::to_string(px);
+    auto it = smooth_.find(k);
+    if (it == smooth_.end()) {
+        if (smooth_.size() >= 96) dropSmooth();  // a theme or skin change leaves old ones behind
+        SDL_Texture* prev = SDL_GetRenderTarget(r_);
+        auto target = [&](int n) {
+            SDL_Texture* t = SDL_CreateTexture(r_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, n, n);
+            if (t) SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
+            return t;
+        };
+        SDL_Texture* big = target(px * 4);
+        SDL_Texture* mid = target(px * 2);
+        SDL_Texture* out = target(px);
+        if (big && mid && out && SDL_SetRenderTarget(r_, big) == 0) {
+            SDL_SetRenderDrawBlendMode(r_, SDL_BLENDMODE_NONE);
+            SDL_SetRenderDrawColor(r_, 0, 0, 0, 0);
+            SDL_RenderClear(r_);
+            SDL_SetRenderDrawBlendMode(r_, SDL_BLENDMODE_BLEND);
+            paint({0, 0, px * 4, px * 4});
+            // Each halving averages 2x2 pixels: the copy is taken as it is.
+            SDL_SetTextureBlendMode(big, SDL_BLENDMODE_NONE);
+            SDL_SetRenderTarget(r_, mid);
+            SDL_RenderCopy(r_, big, nullptr, nullptr);
+            SDL_SetTextureBlendMode(mid, SDL_BLENDMODE_NONE);
+            SDL_SetRenderTarget(r_, out);
+            SDL_RenderCopy(r_, mid, nullptr, nullptr);
+            SDL_SetTextureBlendMode(out, SDL_BLENDMODE_BLEND);
+        } else if (out) {
+            SDL_DestroyTexture(out);
+            out = nullptr;
+        }
+        SDL_SetRenderTarget(r_, prev);
+        if (big) SDL_DestroyTexture(big);
+        if (mid) SDL_DestroyTexture(mid);
+        if (!out) return;
+        it = smooth_.emplace(k, out).first;
+    }
+    const float side = (float)std::max(dst.w, dst.h);
+    const SDL_FRect d{dst.x + (dst.w - side) / 2, dst.y + (dst.h - side) / 2, side, side};
+    SDL_RenderCopyF(r_, it->second, nullptr, &d);
 }
 
 void Gfx::geometry(const SDL_Vertex* v, int nv, const int* idx, int ni) {

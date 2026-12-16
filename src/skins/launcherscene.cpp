@@ -67,7 +67,15 @@ void drawTile(Gfx& g, const Palette& P, const LauncherLook& look, const Tile& t)
     const Color soft = t.selected ? fg : P.muted;
     Font& nf = g.font(P.bold, t.namePx), &inf = g.font(P.mono, t.infoPx), &bf = g.font(P.bold, 16);
     const int pad = std::max(14, t.namePx / 2);
-    g.draw(nf, t.r.x + pad, t.r.y + t.r.h - pad - nf.lineH(), fitWidth(nf, caps(look, t.name), t.r.w - 2 * pad - 14), fg);
+    const int nameY = t.r.y + t.r.h - pad - nf.lineH();
+    g.draw(nf, t.r.x + pad, nameY, fitWidth(nf, caps(look, t.name), t.r.w - 2 * pad - 14), fg);
+    // The icon over the name; the info above it gets what room is left.
+    int infoBottom = nameY;
+    const int ic = std::clamp(std::min(t.r.w, t.r.h) * 9 / 25, 24, 120);
+    const int iy = nameY - ic * 3 / 10 - ic;
+    if (iy > t.r.y + pad && appIcon(g, {t.r.x + pad, iy, ic, ic}, t.name, t.selected ? fg : ink(t.color, P),
+                                    t.selected ? mix(fg, t.color, 0.35f) : P.text, P))
+        infoBottom = iy - 6;
     int y = t.r.y + pad;
     int right = t.r.x + t.r.w - pad;
     if (t.glance.badge > 0) {
@@ -79,7 +87,8 @@ void drawTile(Gfx& g, const Palette& P, const LauncherLook& look, const Tile& t)
     if (t.glance.active)
         g.fill({t.r.x + t.r.w - pad - 10, t.r.y + t.r.h - pad - nf.lineH() / 2 - 5, 10, 10}, t.selected ? fg : P.symbols);
     const int infoW = (t.infoW > 0 ? t.infoW : t.r.w) - (t.r.x + t.r.w - right) - pad;
-    for (const std::string& l : infoLines(inf, t.glance.info, std::max(10, infoW), t.infoLines)) {
+    const int fits = std::max(0, (infoBottom - y + 2) / (inf.lineH() + 2));
+    for (const std::string& l : infoLines(inf, t.glance.info, std::max(10, infoW), std::min(t.infoLines, fits))) {
         g.draw(inf, t.r.x + pad, y, l, soft);
         y += inf.lineH() + 2;
     }
@@ -111,8 +120,11 @@ KeyHints tiles(Gfx& g, Rect in, const Palette& P, const LauncherLook& look, cons
     const int my = y + h + 56;
     for (int i = 0; i < (int)v.more.size(); ++i) {
         const bool sel = v.inMore && v.sel == i;
+        const int is = fb.lineH() - 4;
+        if (appIcon(g, {x, my + 2, is, is}, v.more[i].name, sel ? P.text : P.muted, sel ? ink(P.letters, P) : P.muted, P))
+            x += is + 12;
         const int tw = g.draw(sel ? fb : f, x, my, caps(look, v.more[i].name), sel ? P.text : P.muted);
-        if (sel) g.fill({x, my + fb.lineH() + 6, tw, 4}, P.letters);
+        if (sel) g.fill({x - is - 12, my + fb.lineH() + 6, tw + is + 12, 4}, P.letters);
         x += tw + 64;
     }
     if (v.inMore && v.sel < (int)v.more.size() && !v.more[v.sel].glance.info.empty())
@@ -190,28 +202,63 @@ KeyHints dock(Gfx& g, Rect in, const Palette& P, const LauncherLook& look, const
     g.fill({0, y0 + h, Gfx::W, Gfx::H - y0 - h}, P.bg);  // nothing of the app under the dock
     look.dock(g, {x0, y0, w, h});
 
-    Font& f = g.font(P.mono, 28), &fb = g.font(P.bold, 28), &bf = g.font(P.bold, 16);
+    Font& bf = g.font(P.bold, 16);
     Font& sf = g.font(P.mono, 22), &sfb = g.font(P.bold, 22);
-    // The apps.
+    // The apps: as large as fits, smaller when they don't (the games, with
+    // their longer names), and if they still don't, scrolled to keep the
+    // selected one in view.
+    const int avail = w - 48;
+    auto itemW = [&](Font& font, bool icons, const LauncherView::Item& a) {
+        int iw = Gfx::measure(font, caps(look, a.name)) + 28 + (icons ? font.lineH() - 2 + 10 : 0);
+        const std::string bs = a.glance.badge > 99 ? "99+" : std::to_string(a.glance.badge);
+        if (a.glance.badge > 0) iw += Gfx::measure(bf, bs) + 22;
+        return iw;
+    };
+    auto rowW = [&](Font& font, bool icons) {
+        int t = 0;
+        for (const auto& a : v.apps) t += itemW(font, icons, a) + 12;
+        return t - 12;
+    };
+    int px = 28;
+    for (int cand : {28, 24, 22})
+        if ((px = cand), rowW(g.font(P.bold, cand), true) <= avail) break;
+    Font& f = g.font(P.mono, px), &fb = g.font(P.bold, px);
+    const int total = rowW(fb, true);
     int x = x0 + 24;
+    if (total > avail) {
+        // Scrolled: the selected one (or the last, when the row's below)
+        // in the middle as far as the ends allow.
+        int sx = 0, sw = 0;
+        const int target = v.inMore ? (int)v.apps.size() - 1 : v.sel;
+        for (int i = 0; i <= target && i < (int)v.apps.size(); ++i) {
+            sw = itemW(fb, true, v.apps[i]);
+            if (i < target) sx += sw + 12;
+        }
+        x -= std::clamp(sx + sw / 2 - avail / 2, 0, total - avail);
+    }
+    const SDL_Rect clip{x0 + 8, y0, w - 16, h};
+    SDL_RenderSetClipRect(g.sdl(), &clip);
     const int ay = y0 + 26;
     for (int i = 0; i < (int)v.apps.size(); ++i) {
         const auto& a = v.apps[i];
         const bool sel = !v.inMore && v.sel == i;
         const std::string name = caps(look, a.name);
-        int iw = Gfx::measure(sel ? fb : f, name) + 28;
-        const std::string bs = a.glance.badge > 99 ? "99+" : std::to_string(a.glance.badge);
-        if (a.glance.badge > 0) iw += Gfx::measure(bf, bs) + 22;
+        const int is = f.lineH() - 2;
+        const int iw = itemW(sel ? fb : f, true, a);
         const Color c = tileColor(P, i);
         if (sel) look.tile(g, {x, ay - 8, iw, f.lineH() + 16}, c, true);
         int tx = x + 14;
-        tx += g.draw(sel ? fb : f, tx, ay, name, sel ? look.tileInk(c, true) : a.current ? ink(P.letters, P) : mix(P.text, P.muted, 0.4f));
+        const Color nc = sel ? look.tileInk(c, true) : a.current ? ink(P.letters, P) : mix(P.text, P.muted, 0.4f);
+        appIcon(g, {tx, ay + 1, is, is}, a.name, sel ? nc : ink(c, P), sel ? mix(nc, c, 0.35f) : nc, P);
+        tx += is + 10;
+        tx += g.draw(sel ? fb : f, tx, ay, name, nc);
         if (a.glance.badge > 0)
             badge(g, bf, tx + 8, ay + (f.lineH() - bf.lineH() - 4) / 2, a.glance.badge, a.glance.alert ? P.commands : P.text,
                   P.dark);
         if (a.glance.active) g.fill({x + 14, ay + f.lineH() + 12, 8, 4}, P.symbols);
         x += iw + 12;
     }
+    SDL_RenderSetClipRect(g.sdl(), nullptr);
     // The rest, at the right of the lower line.
     int rx = x0 + w - 24;
     const int my = y0 + h - 22 - sf.lineH();

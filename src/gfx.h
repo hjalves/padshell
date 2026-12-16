@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -132,6 +133,13 @@ public:
     // texture for the last `id` drawn is cached; it is released by shutdown().
     void image(Rect dst, SDL_Surface* s, uint64_t id);
 
+    // Draws what `paint` draws into dst, smoothed: painted 4x as large into
+    // a texture (paint gets the square to fill, in that texture's pixels),
+    // then halved twice with linear filtering, so the edges of shapes drawn
+    // with fill(), geometry() and the like come out anti-aliased. Kept by
+    // `key`, which must name everything that changes the picture.
+    void smooth(Rect dst, const std::string& key, const std::function<void(Rect)>& paint);
+
     // What's cached, for the stats overlay: fonts (one per file and size),
     // and their glyph and string textures.
     struct CacheStats {
@@ -153,4 +161,6 @@ private:
     std::string fontDir_;
     float scale_ = 1;
     std::map<std::string, std::unique_ptr<Font>> fonts_;
+    std::map<std::string, SDL_Texture*> smooth_;  // smooth()'s pictures
+    void dropSmooth();
 };
