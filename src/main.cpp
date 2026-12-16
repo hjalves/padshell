@@ -72,8 +72,8 @@ int main(int argc, char** argv) {
 
     skins::loadSettings(platform::dataDir() + "settings.ini");
     Shell shell;
-    // No app is open at launch: the home screen shows, and − (or A) opens
-    // the launcher to pick one.
+    // No app is open at launch: the launcher shows, to pick one; B closes
+    // it to the home screen (padshell and its version).
     shell.add(std::make_unique<FilesApp>(platform::dataDir()));
     shell.add(std::make_unique<BrowserApp>(platform::dataDir()));
     shell.add(std::make_unique<SshApp>(platform::dataDir()));

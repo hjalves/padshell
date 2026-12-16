@@ -46,8 +46,8 @@ private:
     void updateHelp(const Gamepad& pad);
 
     std::vector<std::unique_ptr<App>> apps_;
-    int current_ = -1;  // the app in front; -1 for none (the home screen, at launch)
-    bool launcher_ = false;
+    int current_ = -1;  // the app in front; -1 for none (the home screen)
+    bool launcher_ = true;  // padshell starts on the launcher; B closes it to the home screen
     // Which launcher page is open: the apps, the settings, or one of the
     // settings' pages.
     enum class Page { Apps, Games, Settings, Appearance, Input, System, Files, Terminal, Weather };
