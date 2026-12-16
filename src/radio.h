@@ -55,6 +55,18 @@ private:
     bool hasTitle_ = false;
 };
 
+// --- Rainwave ---
+// Rainwave's streams carry no titles (an empty StreamTitle), so for them the
+// player asks Rainwave's API instead (https://rainwave.cc/api4/info?sid=N).
+
+// The Rainwave channel (sid) a stream URL plays, or 0 when it isn't Rainwave's:
+// ".../game.mp3" 1, ocremix 2, covers 3, chiptune 4, all 5, chill 6.
+int rainwaveSid(const std::string& url);
+
+// From an /api4/info answer: the current song as "Album - Title" and the
+// seconds until it ends (by the server's clock). False when it has none.
+bool rainwaveNowPlaying(const std::string& json, std::string& title, long long& secondsLeft);
+
 // --- stations ---
 
 struct Station {
@@ -89,7 +101,8 @@ public:
 
     // Plays the first URL that works, moving to the next one when a stream
     // fails. Replaces whatever is playing.
-    void play(std::vector<std::string> urls);
+    // `caFile` checks HTTPS answers (titles from an API, for Rainwave).
+    void play(std::vector<std::string> urls, const std::string& caFile = "");
     void stop();
     bool playing() const { return started_; }
     Status status() const;
@@ -98,8 +111,8 @@ public:
 
 private:
     std::shared_ptr<Shared> s_;
-    pthread_t thread_{};
-    bool started_ = false;
+    pthread_t thread_{}, titles_{};
+    bool started_ = false, titlesStarted_ = false;
 };
 
 }  // namespace radio

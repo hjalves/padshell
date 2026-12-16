@@ -15,6 +15,8 @@
 #include <cstring>
 #include <mutex>
 
+#include "https.h"
+#include "json.h"
 #include "version.h"
 
 namespace radio {
@@ -220,8 +222,42 @@ constexpr int kPollMs = 100;
 constexpr int kIdleMs = 10000;                        // a silent stream is dropped
 }  // namespace
 
+int rainwaveSid(const std::string& url) {
+    const size_t scheme = url.find("://");
+    const size_t from = scheme == std::string::npos ? 0 : scheme + 3;
+    const size_t slash = url.find('/', from);
+    if (slash == std::string::npos) return 0;
+    std::string host = lower(url.substr(from, slash - from));
+    host = host.substr(0, host.find(':'));
+    const std::string domain = "rainwave.cc";
+    if (host != domain && (host.size() <= domain.size() ||
+                           host.compare(host.size() - domain.size() - 1, std::string::npos, "." + domain) != 0))
+        return 0;
+    std::string mount = lower(url.substr(slash + 1));
+    mount = mount.substr(0, mount.find('?'));
+    static const char* const kMounts[] = {"game", "ocremix", "covers", "chiptune", "all", "chill"};
+    for (int i = 0; i < 6; ++i)
+        if (mount == std::string(kMounts[i]) + ".mp3" || mount == std::string(kMounts[i]) + ".ogg") return i + 1;
+    return 0;
+}
+
+bool rainwaveNowPlaying(const std::string& text, std::string& title, long long& secondsLeft) {
+    json::Value v;
+    if (!json::parse(text, v)) return false;
+    const json::Value& cur = v["sched_current"];
+    const json::Value& song = cur["songs"][(size_t)0];
+    const std::string name = trim(song["title"].string());
+    if (name.empty()) return false;
+    const std::string album = trim(song["albums"][(size_t)0]["name"].string());
+    title = album.empty() ? name : album + " - " + name;
+    const double end = cur["end"].number(), now = v["api_info"]["time"].number();
+    secondsLeft = end > 0 && now > 0 ? (long long)(end - now) : 0;
+    return true;
+}
+
 struct Player::Shared {
     std::vector<std::string> urls;
+    std::string caFile;
     SDL_AudioDeviceID dev = 0;
     std::atomic<bool> stop{false};
     mutable std::mutex m;
@@ -465,6 +501,32 @@ void* worker(void* arg) {
     return nullptr;
 }
 
+// Keeps the title up to date from Rainwave's API: asks again soon after
+// each song ends, and every half minute while the API doesn't answer.
+void* rainwaveTitles(void* arg) {
+    std::shared_ptr<Player::Shared> s = std::move(*static_cast<std::shared_ptr<Player::Shared>*>(arg));
+    delete static_cast<std::shared_ptr<Player::Shared>*>(arg);
+    int sid = 0;
+    for (const std::string& u : s->urls)
+        if ((sid = rainwaveSid(u))) break;
+    const std::string path = "/api4/info?sid=" + std::to_string(sid);
+    while (!s->stop) {
+        const https::Response r =
+            https::get("rainwave.cc", path, {{"Accept", "application/json"}}, s->caFile, &s->stop, 20);
+        if (s->stop) break;
+        std::string title;
+        long long left = 0;
+        int wait = 30;
+        if (r.status == 200 && rainwaveNowPlaying(r.body, title, left)) {
+            s->setTitle(title);
+            // The stream runs a few seconds behind the schedule.
+            wait = (int)std::clamp<long long>(left + 5, 5, 600);
+        }
+        if (!s->nap(wait * 1000)) break;
+    }
+    return nullptr;
+}
+
 }  // namespace
 
 Player::Player() : s_(std::make_shared<Shared>()) {
@@ -477,7 +539,7 @@ Player::Player() : s_(std::make_shared<Shared>()) {
 
 Player::~Player() { stop(); }
 
-void Player::play(std::vector<std::string> urls) {
+void Player::play(std::vector<std::string> urls, const std::string& caFile) {
     stop();
     if (urls.empty()) return;
     if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
@@ -497,7 +559,10 @@ void Player::play(std::vector<std::string> urls) {
     s_ = std::make_shared<Shared>();
     s_->urls = std::move(urls);
     s_->dev = dev;
+    s_->caFile = caFile;
     s_->set(State::Connecting);
+    const bool rainwave = !caFile.empty() && std::any_of(s_->urls.begin(), s_->urls.end(),
+                                                         [](const std::string& u) { return rainwaveSid(u) > 0; });
 
     pthread_attr_t attr;
     pthread_attr_init(&attr);
@@ -511,6 +576,11 @@ void Player::play(std::vector<std::string> urls) {
         s_->dev = 0;
         s_->set(State::Retrying, "can't start the player thread");
     }
+    if (started_ && rainwave) {
+        auto* h = new std::shared_ptr<Shared>(s_);
+        if (pthread_create(&titles_, &attr, rainwaveTitles, h) == 0) titlesStarted_ = true;
+        else delete h;
+    }
     pthread_attr_destroy(&attr);
 }
 
@@ -520,6 +590,10 @@ void Player::stop() {
         s_->stop = true;
         pthread_join(thread_, nullptr);  // wakes within kPollMs
         started_ = false;
+    }
+    if (titlesStarted_) {
+        pthread_join(titles_, nullptr);  // https::get gives up soon after stop
+        titlesStarted_ = false;
     }
     if (s_->dev) {
         SDL_CloseAudioDevice(s_->dev);

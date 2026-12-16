@@ -4,6 +4,7 @@
 #include <sstream>
 
 #include "../pad.h"
+#include "../platform.h"
 #include "../shell.h"
 #include "../skin.h"
 
@@ -98,7 +99,7 @@ std::string RadioApp::title() const {
 }
 
 void RadioApp::play(int index) {
-    player_.play(stations_[index].urls);
+    player_.play(stations_[index].urls, platform::assetPath("certs/cacert.pem"));
     playing_ = index;
 }
 

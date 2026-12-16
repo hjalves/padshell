@@ -1361,6 +1361,25 @@ static void testRadioParsing() {
         CHECK(std::string(audio.begin(), audio.end()) == "abcdefghij");
         CHECK(title == "A - B");
     }
+    // Rainwave: titles from its API, the channel from the stream's mount.
+    CHECK(radio::rainwaveSid("http://allstream.rainwave.cc:8000/all.mp3") == 5);
+    CHECK(radio::rainwaveSid("http://allrelays.rainwave.cc/chill.mp3") == 6);
+    CHECK(radio::rainwaveSid("http://gamestream.rainwave.cc:8000/game.mp3") == 1);
+    CHECK(radio::rainwaveSid("http://ice2.somafm.com/all.mp3") == 0);
+    CHECK(radio::rainwaveSid("http://notrainwave.cc/all.mp3") == 0);
+    CHECK(radio::rainwaveSid("http://allrelays.rainwave.cc/other.mp3") == 0);
+    {
+        std::string t;
+        long long left = -1;
+        CHECK(radio::rainwaveNowPlaying(
+            R"({"sched_current":{"end":1797436104,"songs":[{"title":"Midna's Lament",)"
+            R"("albums":[{"name":"The Legend of Zelda: Twilight Princess"}],"artists":[{"name":"Koji Kondo"}]}]},)"
+            R"("api_info":{"time":1797435965}})",
+            t, left));
+        CHECK(t == "The Legend of Zelda: Twilight Princess - Midna's Lament" && left == 139);
+        CHECK(!radio::rainwaveNowPlaying(R"({"sched_current":{"songs":[]}})", t, left));
+        CHECK(!radio::rainwaveNowPlaying("not json", t, left));
+    }
     radio::IcyDemux plain(0);  // no metadata: everything is audio
     std::vector<unsigned char> audio;
     plain.feed((const unsigned char*)"xyz", 3, audio);
