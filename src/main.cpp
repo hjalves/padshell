@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
     shell.add(std::make_unique<TutorApp>(platform::dataDir(), platform::assetPath("tutor/words.txt")));
     shell.add(std::move(words));
     GameApp::loadWords(platform::assetPath("tutor/words.txt"));
-    for (auto make : {makeCountdown, makeHidden, makeLanes})
+    for (auto make : {makeCountdown, makeHidden, makeLanes, makeSpellbook})
         shell.add(make(platform::dataDir()));
 
     int exitCode = 0;

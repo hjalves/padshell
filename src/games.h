@@ -28,6 +28,14 @@ std::string feedback(const std::string& secret, const std::string& guess);
 // letter on its button as many times as it takes.
 std::vector<Btn> notesFor(const MultiTap::Groups& groups, const std::string& w);
 
+// Spellbook: a word's rune is the button of its first letter (0 for none);
+// its power is the presses its letters take, plus one for each letter past
+// the third. Its damage is the power times `mult` (0 warded, 1, 2 weak),
+// halved for each earlier cast of the same word, at least 1 unless warded.
+Btn spellRune(const MultiTap::Groups& groups, const std::string& w);
+int spellPower(const MultiTap::Groups& groups, const std::string& w);
+int spellDamage(int power, int mult, int echoes);
+
 // A small deterministic generator (xorshift32), seeded with anything but 0.
 struct Rng {
     uint32_t s = 2463534242u;

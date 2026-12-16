@@ -80,6 +80,7 @@ add_executable(padshell
   src/apps/games/countdown.cpp
   src/apps/games/hidden.cpp
   src/apps/games/lanes.cpp
+  src/apps/games/spellbook.cpp
   src/games.cpp
   src/apps/radio.cpp
   src/radio.cpp

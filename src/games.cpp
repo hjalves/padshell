@@ -59,4 +59,20 @@ std::vector<Btn> notesFor(const MultiTap::Groups& groups, const std::string& w) 
     return out;
 }
 
+Btn spellRune(const MultiTap::Groups& groups, const std::string& w) {
+    return w.empty() ? (Btn)0 : buttonOf(groups, w[0]);
+}
+
+int spellPower(const MultiTap::Groups& groups, const std::string& w) {
+    int p = 0;
+    for (char c : w) p += pressesOf(groups, c);
+    return p + std::max(0, (int)w.size() - 3);
+}
+
+int spellDamage(int power, int mult, int echoes) {
+    if (mult <= 0 || power <= 0) return 0;
+    const int d = (power * mult) >> std::min(echoes, 30);
+    return std::max(1, d);
+}
+
 }  // namespace games

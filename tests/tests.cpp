@@ -1556,6 +1556,11 @@ static void testGames() {
     const std::vector<Btn> n = notesFor(abc, "cab");
     CHECK(n.size() == 6 && std::all_of(n.begin(), n.end(), [](Btn b) { return b == South; }));
     CHECK(notesFor(nrst, "to") == (std::vector<Btn>{DDown, West}));
+    // Spellbook: the first letter's button, presses plus length, echoes halve.
+    CHECK(spellRune(abc, "moss") == DDown && spellRune(nrst, "moss") == DDown && spellRune(abc, "") == (Btn)0);
+    CHECK(spellPower(abc, "cab") == 6 && spellPower(abc, "moss") == 1 + 3 + 4 + 4 + 1);
+    CHECK(spellDamage(10, 2, 0) == 20 && spellDamage(10, 1, 1) == 5 && spellDamage(10, 0, 0) == 0);
+    CHECK(spellDamage(3, 1, 5) == 1);
     Rng r(42);
     bool inRange = true;
     for (int i = 0; i < 1000; ++i) inRange = inRange && r.below(7) < 7;
