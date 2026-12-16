@@ -41,7 +41,7 @@ on the foe's weak rune, all while its clock runs.
 
 | | |
 |---|---|
-| You | 30 HP |
+| You | 40 HP |
 | Foe | a named foe with HP, a weak rune (double damage), a warded rune (no damage), and a strike every few seconds |
 | Strike | telegraphed: the foe's rune and a bar filling up; when it fills you take its damage |
 | Cast | send a word: it must be in the spellbook (an English word) and three letters or more |
@@ -50,6 +50,10 @@ on the foe's weak rune, all while its clock runs.
 | Discovery | the foe's weak and warded runes show as "?" until you cast in them; the rune chart then marks them |
 | Win | the foe drops to 0. Score: your HP left × 10 + a time bonus |
 | Lose | you drop to 0. Score 0, with the damage you did |
+
+The first numbers (you 30 HP; foe 70 HP, 5 damage every 7 s) were too hard
+even on slow, so the foe now has 40 HP and strikes for 4 every 10 s
+(about 17 s on slow): about four good words win, and ten strikes lose.
 
 Speed (the shared slow / normal / fast / very fast setting) scales the
 foe's strike interval, like the other games' clocks.

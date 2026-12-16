@@ -17,7 +17,7 @@
 
 namespace {
 
-constexpr int kHp = 30, kMinLen = 3, kMaxLen = 12;
+constexpr int kHp = 40, kMinLen = 3, kMaxLen = 12;
 constexpr uint32_t kLogMs = 2400;
 
 // The runes in the order they're drawn: as on the controller, the D-pad's
@@ -32,7 +32,7 @@ struct Foe {
     const char* sprite[8];  // '#' filled, '+' the accent, '.' empty
 };
 
-const Foe kFoe{"mire lantern", 70, 7000, 5,
+const Foe kFoe{"mire lantern", 40, 10000, 4,
                {"...##...",
                 "..#++#..",
                 ".#+##+#.",
