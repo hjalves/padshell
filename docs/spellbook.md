@@ -30,9 +30,10 @@ on the foe's weak rune, all while its clock runs.
   costs more presses and more time. Making those letters stronger turns the
   layout's cost into a choice: slow and strong, or fast and weak. Length
   adds power the same way.
-- **The dictionary is the spellbook.** Any word in the word list
-  (`romfs/tutor/words.txt`, 827 words) is a spell; anything else fizzles.
-  No list of spell names to learn, and spelling matters.
+- **The dictionary is the spellbook.** Any English word of three letters
+  or more is a spell (`romfs/spellbook/words.txt`: about 58,000 words from
+  SCOWL, see `COPYING-SCOWL.txt` there); anything else fizzles. No list of
+  spell names to learn, and spelling matters.
 - **Echoes fade.** Casting the same word again in a battle does half
   damage, then a quarter, so you reach for new words.
 
@@ -43,7 +44,7 @@ on the foe's weak rune, all while its clock runs.
 | You | 30 HP |
 | Foe | a named foe with HP, a weak rune (double damage), a warded rune (no damage), and a strike every few seconds |
 | Strike | telegraphed: the foe's rune and a bar filling up; when it fills you take its damage |
-| Cast | send a word: it must be in the spellbook and three letters or more |
+| Cast | send a word: it must be in the spellbook (an English word) and three letters or more |
 | Damage | sum of each letter's presses + 1 per letter past the third; ×2 on the weak rune, ×0 on the warded rune; halved for each earlier cast of the same word |
 | Counter | a cast in the strike's rune cancels that strike and resets its bar (it still does its damage) |
 | Discovery | the foe's weak and warded runes show as "?" until you cast in them; the rune chart then marks them |
@@ -78,10 +79,10 @@ These are the choices the prototype leaves open.
 2. **Clock (open).** Real time (the foe strikes while you type, as now)
    trains speed. Turn-based (the foe waits for your cast) trains accuracy
    and is calmer. A "calm" option in the menu could offer both.
-3. **Spellbook size (open).** The word list has 827 words, which many good
-   words miss (they fizzle). Options: ship a bigger list just for this game
-   (10–20k common words), or keep it small and make finding words part of
-   the game (spells learned as loot).
+3. **Spellbook size (decided).** The tutor's list (827 words) missed too
+   many words ("thunder" fizzled), so the game has its own: SCOWL's
+   English and American words up to size 50, a-z only, 3 to 12 letters,
+   without its offensive and profane lists. About 58,000 words, 520 KB.
 4. **Letters setting.** The other games can be limited to chosen buttons
    (letters in the + menu). Here it could limit which runes you have, which
    fits a "you start with three runes and learn more" progression.

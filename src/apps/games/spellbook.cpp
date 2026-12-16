@@ -4,10 +4,15 @@
 // is weak to one rune and wards off another, found out by casting in them,
 // and strikes every few seconds with a rune shown ahead: a spell in that
 // rune counters the strike. Casting a word again in the same battle does
-// half the damage each time. The prototype is one battle.
+// half the damage each time. The prototype is one battle. The spells are
+// its own word list (romfs/spellbook/words.txt, from SCOWL), much bigger
+// than the tutor's.
 #include <algorithm>
+#include <fstream>
 #include <map>
+#include <unordered_set>
 
+#include "../../platform.h"
 #include "../game.h"
 
 namespace {
@@ -46,9 +51,15 @@ protected:
     bool typing() const override { return true; }
 
     void begin() override {
-        if (book_.empty())
-            for (const auto& w : words()) book_[w] = 0;
-        for (auto& [w, n] : book_) n = 0;
+        if (book_.empty()) {
+            std::ifstream in(platform::assetPath("spellbook/words.txt"));
+            for (std::string w; std::getline(in, w);) {
+                while (!w.empty() && (w.back() == '\r' || w.back() == ' ')) w.pop_back();
+                if (!w.empty()) book_.insert(w);
+            }
+            for (const auto& w : words()) book_.insert(w);  // and the tutor's, in case
+        }
+        echoes_.clear();
         weak_ = kRunes[rng_.below(8)];
         do ward_ = kRunes[rng_.below(8)];
         while (ward_ == weak_);
@@ -99,15 +110,14 @@ protected:
         if (entry_.empty()) return;
         const std::string w = entry_;
         entry_.clear();
-        auto it = book_.find(w);
-        if (w.size() < (size_t)kMinLen || it == book_.end()) {
+        if (w.size() < (size_t)kMinLen || !book_.count(w)) {
             say(w + " fizzles: " + (w.size() < (size_t)kMinLen ? "too short" : "not a spell"), I::Muted);
             return;
         }
         const auto& g = MultiTap::letters();
         const Btn rune = games::spellRune(g, w);
         const int mult = rune == ward_ ? 0 : rune == weak_ ? 2 : 1;
-        const int dmg = games::spellDamage(games::spellPower(g, w), mult, it->second++);
+        const int dmg = games::spellDamage(games::spellPower(g, w), mult, echoes_[w]++);
         tried_ |= rune;
         ++casts_;
         foeHp_ = std::max(0, foeHp_ - dmg);
@@ -116,7 +126,7 @@ protected:
         std::string s = w + ": " + std::to_string(dmg) + " damage";
         if (mult == 2) s += ", weak!";
         if (mult == 0) s = w + ": warded off";
-        if (it->second > 1) s += " (echo)";
+        if (echoes_[w] > 1) s += " (echo)";
         const bool counter = rune == strikeRune_;
         if (counter) {
             s += ", strike countered";
@@ -226,7 +236,7 @@ protected:
     std::string rules() const override {
         return std::string("A battle where the spells are words. Type a word and send it with R (or ") +
                btnLabel(ZR) + " + " + btnLabel(confirmBtn()) +
-               "): if it's in the word list, it's cast. The button of its first letter is its rune; the "
+               "): if it's an English word, it's cast. The button of its first letter is its rune; the "
                "presses its letters take, plus its length past three, are its power. The foe is weak to "
                "one rune (double damage) and wards off another (none): the chart under its name fills in "
                "as you cast. It strikes every few seconds with the rune shown; a spell in that rune "
@@ -235,7 +245,8 @@ protected:
     }
 
 private:
-    std::map<std::string, int> book_;  // the spells, and their casts this battle
+    std::unordered_set<std::string> book_;   // the spells
+    std::map<std::string, int> echoes_;     // and how often each was cast this battle
     std::string entry_, log_, overTitle_;
     GameView::Item::Role logRole_ = GameView::Item::Normal;
     Btn weak_ = South, ward_ = North, strikeRune_ = South;
