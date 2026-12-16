@@ -73,7 +73,14 @@ foe's strike interval, like the other games' clocks.
 
 These are the choices the prototype leaves open.
 
-1. **Structure (open).** Options:
+1. **Structure (decided: a run of battles, built).** Six foes in a row.
+   The first four each bring in one rule on an intro card (just typing,
+   then the weak spot, the ward, blocking); the last two use them all and
+   hit harder and faster, and the last one's echoes fade twice as fast.
+   After each win you heal 10 HP and pick one of three upgrades: +10 max
+   HP, heal to full, +3 power on one button's words, blocking heals 3 HP,
+   +1 power per letter past three, or foes striking 20% slower. 100 points
+   per foe beaten, plus 5 per HP left after the last. The options were:
    - *Run of battles* (recommended): a chain of foes of rising difficulty;
      between fights pick one of three boons (e.g. "+1 power on ←",
      "counter heals 2", "+5 max HP"). Short sessions suit a handheld, and it
