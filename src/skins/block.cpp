@@ -124,7 +124,7 @@ public:
         P = palette();
         const Rect b = boxRect();
         box(g, b, P.surface, 7, shadowAccent());
-        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "falling words", P.letters, P.dark, 2, 3);
+        if (!focus_) tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "rain", P.letters, P.dark, 2, 3);
         fallScene(g, layout().content, v, P);
         if (!v.game->over()) status(g, v.input);
     }

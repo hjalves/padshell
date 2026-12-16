@@ -87,7 +87,7 @@ class Spellbook : public GameApp {
     enum Phase { Intro, Fight, Pick };
 
 public:
-    explicit Spellbook(const std::string& dataDir) : GameApp(dataDir, "spellbook", "spellbook") {}
+    explicit Spellbook(const std::string& dataDir) : GameApp(dataDir, "spellbook", "spells") {}
 
 protected:
     bool hasSpeed() const override { return true; }

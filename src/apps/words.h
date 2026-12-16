@@ -16,7 +16,7 @@ public:
     WordsApp(std::string dataDir, const std::string& wordsPath);
 
     std::string title() const override;
-    std::string heading() const override { return "falling words"; }
+    std::string heading() const override { return "rain"; }
     bool game() const override { return true; }
     void onEnter() override;
     void update(const Gamepad& pad, Shell& shell) override;

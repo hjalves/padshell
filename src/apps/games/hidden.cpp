@@ -12,7 +12,7 @@ constexpr int kTries = 6, kLen = 5;
 
 class Hidden : public GameApp {
 public:
-    explicit Hidden(const std::string& dataDir) : GameApp(dataDir, "hidden", "hidden word") {}
+    explicit Hidden(const std::string& dataDir) : GameApp(dataDir, "hidden", "guess") {}
 
 protected:
     bool typing() const override { return true; }

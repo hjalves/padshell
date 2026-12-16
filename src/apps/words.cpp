@@ -27,7 +27,7 @@ WordsApp::WordsApp(std::string dataDir, const std::string& wordsPath)
     letterset::load(dataDir_);
 }
 
-std::string WordsApp::title() const { return "falling words"; }
+std::string WordsApp::title() const { return "rain"; }
 
 void WordsApp::load() {
     // Before 0.0.6 the game was part of the tutor, and its best score in tutor.ini.
@@ -156,13 +156,13 @@ void WordsApp::render(Gfx& g, Rect area) {
     if (menu_ && letterMenu_.active()) skin.menu(g, letterMenu_.title(), letterMenu_.items(), letterMenu_.selected());
     else if (menu_) {
         const int best = bests_[speed_];
-        skin.menu(g, best ? "falling words \xC2\xB7 best " + std::to_string(best) : "falling words", menuItems(), menuSel_);
+        skin.menu(g, best ? "rain \xC2\xB7 best " + std::to_string(best) : "rain", menuItems(), menuSel_);
     }
 }
 
 Help WordsApp::help() const {
     return {
-        {"Falling words",
+        {"Rain",
          {
              {{}, {}, "Type the words before they reach the bottom. Typing a word's first letter picks the lowest "
                       "word starting with it. A word that lands costs a life; after three the game is over. Every "

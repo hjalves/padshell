@@ -88,7 +88,7 @@ private:
 
 // --- the games, one file each in src/apps/games/ -------------------------------
 
-std::unique_ptr<App> makeCountdown(const std::string& dataDir);  // count down
-std::unique_ptr<App> makeHidden(const std::string& dataDir);     // hidden word
+std::unique_ptr<App> makeCountdown(const std::string& dataDir);  // sprint
+std::unique_ptr<App> makeHidden(const std::string& dataDir);     // guess
 std::unique_ptr<App> makeLanes(const std::string& dataDir);      // lanes
 std::unique_ptr<App> makeSpellbook(const std::string& dataDir);  // spellbook

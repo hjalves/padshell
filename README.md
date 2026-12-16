@@ -10,7 +10,7 @@ the face buttons and D-pad (no on-screen keyboard); **gemini**, a browser
 for the [Gemini protocol](https://geminiprotocol.net/); **console**, an SSH
 terminal; **chat**, an IRC client made for the soju bouncer; **radio**,
 internet radio; **weather**, forecasts from MET Norway; and, under **games**, **tutor**,
-lessons for learning to type that way, **falling words**, a typing game,
+lessons for learning to type that way, **rain**, a typing game of falling words,
 and three small games for learning the letter layout.
 
 padshell is vibe coded: written with an AI coding assistant. Its
@@ -347,9 +347,9 @@ off, and how many letters of each, counted from the first; the choice is
 shared with them). A on its results gives more of it; *lessons* goes back
 to them. Whether you're practising is remembered too (`practice=on`).
 
-## Falling words
+## Rain
 
-**falling words** (launcher → games) is a typing game. Words drift down the
+**rain** (launcher → games) is a typing game. Words drift down the
 screen; type one before it lands. Its first letter locks onto the lowest
 word starting with it, and the rest must follow. A word that lands costs
 one of three lives. Every eight words the level rises, and words fall faster
@@ -368,29 +368,29 @@ tutor's menu, is taken over from `tutor.ini`.
 ## Letter-layout games
 
 Three small games under launcher → games, each drilling a part of the
-letter layout. They share a menu (+: *new game*, *help* and, for count down and lanes,
+letter layout. They share a menu (+: *new game*, *help* and, for sprint and lanes,
 *speed* and *letters*), a game-over card (A plays again, B opens the
 menu), and `games.ini`, which keeps each game's best (`<game>_best=`, and
 `<game>_best_slow=` and so on for the other speeds) and speed (`<game>_speed=`).
 
-*letters* (shared with falling words) picks the letters to play with: each
+*letters* (shared with rain) picks the letters to play with: each
 letter button on or off, and how many letters of each, counted from the
 first: all, 1 (the one-press letters), up to 2 or up to 3. *all letters*
 turns everything back on. It's kept in `games.ini` too (`keys=`, a mask of
 the buttons, and `reach=`); a change starts a new game.
 
-- **count down**: type the letter shown before its clock runs out. Letters
+- **sprint**: type the letter shown before its clock runs out. Letters
   further along their button are worth more and come more often; a miss
   costs one of three lives and shows where the letter was. Its menu has
-  *speed* (as in falling words), which scales the clock.
-- **hidden word**: guess a five-letter word in six tries; each guess's
+  *speed* (as in rain), which scales the clock.
+- **guess**: guess a five-letter word in six tries; each guess's
   letters are marked as in the right place, elsewhere, or absent, and each
   button's letters are coloured by what's known.
 - **lanes**: notes fall down eight lanes, one per letter button, to be hit
   as they cross the line. They spell words, each letter its button pressed
   as many times as it takes, so the rhythm is the multi-tap's; a letter's
   first note shows it. A missed letter costs one of five lives. Its menu has
-  *speed* too (slow, normal, fast or very fast, as in falling words), with
+  *speed* too (slow, normal, fast or very fast, as in rain), with
   a best score for each.
 
 ## Gemini browser
@@ -701,7 +701,7 @@ src/
   app.h             interface every app implements
   apps/browser.*    the Gemini browser
   apps/tutor.*      the typing tutor
-  apps/words.*      falling words, the typing game (the game itself is fall.*)
+  apps/words.*      rain, the typing game (the game itself is fall.*)
   apps/game.*       what the letter-layout games share (menu, best scores)
   apps/letterset.*  the letters the games play with, and its menu
   apps/games/       the letter-layout games, one file each (helpers in games.*)

@@ -114,7 +114,7 @@ public:
         P = palette();
         const Rect b = boxRect();
         mainBox(g, b);
-        if (!focus_) labels(g, b, {{"falling words", true}}, {});
+        if (!focus_) labels(g, b, {{"rain", true}}, {});
         fallScene(g, inner(b), v, P);
         if (!v.game->over()) status(g, v.input);
     }

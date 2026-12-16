@@ -13,7 +13,7 @@ constexpr int kLives = 3;
 
 class Countdown : public GameApp {
 public:
-    explicit Countdown(const std::string& dataDir) : GameApp(dataDir, "countdown", "count down") {}
+    explicit Countdown(const std::string& dataDir) : GameApp(dataDir, "countdown", "sprint") {}
 
 protected:
     bool usesLetters() const override { return true; }
