@@ -441,10 +441,10 @@ public:
         Rect in{};
         if (v.style != "dock") {
             const Rect pr = panelRect();
-            panel(g, pr, "APPS");
+            panel(g, pr, upper(v.title));
             in = {pr.x + 34, pr.y + 34, pr.w - 68, pr.h - 50};
         }
-        keyHints(g, launcherScene(g, in, v, P, look), "APPS");
+        keyHints(g, launcherScene(g, in, v, P, look), upper(v.title));
     }
 
     // The status row as chips and what they do, with a tag at the right.

@@ -207,7 +207,8 @@ struct TermView {
 
 // The launcher's first page in one of the horizontal layouts ("tiles",
 // "carousel" or "dock"; "list" uses the menu): the apps, with what each is
-// doing, and the rest (games, settings, quit).
+// doing, and the rest (games, settings, quit). The games page is drawn the
+// same way: the games as its apps, nothing in `more`.
 struct LauncherView {
     struct Item {
         std::string name;
@@ -215,6 +216,8 @@ struct LauncherView {
         bool current = false;  // the app in front
     };
     std::string style;
+    std::string title = "apps";  // the page's heading: "apps" or "games"
+    bool sub = false;            // a page under the first: B goes back to it
     std::vector<Item> apps, more;
     bool inMore = false;  // the selection is in `more`
     int sel = 0;          // within its row

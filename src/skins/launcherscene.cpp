@@ -46,6 +46,9 @@ int badge(Gfx& g, Font& f, int x, int y, int n, Color fill, Color fg) {
     return w;
 }
 
+// B closes the launcher on its first page, goes back to it from the games.
+const char* backLabel(const LauncherView& v) { return v.sub ? "back" : "close"; }
+
 struct Tile {
     Rect r;
     std::string name;
@@ -114,8 +117,9 @@ KeyHints tiles(Gfx& g, Rect in, const Palette& P, const LauncherLook& look, cons
     }
     if (v.inMore && v.sel < (int)v.more.size() && !v.more[v.sel].glance.info.empty())
         g.draw(sf, in.x, my + fb.lineH() + 26, fitWidth(sf, v.more[v.sel].glance.info, in.w), P.muted);
+    if (v.more.empty()) return {{{DLeft, DRight}, "choose"}, {{confirmBtn()}, "open"}, {{backBtn()}, backLabel(v)}};
     return {{{DLeft, DRight}, "choose"}, {{v.inMore ? DUp : DDown}, v.inMore ? "apps" : "more"},
-            {{confirmBtn()}, "open"}, {{backBtn()}, "close"}};
+            {{confirmBtn()}, "open"}, {{backBtn()}, backLabel(v)}};
 }
 
 // --- carousel --------------------------------------------------------------------------
@@ -126,8 +130,10 @@ KeyHints carousel(Gfx& g, Rect in, const Palette& P, const LauncherLook& look, c
     for (const auto& m : v.more) items.push_back(&m);
     const int n = (int)items.size(), A = (int)v.apps.size();
     const int target = v.inMore ? A + v.sel : v.sel;
-    // Slides towards the selection.
+    // Slides towards the selection; a new page (apps or games) starts in place.
     static float pos = -1;
+    static std::string page;
+    if (page != v.title) page = v.title, pos = -1;
     if (pos < 0 || std::fabs(pos - target) > n / 2.0f) pos = (float)target;
     pos += (target - pos) * 0.25f;
     if (std::fabs(pos - target) < 0.01f) pos = (float)target;
@@ -172,7 +178,7 @@ KeyHints carousel(Gfx& g, Rect in, const Palette& P, const LauncherLook& look, c
         if (i == target) fillPoly(g, rounded(r, 6), P.letters);
         else fillPoly(g, rounded(r, 6), i < A ? P.raised : mix(P.raised, P.bg, 0.4f));
     }
-    return {{{DLeft, DRight}, "choose"}, {{confirmBtn()}, "open"}, {{backBtn()}, "close"}};
+    return {{{DLeft, DRight}, "choose"}, {{confirmBtn()}, "open"}, {{backBtn()}, backLabel(v)}};
 }
 
 // --- dock ----------------------------------------------------------------------------
@@ -226,8 +232,9 @@ KeyHints dock(Gfx& g, Rect in, const Palette& P, const LauncherLook& look, const
         for (size_t p; (p = info.find('\n')) != std::string::npos;) info.replace(p, 1, " \xC2\xB7 ");
         g.draw(sf, x0 + 38, my, fitWidth(sf, info, rx - x0 - 60), P.muted);
     }
+    if (v.more.empty()) return {{{DLeft, DRight}, "choose"}, {{confirmBtn()}, "open"}, {{backBtn()}, backLabel(v)}};
     return {{{DLeft, DRight}, "choose"}, {{v.inMore ? DUp : DDown}, v.inMore ? "apps" : "more"},
-            {{confirmBtn()}, "open"}, {{backBtn()}, "close"}};
+            {{confirmBtn()}, "open"}, {{backBtn()}, backLabel(v)}};
 }
 
 // The hints along the status row: keys in small boxes, then what they do.
@@ -284,6 +291,6 @@ KeyHints launcherScene(Gfx& g, Rect in, const LauncherView& v, const Palette& p,
 // heading, with plain keys.
 void Skin::launcher(Gfx& g, Rect area, const LauncherView& v) {
     const Palette& P = fam::palette();
-    if (v.style != "dock") g.draw(g.font(P.bold, 30), area.x, area.y + 10, "apps", P.text);
+    if (v.style != "dock") g.draw(g.font(P.bold, 30), area.x, area.y + 10, v.title, P.text);
     hintRow(g, P, launcherScene(g, {area.x, area.y + 70, area.w, statusY() - 30 - area.y - 70}, v, P, launcherLook(P)));
 }

@@ -381,13 +381,13 @@ public:
         if (v.style != "dock") {
             const Rect b = boxRect();
             box(g, b, P.surface, 7, shadowAccent());
-            tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, "apps", P.letters, P.dark, 2, 3);
+            tag(g, g.font(P.bold, 15), b.x + 24, b.y - 14, v.title, P.letters, P.dark, 2, 3);
             in = {b.x + 32, b.y + 36, b.w - 64, b.h - 50};
         }
         const KeyHints hs = launcherScene(g, in, v, P, look);
         g.fill({0, statusY() - 12, Gfx::W, Gfx::H - statusY() + 12}, P.bg);
         keyLine(g, hs, 0);
-        tagRight(g, g.font(P.bold, 17), Gfx::W - mx(), statusY() + 1, "apps", P.text, P.bg);
+        tagRight(g, g.font(P.bold, 17), Gfx::W - mx(), statusY() + 1, v.title, P.text, P.bg);
     }
 
 private:

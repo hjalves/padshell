@@ -369,7 +369,7 @@ public:
         Rect in{b.x, 0, b.w, 0};
         if (v.style != "dock") {
             mainBox(g, b);
-            labels(g, b, {{"apps", true}}, {});
+            labels(g, b, {{v.title, true}}, {});
             const Rect i = inner(b);
             in = {i.x + 4, i.y + 8, i.w - 8, i.h - 8};
         }

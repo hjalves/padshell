@@ -31,6 +31,8 @@ public:
     int appCount() const { return (int)apps_.size(); }
     std::string appHeading(int i) const { return apps_[i]->heading(); }
     void openApp(int index);
+    // And the launcher on its games page.
+    void openGames();
     // Whether `app` is on screen: in front, with no launcher or help over it.
     bool showing(const App* app) const {
         return current_ >= 0 && apps_[current_].get() == app && !launcher_ && !help_;

@@ -401,10 +401,10 @@ public:
         sync();
         Rect in{};
         if (v.style != "dock") {
-            g.draw(g.font(P.mono, 21), mx(), contentTop() + 63, "apps", P.muted);
+            g.draw(g.font(P.mono, 21), mx(), contentTop() + 63, v.title, P.muted);
             in = {mx(), contentTop() + 116, Gfx::W - 2 * mx(), statusY() - 40 - (contentTop() + 116)};
         }
-        keyHints(g, launcherScene(g, in, v, P, launcherLook(P)), "apps");
+        keyHints(g, launcherScene(g, in, v, P, launcherLook(P)), v.title);
     }
 
     // The status line as keys and what they do, with a tag at the right.

@@ -188,6 +188,9 @@ int runContactSheet(Shell& shell, Gfx& gfx, SDL_Renderer* ren, const std::string
             shell.update(pad(Minus));  // the launcher
             settle(shell, gfx, ren, 12, 0);
             sheet.add("launcher \xC2\xB7 " + what);
+            shell.openGames();
+            settle(shell, gfx, ren, 12, 0);
+            sheet.add("launcher games \xC2\xB7 " + what);
 
             for (int i = 0; i < shell.appCount(); ++i) {
                 shell.openApp(i);

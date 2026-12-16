@@ -71,6 +71,13 @@ void Shell::openApp(int index) {
     switchTo(index);
 }
 
+void Shell::openGames() {
+    help_ = false;
+    launcher_ = !gameApps().empty();
+    page_ = Page::Games;
+    sel_ = 0;
+}
+
 void Shell::switchTo(int index) {
     if (index == current_) return;
     if (current_ >= 0) apps_[current_]->onLeave();
@@ -190,7 +197,11 @@ void Shell::update(const Gamepad& pad) {
         return;
     }
     const int n = (int)launcherItems().size();
-    if (page_ == Page::Apps && skins::launcherName() != "list") {
+    if (page_ == Page::Games && skins::launcherName() != "list") {
+        // The games in the horizontal launchers: left/right along the row.
+        if (pad.rep(DLeft)) sel_ = (sel_ + n - 1) % n;
+        if (pad.rep(DRight)) sel_ = (sel_ + 1) % n;
+    } else if (page_ == Page::Apps && skins::launcherName() != "list") {
         // The horizontal launchers: left/right along a row, down to the
         // games, settings and quit (the carousel has them all in one strip).
         const int apps = (int)launcherApps().size();
@@ -320,7 +331,9 @@ void Shell::render(Gfx& g) {
 
     Rect area = skin.frame(g, v);
     // Tiles and carousel take the app's place; the dock and the list go over it.
-    const bool launcherPage = launcher_ && page_ == Page::Apps && skins::launcherName() != "list";
+    // The games page too, in the same style as the apps.
+    const bool launcherPage =
+        launcher_ && (page_ == Page::Apps || page_ == Page::Games) && skins::launcherName() != "list";
     if (launcherPage && skins::launcherName() != "dock") {
         // nothing under the launcher
     } else if (current_ >= 0 && help_) {
@@ -341,17 +354,26 @@ void Shell::render(Gfx& g) {
         LauncherView lv;
         lv.style = skins::launcherName();
         const auto apps = launcherApps(), games = gameApps();
-        for (int i : apps) lv.apps.push_back({apps_[i]->heading(), apps_[i]->glance(), i == current_});
-        if (!games.empty()) {
-            LauncherView::Item gi{"games", {}, false};
-            for (int i : games) gi.glance.info += (gi.glance.info.empty() ? "" : ", ") + apps_[i]->heading();
-            gi.current = std::find(games.begin(), games.end(), current_) != games.end();
-            lv.more.push_back(gi);
+        if (page_ == Page::Games) {
+            // The games as the page's apps; B goes back.
+            lv.title = "games";
+            lv.sub = true;
+            for (int i : games) lv.apps.push_back({apps_[i]->heading(), apps_[i]->glance(), i == current_});
+            lv.sel = sel_;
+        } else {
+            for (int i : apps) lv.apps.push_back({apps_[i]->heading(), apps_[i]->glance(), i == current_});
+            if (!games.empty()) {
+                LauncherView::Item gi{"games", {}, false};
+                for (int i : games) gi.glance.info += (gi.glance.info.empty() ? "" : ", ") + apps_[i]->heading();
+                gi.current = std::find(games.begin(), games.end(), current_) != games.end();
+                lv.more.push_back(gi);
+            }
+            lv.more.push_back(
+                {"settings", {"skin " + skins::skinName() + " \xC2\xB7 theme " + skins::themeName(skins::themeIndex())}, false});
+            lv.more.push_back({"quit", {"close padshell"}, false});
+            lv.inMore = sel_ >= (int)apps.size();
+            lv.sel = lv.inMore ? sel_ - (int)apps.size() : sel_;
         }
-        lv.more.push_back({"settings", {"skin " + skins::skinName() + " \xC2\xB7 theme " + skins::themeName(skins::themeIndex())}, false});
-        lv.more.push_back({"quit", {"close padshell"}, false});
-        lv.inMore = sel_ >= (int)apps.size();
-        lv.sel = lv.inMore ? sel_ - (int)apps.size() : sel_;
         skin.launcher(g, area, lv);
     } else if (launcher_) {
         const char* title = page_ == Page::Games        ? "games"
