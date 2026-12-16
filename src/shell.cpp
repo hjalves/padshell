@@ -12,9 +12,9 @@
 // picked from the launcher.
 void Shell::add(std::unique_ptr<App> app) { apps_.push_back(std::move(app)); }
 
-void Shell::toast(std::string msg) {
+void Shell::toast(std::string msg, uint32_t ms) {
     toast_ = std::move(msg);
-    toastUntil_ = SDL_GetTicks() + 2500;
+    toastUntil_ = SDL_GetTicks() + ms;
 }
 
 void Shell::quit() {

@@ -23,7 +23,7 @@ public:
 
     bool running() const { return running_; }
     // Short message shown by the skin for a few seconds.
-    void toast(std::string msg);
+    void toast(std::string msg, uint32_t ms = 2500);
     // Shows the app in front's help (App::help) until B closes it.
     void showHelp();
     // For the contact sheet (sheet.h): the apps, and opening one directly

@@ -550,6 +550,10 @@ connects again by itself.
 the other apps. Up and down pick a station, A plays it (A again, or B,
 stops it), and + is the menu: stop, reload stations and help. It plays MP3
 streams over plain HTTP, which most Icecast and SHOUTcast stations offer.
+The song playing is shown under the station, and each new song gets a
+notification at the top of the screen, whichever app is in front. Rainwave's
+streams carry no song titles, so for its stations the song comes from
+Rainwave's API instead.
 
 The stations are listed in `stations.ini` in the data folder, which padshell
 writes with its built-in list (SomaFM's Groove Salad, Drone Zone and

@@ -19,6 +19,7 @@ public:
     void render(Gfx& g, Rect area) override;
     Help help() const override;
     Glance glance() const override;
+    void tick(Shell& shell) override;  // a toast when the song changes
     void onQuit() override { player_.stop(); }
 
 private:
@@ -34,4 +35,5 @@ private:
     int menuSel_ = 0;
     std::vector<std::string> menuItems() const;
     radio::Player player_;
+    std::string lastTitle_;  // the song last announced
 };

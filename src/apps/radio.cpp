@@ -92,6 +92,7 @@ void RadioApp::load() {
 void RadioApp::stop() {
     player_.stop();
     playing_ = -1;
+    lastTitle_.clear();
 }
 
 std::string RadioApp::title() const {
@@ -163,6 +164,22 @@ void RadioApp::render(Gfx& g, Rect area) {
     v.live = st.state == radio::State::Playing;
     skins::current().radio(g, area, v);
     if (menu_) skins::current().menu(g, "radio", menuItems(), menuSel_);
+}
+
+// Every new song gets a toast, wherever you are, cut short so it fits beside
+// the top bar's tags.
+void RadioApp::tick(Shell& shell) {
+    if (playing_ < 0) return;
+    const std::string now = cleanTitle(player_.status().title);
+    if (now.empty() || now == lastTitle_) return;
+    lastTitle_ = now;
+    std::string text = "now playing \xC2\xB7 " + now;
+    constexpr size_t kMaxChars = 48;
+    size_t chars = 0, cut = 0;  // in characters, not UTF-8 bytes
+    for (size_t i = 0; i < text.size(); ++i)
+        if (((unsigned char)text[i] & 0xC0) != 0x80 && ++chars == kMaxChars) cut = i;
+    if (chars > kMaxChars) text = text.substr(0, cut) + "\xE2\x80\xA6";
+    shell.toast(text, 6000);
 }
 
 Help RadioApp::help() const {
