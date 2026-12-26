@@ -32,6 +32,13 @@ public:
     // Every frame, in front or not (before update): work that mustn't wait
     // for the app to be opened, such as reading what a connection received.
     virtual void tick(Shell&) {}
+    // Opens a file of another app's in this one (files hands a book to
+    // gemini): see Shell::openFile. False if it isn't a kind this app opens.
+    // One that is but can't be shown sets `error`, a sentence for the user.
+    virtual bool openFile(const std::string& name, const std::string& data, std::string& error) {
+        (void)name, (void)data, (void)error;
+        return false;
+    }
     // Draw into `area`, normally by handing a view of the app to the skin.
     virtual void render(Gfx& g, Rect area) = 0;
     // The app's controls, for the help screen its menu opens (Shell::showHelp).

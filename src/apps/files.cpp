@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <ctime>
 
+#include "../gemini/gempub.h"
 #include "../highlight.h"
 #include "../shell.h"
 #include "../utf8.h"
@@ -360,6 +361,11 @@ bool FilesApp::openContents(const std::string& path, std::string data, Shell& sh
         if (!stepDir_) shell.toast(why);
         return false;
     };
+    if (gem::Gempub::isBookName(name)) {  // a book is read in gemini
+        if (stepDir_) return false;
+        std::string error;
+        return shell.openFile(name, data, error) || fail(error);
+    }
     if (files::isImageName(name)) {
         std::string error;
         auto image = img::decode(data, Gfx::W, Gfx::H, error);
@@ -392,8 +398,8 @@ bool FilesApp::openContents(const std::string& path, std::string data, Shell& sh
 void FilesApp::step(int dir, Shell& shell) {
     for (int i = sel_ + dir; i >= 0 && i < (int)shown_.size(); i += dir) {
         const ssh::Entry& e = shown_[i];
-        // Folders, and files too big to be text that aren't images, are passed over unread.
-        if (e.dir || (!files::isImageName(e.name) && e.size > kMaxTextBytes)) continue;
+        // Folders, books, and files too big to be text that aren't images, are passed over unread.
+        if (e.dir || gem::Gempub::isBookName(e.name) || (!files::isImageName(e.name) && e.size > kMaxTextBytes)) continue;
         sel_ = i;
         stepDir_ = dir;
         send({ssh::FileOp::Read, files::join(path_, e.name), "", "", 0}, &openId_);
@@ -829,7 +835,7 @@ Help FilesApp::help() const {
              {{}, {DLeft, DRight}, "a page up or down"},
              {{}, {}, "Either stick scrolls, faster the further it's pushed."},
              {{ZR}, {DUp, DDown}, "the first or last"},
-             {{}, {confirmBtn()}, "open: a folder, a text file or an image"},
+             {{}, {confirmBtn()}, "open: a folder, a text file, an image or a Gempub book (.gpub, read in gemini)"},
              {{}, {backBtn()}, "up a folder"},
              {{}, {West}, "new text file"},
              {{}, {North}, "new folder"},

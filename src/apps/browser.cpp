@@ -6,6 +6,7 @@
 #include <fstream>
 
 #include "../shell.h"
+#include "fileutil.h"
 
 namespace {
 constexpr size_t kMaxHistory = 50;
@@ -150,6 +151,11 @@ void BrowserApp::navigate(const std::string& target, bool push) {
         show(p);
         return;
     }
+    if (url.scheme == "gpub" && page_.book) {
+        fetcher_.cancel();
+        show(bookPage(page_.book, page_.bookFile, url));
+        return;
+    }
     if (url.scheme != "gemini") {
         // Other schemes can't be opened here; say so on a page.
         Page p;
@@ -235,18 +241,11 @@ void BrowserApp::onResponse(gem::Response r) {
         if (mime == "text/gemini") p.lines = gem::parseGemtext(r.body);
         else if (mime.rfind("text/", 0) == 0) p.lines = gem::parsePlain(r.body);
         else if (mime.rfind("image/", 0) == 0) {
+            setImage(p, r.body);
+        } else if (mime == gem::Gempub::kMime || gem::Gempub::isBookName(url.path)) {
             std::string error;
-            const uint32_t t0 = SDL_GetTicks();
-            p.isImage = true;
-            p.image = img::decode(r.body, Gfx::W, Gfx::H, error);
-            if (p.image) {
-                SDL_Log("image: %dx%d -> %dx%d (%u ms)", p.image->srcW, p.image->srcH, p.image->surface->w,
-                        p.image->surface->h, (unsigned)(SDL_GetTicks() - t0));
-                p.status += "  " + std::to_string(p.image->srcW) + "\xC3\x97" + std::to_string(p.image->srcH);
-            } else {
-                p.isImage = false;
-                p.lines = gem::parseGemtext("# Can't display this image\n\n" + error + "\n");
-            }
+            if (!showBook(files::baseName(url.path), std::move(r.body), false, error)) showError("Can't open this book", error, false);
+            return;
         } else
             p.lines = gem::parseGemtext("# Can't display this file\n\nIt is " + mime + " (" +
                                         std::to_string(r.body.size()) + " bytes); only text pages and images are shown.\n");
@@ -273,6 +272,113 @@ void BrowserApp::onResponse(gem::Response r) {
     showError(kind == 4 ? "Temporary failure" : "Page not available", statusText(r.status, r.meta));
 }
 
+// Decodes an image page's image, or says on the page why it can't be shown.
+void BrowserApp::setImage(Page& p, const std::string& data) {
+    std::string error;
+    const uint32_t t0 = SDL_GetTicks();
+    p.image = img::decode(data, Gfx::W, Gfx::H, error);
+    p.isImage = p.image != nullptr;
+    if (p.image) {
+        SDL_Log("image: %dx%d -> %dx%d (%u ms)", p.image->srcW, p.image->srcH, p.image->surface->w,
+                p.image->surface->h, (unsigned)(SDL_GetTicks() - t0));
+        p.status += "  " + std::to_string(p.image->srcW) + "\xC3\x97" + std::to_string(p.image->srcH);
+    } else {
+        p.lines = gem::parseGemtext("# Can't display this image\n\n" + error + "\n");
+    }
+}
+
+// --- books --------------------------------------------------------------------------
+
+bool BrowserApp::openFile(const std::string& name, const std::string& data, std::string& error) {
+    if (!gem::Gempub::isBookName(name)) return false;
+    const bool push = pushOnLoad_;
+    pushOnLoad_ = true;
+    if (showBook(name, data, true, error)) menu_ = Menu::None;
+    else pushOnLoad_ = push;
+    return true;
+}
+
+// Opens a book at its index page, the table of contents.
+bool BrowserApp::showBook(const std::string& name, std::string data, bool fromFiles, std::string& error) {
+    auto book = gem::Gempub::open(std::move(data), error);
+    if (!book) return false;
+    fetcher_.cancel();
+    const gem::Url url = gem::Url::parse(book->indexUrl());
+    Page index = bookPage(std::move(book), name, url);
+    index.fromFiles = fromFiles;
+    show(std::move(index));
+    return true;
+}
+
+BrowserApp::Page BrowserApp::bookPage(std::shared_ptr<const gem::Gempub> book, const std::string& name, const gem::Url& url) {
+    Page p;
+    p.book = book;
+    p.bookFile = name;
+    const std::string file = book->fileFor(url);
+    p.url = file.empty() ? url.str() : gem::Gempub::urlFor(file);
+    const auto& order = book->order();
+    if (const auto it = std::find(order.begin(), order.end(), p.url); it != order.end())
+        p.status = std::to_string(it - order.begin() + 1) + " of " + std::to_string(order.size());
+    else if (p.url == book->indexUrl())
+        p.status = "contents";
+    std::string data, error;
+    if (file.empty()) {
+        p.status = "not found";
+        p.lines = gem::parseGemtext("# Page not found\n\nThe book links to this, but it isn't in it:\n\n```\n" + url.path + "\n```\n");
+    } else if (!book->read(file, data, error)) {
+        p.status = "error";
+        p.lines = gem::parseGemtext("# Can't open this page\n\n" + error + "\n");
+    } else if (files::isImageName(file)) {
+        setImage(p, data);
+    } else if (files::isText(data)) {
+        if (data.rfind("\xEF\xBB\xBF", 0) == 0) data.erase(0, 3);
+        const std::string ext = file.substr(std::min(file.size(), file.rfind('.')));
+        p.lines = ext == ".gmi" || ext == ".gemini" ? gem::parseGemtext(data) : gem::parsePlain(data);
+    } else {
+        const std::string charset = book->meta("charset");
+        p.lines = gem::parseGemtext("# Can't display this file\n\nUnrecognised file type: " + files::baseName(file) + " (" +
+                                    files::formatSize(data.size()) + "). Only images and UTF-8 text are shown" +
+                                    (charset.empty() ? "" : "; the book says its text is " + charset) + ".\n");
+    }
+    return p;
+}
+
+int BrowserApp::bookPosition() const {
+    if (!page_.book) return -1;
+    const auto& order = page_.book->order();
+    const auto it = std::find(order.begin(), order.end(), page_.url);
+    return it == order.end() ? -1 : (int)(it - order.begin());
+}
+
+// The previous or next page in the book's reading order, the contents coming
+// before the first. Pages turned replace each other in the history, so B
+// goes back to the contents (or wherever the reading started).
+void BrowserApp::turnPage(int dir, Shell& shell) {
+    const auto book = page_.book;
+    const int at = bookPosition(), n = (int)book->order().size();
+    const bool index = page_.url == book->indexUrl();
+    if (at < 0 && !index) return;  // a page the contents don't list
+    const int to = at + dir;
+    if (to < -1) return;
+    if (to >= n) {
+        if (n) shell.toast("the end of the book");
+        return;
+    }
+    if (to == -1 && !back_.empty() && back_.back().book == book && back_.back().url == book->indexUrl()) {
+        back();
+        return;
+    }
+    navigate(to < 0 ? book->indexUrl() : book->order()[to], index);
+    endPending_ = dir < 0 && to >= 0 && !page_.isImage;
+}
+
+std::string BrowserApp::pageLabel() const {
+    if (!page_.book) return page_.url;
+    const std::string& title = page_.book->title();
+    const std::string file = page_.book->fileFor(gem::Url::parse(page_.url));
+    return (title.empty() ? page_.bookFile : title) + (page_.url == "gpub:///" || file.empty() ? "" : " \xC2\xB7 " + file);
+}
+
 void BrowserApp::showError(const std::string& title, const std::string& detail, bool retry) {
     Page p;
     p.url = loadingUrl_;
@@ -295,6 +401,7 @@ void BrowserApp::show(Page p) {
     page_.scroll = 0;
     page_.selected = linkCount() > 0 ? 0 : -1;
     layout_ = BrowserLayout{};
+    endPending_ = false;
     mode_ = Mode::Page;
 }
 
@@ -330,6 +437,12 @@ void BrowserApp::trimImages() {
 
 void BrowserApp::reloadIfDropped() {
     if (!page_.isImage || page_.image) return;
+    if (page_.book) {
+        const bool fromFiles = page_.fromFiles;
+        page_ = bookPage(page_.book, page_.bookFile, gem::Url::parse(page_.url));
+        page_.fromFiles = fromFiles;
+        return;
+    }
     pushOnLoad_ = false;  // replace this entry when it arrives
     redirects_ = 0;
     startFetch(gem::Url::parse(page_.url));
@@ -417,6 +530,10 @@ std::vector<std::string> BrowserApp::menuItems() const {
     } else if (page_.url.rfind("gemini://", 0) == 0 && !bookmarked(page_.url)) {
         // Renaming and removing happen on the home page's bookmark list.
         items.push_back("bookmark this page");
+    }
+    if (page_.book) {
+        if (page_.url != page_.book->indexUrl()) items.push_back("contents");
+        if (page_.url != "gpub:///") items.push_back("about this book");
     }
     items.push_back("bookmarks");
     items.push_back("go to address");
@@ -617,6 +734,17 @@ void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
     else if (choice == "bookmark this page" || choice == "remove this bookmark") toggleBookmark(shell);
     else if (choice == "rename this bookmark") startRename();
     else if (choice == "bookmarks") navigate("about:home");
+    else if (choice == "contents") navigate(page_.book->indexUrl());
+    else if (choice == "about this book") {
+        fetcher_.cancel();
+        Page p;
+        p.url = "gpub:///";
+        p.status = "about this book";
+        p.book = page_.book;
+        p.bookFile = page_.bookFile;
+        p.lines = gem::parseGemtext(p.book->aboutPage());
+        show(std::move(p));
+    }
     else if (choice == "help") shell.showHelp();
     else if (choice == "go to address") {
         mode_ = Mode::Address;
@@ -648,6 +776,11 @@ void BrowserApp::update(const Gamepad& pad, Shell& shell) {
         revealPending_ = false;
     }
 
+    if (endPending_ && layout_.rows > 0) {
+        jumpTo(true);
+        endPending_ = false;
+    }
+
     if (menu_ != Menu::None) {
         updateMenu(pad, shell);
         return;
@@ -671,7 +804,7 @@ void BrowserApp::update(const Gamepad& pad, Shell& shell) {
     if (pad.down(ZR)) {
         updateChord(pad, shell);
     } else {
-        updateButtons(pad);
+        updateButtons(pad, shell);
     }
 
     // Analog scrolling: speed grows with how far the stick is pushed.
@@ -683,9 +816,10 @@ void BrowserApp::update(const Gamepad& pad, Shell& shell) {
     }
 }
 
-void BrowserApp::updateButtons(const Gamepad& pad) {
+void BrowserApp::updateButtons(const Gamepad& pad, Shell& shell) {
     if (pad.hit(backBtn())) {
         if (fetcher_.busy()) fetcher_.cancel();
+        else if (page_.fromFiles) shell.returnFromFile();
         else back();
     }
     if (pad.hit(L)) back();
@@ -700,6 +834,9 @@ void BrowserApp::updateButtons(const Gamepad& pad) {
     if (pad.hit(North)) reloadPage();
     if (pad.rep(DDown)) moveSelection(1);
     if (pad.rep(DUp)) moveSelection(-1);
+    // In a book, a press at the end or the top of a page turns it.
+    if (page_.book && pad.hit(DRight) && page_.scroll >= layout_.rows - layout_.visible) return turnPage(1, shell);
+    if (page_.book && pad.hit(DLeft) && page_.scroll <= 0) return turnPage(-1, shell);
     if (pad.rep(DRight)) scrollBy((float)std::max(1, layout_.visible - 1));
     if (pad.rep(DLeft)) scrollBy((float)-std::max(1, layout_.visible - 1));
 }
@@ -730,7 +867,7 @@ void BrowserApp::jumpTo(bool end) {
 
 void BrowserApp::render(Gfx& g, Rect area) {
     BrowserView v;
-    v.url = mode_ == Mode::Input ? inputUrl_ : (fetcher_.busy() ? loadingUrl_ : page_.url);
+    v.url = mode_ == Mode::Input ? inputUrl_ : (fetcher_.busy() ? loadingUrl_ : pageLabel());
     v.loading = fetcher_.busy();
     const bool gemini = page_.url.rfind("gemini://", 0) == 0;
     if (mode_ == Mode::Page && (held_ & ZR)) {
@@ -743,6 +880,7 @@ void BrowserApp::render(Gfx& g, Rect area) {
         v.hints = {{{DUp, DDown}, "links"}, {{confirmBtn()}, "open"}, {{backBtn()}, v.loading ? "stop" : "back"},
                    {{West}, "address"}};
         if (gemini) v.hints.push_back({{North}, "reload"});
+        if (page_.book) v.hints.insert(v.hints.begin() + 1, {{DLeft, DRight}, "pages"});
     }
     if (v.loading) {
         int secs = (int)((SDL_GetTicks() - loadStart_) / 1000);
@@ -766,7 +904,11 @@ void BrowserApp::render(Gfx& g, Rect area) {
     v.image = page_.image.get();
     v.qr = page_.qr.size ? &page_.qr : nullptr;
     v.selected = page_.selected;
-    if (const gem::Line* l = selectedLink()) v.linkUrl = resolve(l->url).str();
+    if (const gem::Line* l = selectedLink()) {
+        const gem::Url url = resolve(l->url);
+        v.linkUrl = url.scheme == "gpub" && page_.book ? page_.book->fileFor(url) : "";
+        if (v.linkUrl.empty()) v.linkUrl = url.str();
+    }
     v.scroll = page_.scroll;
     v.held = held_;
     v.input = mode_ != Mode::Page;
@@ -821,6 +963,13 @@ Help BrowserApp::help() const {
              {{ZR}, {confirmBtn()}, "send, or a new line where the site takes several"},
              {{ZR}, {backBtn()}, "backspace"},
              {{ZR}, {West, North}, "undo, redo"},
+         }},
+        {"Books",
+         {
+             {{}, {}, "Gempub books (.gpub) open here, from files or from a site, at their contents."},
+             {{}, {DLeft, DRight}, "a page up or down, then the previous or next page of the book"},
+             {{}, {backBtn()}, "back to the contents, and from there to files"},
+             {{}, {Plus}, "menu: contents, about this book"},
          }},
         help::typing(),
         {"Identities",

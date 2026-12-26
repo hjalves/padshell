@@ -24,6 +24,11 @@ public:
     bool running() const { return running_; }
     // Short message shown by the skin for a few seconds.
     void toast(std::string msg, uint32_t ms = 2500);
+    // Opens a file in the app that takes its kind (App::openFile), which
+    // comes to the front. False, with `error` set, if none could.
+    bool openFile(const std::string& name, const std::string& data, std::string& error);
+    // Goes back to the app a file was opened from, if there is one.
+    void returnFromFile();
     // Shows the app in front's help (App::help) until B closes it.
     void showHelp();
     // For the contact sheet (sheet.h): the apps, and opening one directly
@@ -47,6 +52,7 @@ private:
 
     std::vector<std::unique_ptr<App>> apps_;
     int current_ = -1;  // the app in front; -1 for none (the home screen)
+    int openedFrom_ = -1;  // the app that last opened a file in another
     bool launcher_ = true;  // padshell starts on the launcher; B closes it to the home screen
     // Which launcher page is open: the apps, the settings, or one of the
     // settings' pages.

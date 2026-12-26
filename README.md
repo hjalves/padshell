@@ -502,11 +502,31 @@ best score for each speed and the speed are kept in `games.ini`
   Math (Braille spinners, ⏵, ⎿, ⧉ and the like, as terminal programs use).
   A symbol wider than its cell is scaled down to fit. This applies everywhere,
   the terminal included.
+* **Books**: see [Gempub books](#gempub-books).
 * Redirects are followed up to five times; responses are limited to 8 MB;
   network work runs on a background thread with a 15 s timeout.
 
 `tools/gemfetch` (desktop only) fetches one URL with the same client and
 prints the response, for testing.
+
+### Gempub books
+
+[Gempub](https://codeberg.org/oppenlab/gempub) books (`.gpub`, a ZIP archive
+of gemtext and images) open in the browser: with A in **files**, from the SD
+card or over SFTP, or by following a link to one on a Gemini site. Like other
+files opened here, they can be up to 8 MB.
+
+* A book opens at its index, the table of contents. D-pad left/right goes
+  a page up or down, and at the top or end of a page to the previous or next
+  one in the order the index links to them (links out of the book are
+  skipped); the status line shows the place, "3 of 12".
+* B goes back to the contents, and from there to **files**. + has *contents*
+  and *about this book*: the author, dates, description and cover from the
+  book's `metadata.txt`.
+* Images in the book open as a page of their own. Links to Gemini sites and
+  the web work as on any page. Text has to be UTF-8, and a file of another
+  type is named rather than shown.
+* A book without an index page is refused, with a message saying so.
 
 ## Files
 
@@ -543,7 +563,8 @@ highlighted in the theme's colours, the text kept as written:
 In the text editor, + save writes it back and + close returns to the preview (asking about unsaved
 changes); a new file opens straight in the editor. On this Switch a changed
 file is also saved when you switch apps or quit. Windows line ends are kept.
-Images (PNG, JPEG, GIF, WebP, BMP) are shown fitted to the screen. + in the
+Images (PNG, JPEG, GIF, WebP, BMP) are shown fitted to the screen, and
+[Gempub books](#gempub-books) (`.gpub`) open in **gemini**. + in the
 list is the menu: rename, delete (a folder with everything in it), refresh, hidden
 files, connections and help. If the connection was
 lost, after the Switch slept say, the next action connects again.
@@ -721,6 +742,7 @@ src/
   qr.*              QR code encoder for web links (pure logic, unit tested)
   textbuffer.*      editable UTF-8 text
   gfx.*             drawing helpers, cached monospace glyphs
+  zip.*             reading ZIP archives in memory (for Gempub books)
   image.*           image size sniffing, decoding (SDL_image) and downscaling
   shell.*           app launcher and app switching (drawing is done by skins)
   skin.*            skin interface, registry and shared helpers
@@ -747,7 +769,7 @@ src/
   irc/              IRC: messages, the protocol and its soju extensions
                     (client.*, tested without a network) and the
                     connection thread (conn.*, TLS with mbedtls)
-  gemini/           URL handling, gemtext parsing, TLS client and identities (mbedtls)
+  gemini/           URL handling, gemtext parsing, Gempub books, TLS client and identities (mbedtls)
   textinput.h       single-line multi-tap field (address bar, prompts)
 tests/              host-only unit tests
 romfs/              bundled fonts: DejaVu Sans Mono, plus JetBrains Mono,

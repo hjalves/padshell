@@ -85,6 +85,24 @@ void Shell::switchTo(int index) {
     apps_[current_]->onEnter();
 }
 
+bool Shell::openFile(const std::string& name, const std::string& data, std::string& error) {
+    for (int i = 0; i < (int)apps_.size(); ++i) {
+        if (i == current_) continue;
+        error.clear();
+        if (!apps_[i]->openFile(name, data, error)) continue;
+        if (!error.empty()) return false;
+        openedFrom_ = current_;
+        switchTo(i);
+        return true;
+    }
+    error = "no app opens " + name;
+    return false;
+}
+
+void Shell::returnFromFile() {
+    if (openedFrom_ >= 0) switchTo(openedFrom_);
+}
+
 std::vector<int> Shell::launcherApps() const {
     std::vector<int> out;
     for (int i = 0; i < (int)apps_.size(); ++i)

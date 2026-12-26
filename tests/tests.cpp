@@ -24,6 +24,7 @@
 #include "../src/fall.h"
 #include "../src/fsutil.h"
 #include "../src/games.h"
+#include "../src/gemini/gempub.h"
 #include "../src/gemini/gemtext.h"
 #include "../src/gemini/identity.h"
 #include "../src/gemini/url.h"
@@ -1717,6 +1718,105 @@ static void testIrcClient() {
     CHECK(bouncer.networks().size() == 1 && bouncer.networks()[0].id == "2");
 }
 
+// A ZIP archive of the files given; `deflated` packs them.
+static std::string makeZip(const std::vector<std::pair<std::string, std::string>>& files, bool deflated) {
+    std::string out, dir;
+    auto le = [](std::string& s, uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i) s += (char)(v >> (8 * i));
+    };
+    for (const auto& [name, data] : files) {
+        std::string packed = data;
+        if (deflated) {
+            packed.assign(compressBound(data.size()) + 16, '\0');
+            z_stream z{};
+            deflateInit2(&z, 9, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY);
+            z.next_in = (Bytef*)data.data();
+            z.avail_in = (uInt)data.size();
+            z.next_out = (Bytef*)packed.data();
+            z.avail_out = (uInt)packed.size();
+            deflate(&z, Z_FINISH);
+            packed.resize(z.total_out);
+            deflateEnd(&z);
+        }
+        std::string common;  // the fields both headers share
+        le(common, 20, 2), le(common, 0, 2), le(common, deflated ? 8 : 0, 2), le(common, 0, 4);
+        le(common, (uint32_t)crc32(0, (const Bytef*)data.data(), (uInt)data.size()), 4);
+        le(common, (uint32_t)packed.size(), 4), le(common, (uint32_t)data.size(), 4);
+        le(common, (uint32_t)name.size(), 2), le(common, 0, 2);
+        le(dir, 0x02014b50, 4), le(dir, 20, 2);
+        dir += common;
+        le(dir, 0, 2), le(dir, 0, 2), le(dir, 0, 2), le(dir, 0, 4), le(dir, (uint32_t)out.size(), 4);
+        dir += name;
+        le(out, 0x04034b50, 4);
+        out += common + name + packed;
+    }
+    const uint32_t at = (uint32_t)out.size();
+    out += dir;
+    le(out, 0x06054b50, 4), le(out, 0, 4), le(out, (uint32_t)files.size(), 2), le(out, (uint32_t)files.size(), 2);
+    le(out, (uint32_t)dir.size(), 4), le(out, at, 4), le(out, 0, 2);
+    return out;
+}
+
+static void testGempub() {
+    using gem::Gempub;
+    using gem::Url;
+    CHECK(Gempub::isBookName("a.gpub") && Gempub::isBookName("Star Maker.GPUB") && !Gempub::isBookName(".gpub"));
+    CHECK(!Gempub::isBookName("a.epub"));
+
+    const std::vector<std::pair<std::string, std::string>> files = {
+        {"metadata.txt", "\xEF\xBB\xBFtitle: Star Maker: a novel \r\nauthor:Olaf Stapledon\r\ngpubVersion: 1.0.0\r\n"
+                         "index: ./book/index.gmi\r\ncover: cover.jpg\r\n"},
+        {"cover.jpg", "jpg"},
+        {"book/index.gmi", "# Contents\n=> ch1.gmi One\n=> gemini://example.org/ Out\n=> https://example.org/\n"
+                           "=> ./my%20ch2.gmi Two\n=> ch1.gmi One again\n=> gone.gmi Missing\n=> index.gmi Here\n"
+                           "=> /book/images/a.png Map\n=> /ch3.gmi Three\n=> part/ Part\n"},
+        {"book/ch1.gmi", std::string(5000, 'x')},
+        {"book/my ch2.gmi", "two"},
+        {"book/ch3.gmi", ""},
+        {"book/images/a.png", "png"},
+        {"book/part/index.gmi", "part"},
+    };
+    for (bool deflated : {false, true}) {
+        std::string error, text;
+        const std::string zip = makeZip(files, deflated);
+        const auto book = Gempub::open(zip, error);
+        CHECK(book != nullptr);
+        if (!book) return;
+        CHECK(book->title() == "Star Maker: a novel" && book->meta("author") == "Olaf Stapledon");
+        CHECK(book->indexUrl() == "gpub:///book/index.gmi");
+        const std::vector<std::string> order = {"gpub:///book/ch1.gmi", "gpub:///book/my%20ch2.gmi", "gpub:///book/images/a.png",
+                                                "gpub:///book/ch3.gmi", "gpub:///book/part/index.gmi"};
+        CHECK(book->order() == order);
+        CHECK(book->fileFor(Url::parse(order[1])) == "book/my ch2.gmi");
+        CHECK(book->fileFor(Url::parse(order[0]).resolve("../cover.jpg")) == "cover.jpg");
+        CHECK(book->fileFor(Url::parse("gpub:///nope.gmi")).empty());
+        CHECK(book->fileFor(Url::parse("gemini://h/cover.jpg")).empty());
+        CHECK(book->read("book/ch1.gmi", text, error) && text == files[3].second);
+        CHECK(book->read("book/ch3.gmi", text, error) && text.empty());
+        CHECK(!book->read("nope", text, error) && !error.empty());
+        const std::string about = book->aboutPage();
+        CHECK(about.find("* Author: Olaf Stapledon\n") != std::string::npos);
+        CHECK(about.find("=> /cover.jpg Cover\n") != std::string::npos);
+        // Cut short or altered anywhere: refused or read, never a crash.
+        for (size_t n = 0; n < zip.size(); n += 7) Gempub::open(zip.substr(0, n), error);
+        for (size_t i = 0; i < zip.size(); ++i) {
+            std::string bad = zip;
+            bad[i] = (char)~bad[i];
+            if (const auto b = Gempub::open(bad, error))
+                for (const std::string& u : b->order()) b->read(b->fileFor(Url::parse(u)), text, error);
+        }
+    }
+
+    std::string error;
+    CHECK(!Gempub::open("not a zip archive, only some text", error) && !error.empty());
+    CHECK(!Gempub::open(makeZip({{"a.gmi", "hi"}}, false), error) && error.find("index") != std::string::npos);
+    // No metadata, or metadata naming an index that isn't there: the root's.
+    auto plain = Gempub::open(makeZip({{"index.gmi", "=> a.gmi\n"}, {"a.gmi", "hi"}}, true), error);
+    CHECK(plain && plain->title().empty() && plain->order().size() == 1);
+    plain = Gempub::open(makeZip({{"metadata.txt", "title: T\nindex: x/y.gmi"}, {"index.gmi", ""}}, true), error);
+    CHECK(plain && plain->indexUrl() == "gpub:///index.gmi" && plain->title() == "T");
+}
+
 int main() {
     testBuffer();
     testSsh();
@@ -1737,6 +1837,7 @@ int main() {
     testLayout();
     testUrl();
     testGemtext();
+    testGempub();
     testAnsi();
     testFileHelpers();
     testReplaceFile();
