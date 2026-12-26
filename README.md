@@ -3,7 +3,7 @@
 [![ci](https://github.com/hjalves/padshell/actions/workflows/ci.yml/badge.svg)](https://github.com/hjalves/padshell/actions/workflows/ci.yml)
 
 A Nintendo Switch homebrew "shell": a set of apps in one process, driven
-entirely by the gamepad. It has six apps and five games so far, picked
+entirely by the gamepad. It has six apps and six games so far, picked
 from the launcher (−): **files**, the SD card's files or another computer's
 over SFTP, with a text editor you type into with phone-style multi-tap on
 the face buttons and D-pad (no on-screen keyboard); **gemini**, a browser
@@ -11,7 +11,8 @@ for the [Gemini protocol](https://geminiprotocol.net/); **console**, an SSH
 terminal; **chat**, an IRC client made for the soju bouncer; **radio**,
 internet radio; **weather**, forecasts from MET Norway; and, under **games**, **tutor**,
 lessons for learning to type that way, **rain**, a typing game of falling words,
-and three small games for learning the letter layout.
+**spells**, battles fought by typing words, and three small games for
+learning the letter layout (**sprint**, **guess** and **lanes**).
 
 padshell is vibe coded: written with an AI coding assistant. Its
 development log is at <https://hjalves.github.io/padshell/>.
@@ -393,6 +394,33 @@ the buttons, and `reach=`); a change starts a new game.
   *speed* too (slow, normal, fast or very fast, as in rain), with
   a best score for each.
 
+## Spells
+
+**spells** (launcher → games) is a run of six battles where the spells are
+words. Type any English word of three letters or more and cast it with R (or
+ZR + the confirm button). The foe strikes each time its bar fills; you start
+with 40 HP, and the run ends when they're gone.
+
+- **Power** is the presses the word's letters take, plus one for each letter
+  past the third, so it depends on the letter layout in the settings.
+- **Weak spot**: words starting on one button do double damage.
+- **Ward**: words starting on another button do nothing.
+- **Blocking**: the foe shows the button of its next strike; a word starting
+  on it blocks the strike, and still does its damage.
+- **Echoes**: the same word again in a battle does half the damage, then a
+  quarter. Against the last foe they fade twice as fast.
+
+The weak spot, the ward and blocking come in one at a time with the second,
+third and fourth foes, each explained before the fight; which buttons are weak
+and warded is found out by casting. After each win you heal 10 HP and pick one of three upgrades. Each foe beaten is 100 points,
+and winning the run adds 5 for each HP left.
+
+Its menu (+) has *new game*, *speed* (how often foes strike) and *help*. The
+best score for each speed and the speed are kept in `games.ini`
+(`spellbook_best=`, `spellbook_speed=`). The words are in
+`romfs/spellbook/words.txt`, about 58,000 from SCOWL; the design is in
+[docs/spellbook.md](docs/spellbook.md).
+
 ## Gemini browser
 
 ![Gemini browser](docs/gemini.png)
@@ -702,9 +730,9 @@ src/
   apps/browser.*    the Gemini browser
   apps/tutor.*      the typing tutor
   apps/words.*      rain, the typing game (the game itself is fall.*)
-  apps/game.*       what the letter-layout games share (menu, best scores)
+  apps/game.*       what spells and the letter-layout games share (menu, best scores)
   apps/letterset.*  the letters the games play with, and its menu
-  apps/games/       the letter-layout games, one file each (helpers in games.*)
+  apps/games/       spells and the letter-layout games, one file each (helpers in games.*)
   apps/radio.*      internet radio
   apps/weather.*    weather, its view (the forecasts are fetched by weather.*)
   weather.*         MET Norway forecasts: places, parsing, the fetching thread
@@ -726,7 +754,7 @@ romfs/              bundled fonts: DejaVu Sans Mono, plus JetBrains Mono,
                     IBM Plex Mono, Fira Mono, Space Mono, Courier Prime,
                     Noto Emoji and Noto symbol subsets under the SIL OFL
                     (licences alongside); the
-                    tutor's word list (tutor/words.txt) and Spellbook's
+                    tutor's word list (tutor/words.txt) and spells'
                     (spellbook/words.txt), both from SCOWL; the Mozilla CA
                     certificates (certs/cacert.pem, from curl)
 tools/              build script, xdotool typing helper for desktop testing,
