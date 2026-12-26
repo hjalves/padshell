@@ -13,16 +13,8 @@ class Tui : public BoxBase {
 public:
     const char* name() const override { return "tui"; }
 
-    // The forecast is drawn on the panel, not on the background.
-    void weather(Gfx& g, Rect, const WeatherView& v) override {
-        const Rect r = appPanel(g, "weather", v.hints);
-        Palette p = P;
-        p.bg = panel();
-        weatherScene(g, r, v, p);
-    }
-
 protected:
-    Color panel() const { return mix(P.bg, P.surface, 0.5f); }
+    Color panel() const override { return mix(P.bg, P.surface, 0.5f); }
     Color lineC() const { return mix(P.raised, P.muted, 0.6f); }
 
     // The half-tone of ░: a 2 px dot every 4, each other row shifted.

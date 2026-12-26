@@ -100,6 +100,30 @@ inline std::vector<Pt> rounded(Rect r, float rad) {
     return pts;
 }
 
+// A rounded rectangle with a one-pixel soft edge (plain geometry isn't
+// anti-aliased, which shows on curves).
+inline void softRect(Gfx& g, Rect r, float rad, Color c) {
+    if (r.w <= 0 || r.h <= 0) return;
+    const std::vector<Pt> pts = rounded(r, rad);
+    const int n = (int)pts.size();
+    const float cx = r.x + r.w / 2.f, cy = r.y + r.h / 2.f;
+    const float ix = (r.w - 1.f) / r.w, iy = (r.h - 1.f) / r.h, ox = (r.w + 1.f) / r.w, oy = (r.h + 1.f) / r.h;
+    std::vector<SDL_Vertex> v;
+    std::vector<int> idx;
+    v.reserve(2 * n);
+    idx.reserve(9 * n);
+    for (const Pt& p : pts) {
+        v.push_back({{cx + (p.x - cx) * ix, cy + (p.y - cy) * iy}, sdl(c, c.a), {0, 0}});
+        v.push_back({{cx + (p.x - cx) * ox, cy + (p.y - cy) * oy}, sdl(c, 0), {0, 0}});
+    }
+    for (int i = 1; i + 1 < n; ++i) idx.insert(idx.end(), {0, 2 * i, 2 * (i + 1)});
+    for (int i = 0; i < n; ++i) {
+        const int a = 2 * i, b = 2 * ((i + 1) % n);
+        idx.insert(idx.end(), {a, a + 1, b, b, a + 1, b + 1});
+    }
+    g.geometry(v.data(), (int)v.size(), idx.data(), (int)idx.size());
+}
+
 // One hint of a status line: a button and what it types or does, in the
 // order the layouts list them (groups in spec order, then space, or the
 // commands then the D-pad in navigation mode).

@@ -16,3 +16,7 @@ Skin* makeWindow();
 Skin* makeRail();
 Skin* makePebble();
 Skin* makeTui();
+Skin* makePixel();
+Skin* makePaper();
+Skin* makeDeck();
+Skin* makeGlow();

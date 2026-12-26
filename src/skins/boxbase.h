@@ -4,8 +4,8 @@
 // menus are a box of their own over a dimmed screen. What everything looks
 // like is left to the skin through the hooks at the end of the class: the
 // chrome, boxes, labels, keys, tags, cells, rows, cards, fields and bars.
-// The skins built on it are window, rail, pebble and tui (block itself
-// keeps its own copy of the layout).
+// Every skin but flat, hud and block is built on it (block keeps its own
+// copy of the layout).
 #pragma once
 #include <SDL.h>
 
@@ -189,6 +189,14 @@ public:
             keyLine(g, hints, 0);
         }
         return layout().content;
+    }
+
+    void weather(Gfx& g, Rect, const WeatherView& v) override {
+        Rect r = appPanel(g, "weather", v.hints);
+        r.y -= 6, r.h += 10;  // a tight fit: a little into the box's padding
+        Palette p = P;
+        p.bg = panel();
+        weatherScene(g, r, v, p);
     }
 
     void tutor(Gfx& g, Rect, const TutorView& v) override {
@@ -406,6 +414,8 @@ protected:
     }
     // The content area inside a box.
     virtual Rect inner(Rect b) const { return {b.x + 28, b.y + 26, b.w - 56, b.h - 40}; }
+    // The colour inside the main box, for what has to match it.
+    virtual Color panel() const { return P.bg; }
     // The main box.
     virtual void mainBox(Gfx& g, Rect b) = 0;
     // Labels on the main box: the box's own at the left, details at the right.

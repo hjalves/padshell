@@ -56,8 +56,9 @@ protected:
     }
     Rect inner(Rect b) const override { return {b.x + 26, b.y + 22, b.w - 46, b.h - 34}; }
 
+    Color panel() const override { return mix(P.bg, P.surface, 0.55f); }
     void mainBox(Gfx& g, Rect b) override {
-        g.fill(b, mix(P.bg, P.surface, 0.55f));
+        g.fill(b, panel());
         g.fill({b.x, b.y, 4, b.h}, P.letters);
     }
 

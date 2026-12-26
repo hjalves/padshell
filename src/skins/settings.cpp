@@ -45,7 +45,9 @@ constexpr int kFontCount = sizeof kFonts / sizeof *kFonts;
 struct SkinEntry { const char* id; Skin* (*make)(); };
 const SkinEntry kSkins[] = {{"flat", makeFlat},     {"hud", makeHud},   {"block", makeBlock},
                            {"window", makeWindow}, {"rail", makeRail},
-                           {"pebble", makePebble}, {"tui", makeTui}};
+                           {"pebble", makePebble}, {"tui", makeTui},
+                           {"pixel", makePixel},   {"paper", makePaper}, {"deck", makeDeck},
+                           {"glow", makeGlow}};
 constexpr int kSkinCount = sizeof kSkins / sizeof *kSkins;
 
 // Current choices (defaults: flat, sunset, Space Mono) and where they are saved.
