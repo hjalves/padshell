@@ -73,6 +73,7 @@ add_executable(padshell
   src/skins/homescene.cpp
   src/skins/hud.cpp
   src/skins/page.cpp
+  src/skins/pebble.cpp
   src/skins/rail.cpp
   src/skins/settings.cpp
   src/apps/browser.cpp
@@ -96,6 +97,7 @@ add_executable(padshell
   src/skins/termscene.cpp
   src/skins/chatscene.cpp
   src/skins/launcherscene.cpp
+  src/skins/tui.cpp
   src/skins/window.cpp
   src/skins/helpscene.cpp
   src/skins/filesscene.cpp

@@ -29,7 +29,7 @@ coloured by kind, and a status line of flat button badges with their groups.
 While a character is being selected it appears at the cursor in its button's
 colour, the status line shows its cycle, and a bar counts down to the
 commit. Tags on the right show caps and the current mode. That is the
-default skin, *flat*; *hud*, *block*, *window* and *rail* (see Settings)
+default skin, *flat*; *hud*, *block*, *window*, *rail*, *pebble* and *tui* (see Settings)
 arrange the same things differently.
 
 **Focus mode** (click the left stick; again to leave) hides the top bar.
@@ -159,6 +159,14 @@ margins apply to every skin.
   in large letters, messages, and a big clock with the battery at its foot.
   Apps sit on a quiet panel beside it, the buttons are keys marked by a bar
   in their colour, and the status line runs the full width under it.
+* **pebble**: everything rounded, like a handheld console's menus. The brand,
+  app, battery and clock are pills floating over one large soft-cornered
+  panel, the selected tile has a ring around it, and the buttons are drawn as
+  they feel: round face buttons, a square-ish D-pad, wide shoulders.
+* **tui**: a text-mode program. The top line is an inverse shell prompt
+  (`padshell:~/files`) with a blinking cursor, apps sit in double-line frames
+  with their labels set into the frame, menus are dialogs on a dithered
+  shadow, the buttons are in brackets, and bars fill cell by cell over dots.
 
 ![Themes](docs/styles.png)
 
@@ -204,8 +212,8 @@ Conventions shared by every theme (`src/skins/family.h`):
   for caps.
 
 Each skin is a file in `src/skins/` (`flat.cpp`, `hud.cpp`, `block.cpp`,
-`window.cpp`, `rail.cpp`) listed in `kSkins` in `settings.cpp`. Window and
-rail share their layout in `boxbase.h` (chrome, a main box with labels, a
+`window.cpp`, `rail.cpp`, `pebble.cpp`, `tui.cpp`) listed in `kSkins` in
+`settings.cpp`. Window, rail, pebble and tui share their layout in `boxbase.h` (chrome, a main box with labels, a
 status line of keys, menus as boxes) and each draws its own chrome, boxes,
 labels, keys, tags, cells, rows, cards, fields and bars. A theme is a `Palette` in
 `themes::` (`family.h`) listed in `kThemes` there, and a font is a
@@ -746,7 +754,7 @@ src/
   image.*           image size sniffing, decoding (SDL_image) and downscaling
   shell.*           app launcher and app switching (drawing is done by skins)
   skin.*            skin interface, registry and shared helpers
-  skins/            the skins (flat, hud, block, window, rail), their themes
+  skins/            the skins (flat, hud, block, window, rail, pebble, tui), their themes
                     (family.h), settings, backgrounds and page view
   app.h             interface every app implements
   apps/browser.*    the Gemini browser

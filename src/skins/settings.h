@@ -14,3 +14,5 @@ Skin* makeHud();
 Skin* makeBlock();
 Skin* makeWindow();
 Skin* makeRail();
+Skin* makePebble();
+Skin* makeTui();

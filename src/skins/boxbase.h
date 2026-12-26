@@ -4,7 +4,7 @@
 // menus are a box of their own over a dimmed screen. What everything looks
 // like is left to the skin through the hooks at the end of the class: the
 // chrome, boxes, labels, keys, tags, cells, rows, cards, fields and bars.
-// The skins built on it are window and rail (block itself
+// The skins built on it are window, rail, pebble and tui (block itself
 // keeps its own copy of the layout).
 #pragma once
 #include <SDL.h>
