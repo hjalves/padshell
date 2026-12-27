@@ -411,9 +411,9 @@ void selectFont(int i);
 // The launcher's layout: "tiles", "carousel", "dock" or "list".
 std::string launcherName();
 void cycleLauncher(int step);
-// Moving background behind any theme: "none", "starfield", "asteroids",
-// "galaxy", "constellations", "fireflies", "meteors", "snow", "grid",
-// "city" or "waves".
+// Moving background behind any theme: "none", "starfield", "warp",
+// "asteroids", "galaxy", "planet", "constellations", "fireflies", "meteors",
+// "snow", "grid", "city", "ridges", "waves" or "circuit".
 std::string backgroundName();
 void cycleBackground(int step);
 // Button layout (see PadLayoutChoice in pad.h): auto, xbox or nintendo.

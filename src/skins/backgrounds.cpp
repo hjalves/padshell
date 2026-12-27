@@ -16,15 +16,19 @@ public:
         switch (background()) {
             case Background::None: break;
             case Background::Starfield: starfield(g, p.light); break;
+            case Background::Warp: warp(g, p); break;
             case Background::Asteroids: asteroids(g, p); break;
             case Background::Galaxy: galaxy(g, p); break;
+            case Background::Planet: planet(g, p); break;
             case Background::Constellations: constellations(g, p); break;
             case Background::Fireflies: fireflies(g, p); break;
             case Background::Meteors: meteors(g, p); break;
             case Background::Snow: snow(g, p); break;
             case Background::Grid: grid(g, p); break;
             case Background::City: city(g, p); break;
+            case Background::Ridges: ridges(g, p); break;
             case Background::Waves: waves(g, p); break;
+            case Background::Circuit: circuit(g, p); break;
         }
     }
 
@@ -496,6 +500,271 @@ private:
             const float big = hash01(i, 122), s = big > 0.95f ? 1.6f : big > 0.6f ? 1.15f : 0.9f;
             const SDL_Color sc = sdl(c, (loose ? 80 : 115 + 90 * big) * (1.1f - 0.5f * r) * tw * k);
             m.quad({sx - s, sy - s}, {sx + s, sy - s}, {sx + s, sy + s}, {sx - s, sy + s}, sc, sc);
+        }
+        m.draw(g);
+    }
+
+    // Warp: the starfield at speed. Stars stretched into streaks fly out from
+    // the centre, in surges: the streaks lengthen as the ship speeds up and
+    // shrink back as it slows.
+    static void warp(Gfx& g, const Palette& p) {
+        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.7f : 1.0f;
+        const float cx = Gfx::W / 2.0f, cy = Gfx::H / 2.0f;
+        constexpr float kSpeed = 0.16f, kSurge = 0.35f;  // trips per second; rad/s
+        // The distance flown is the integral of the speed, so nothing jumps.
+        const float flown = kSpeed * (t - 0.75f / kSurge * std::cos(t * kSurge));
+        const float speed = 1 + 0.75f * std::sin(t * kSurge);  // 0.25 .. 1.75
+        Mesh m;
+        for (int i = 0; i < 260; ++i) {
+            const float u = flown + hash01(i, 131);
+            const int seed = i + 260 * (int)std::floor(u);  // elsewhere on each trip
+            const float z = 1.02f - (u - std::floor(u));     // 1 far .. 0 near
+            const float dir = 6.2832f * hash01(seed, 132), off = 50 + 420 * hash01(seed, 133);
+            const float r0 = off / (z + 0.02f + 0.085f * speed), r1 = off / z;  // tail, head
+            if (r0 > 760) continue;
+            const float near = 1 - z, dx = std::cos(dir), dy = std::sin(dir);
+            const float a = std::min(1.0f, near * 5) * (35 + 130 * near) * k;
+            const float tint = hash01(seed, 134);
+            const Color c = mix(p.text, tint > 0.8f ? p.letters : tint > 0.35f ? p.btn[2] : p.symbols, 0.55f);
+            m.line(cx + dx * r0, cy + dy * r0, cx + dx * r1, cy + dy * r1, 1.0f + 1.4f * near, sdl(c, 0), sdl(c, a));
+        }
+        m.draw(g);
+    }
+
+    // Planet: a huge globe turning slowly below, its top half filling the
+    // bottom of the screen, drawn in points: land bright, sea faint. The sun
+    // is off to the left; on the night side the land goes dark and its cities
+    // light up. A thin glow of air follows the edge.
+    static void planet(Gfx& g, const Palette& p) {
+        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.75f : 1.0f;
+        constexpr float R = 820, kTilt = 0.35f;
+        const float cx = Gfx::W * 0.54f, cy = Gfx::H * 0.46f + R;
+        stars(g, p, Gfx::H, false);
+
+        // The points, evenly spread over the sphere, worked out once.
+        struct Dot { float x, y, z; bool land; float city; };
+        static const std::vector<Dot> dots = [] {
+            constexpr int kN = 22000;
+            std::vector<Dot> d(kN);
+            for (int i = 0; i < kN; ++i) {
+                const float y = 1 - 2 * (i + 0.5f) / kN, r = std::sqrt(1 - y * y);
+                const float a = std::fmod(i * 2.39996323, 6.283185307179586);
+                const float x = std::cos(a) * r, z = std::sin(a) * r;
+                // Continents: noise over three slices of the sphere.
+                auto n = [&](float f, float o) {
+                    return (valueNoise(x * f + o, y * f + o) + valueNoise(y * f + o * 2, z * f + o) +
+                            valueNoise(z * f + o * 3, x * f + o)) / 3;
+                };
+                const float h = 0.7f * n(3.1f, 20) + 0.3f * n(8.3f, 50);
+                d[i] = {x, y, z, h > 0.525f, hash01(i, 141)};
+            }
+            return d;
+        }();
+
+        // Air: a ring of light just outside the edge, over a dark globe.
+        const Color air = p.btn[2], land = mix(p.symbols, p.btn[2], 0.25f), sea = p.btn[2], lamp = p.caps;
+        const float lx = -0.98f, ly = -0.15f, lz = -0.05f;  // towards the sun (screen axes, z to the viewer)
+        Mesh m;
+        constexpr int kSeg = 96;
+        const SDL_Color body = sdl(p.bg, 255);
+        auto angle = [](int s) { return -1.5708f + (s / (float)kSeg - 0.5f) * 2.0f; };
+        for (int s = 0; s < kSeg; ++s) {
+            const float a = angle(s), b = angle(s + 1);
+            const SDL_FPoint u{cx + std::cos(a) * R, cy + std::sin(a) * R}, v{cx + std::cos(b) * R, cy + std::sin(b) * R};
+            m.quad(u, v, {v.x, Gfx::H + 40.0f}, {u.x, Gfx::H + 40.0f}, body, body);
+        }
+        SDL_FPoint q0{}, a0{}, b0{};
+        float lit0 = 0;
+        for (int s = 0; s <= kSeg; ++s) {
+            const float a = angle(s), c = std::cos(a), sn = std::sin(a);
+            const SDL_FPoint q{cx + c * R, cy + sn * R}, o{cx + c * (R + 26), cy + sn * (R + 26)}, in{cx + c * (R - 40), cy + sn * (R - 40)};
+            const float lit = 0.15f + 0.85f * std::clamp(0.35f + c * lx + sn * ly, 0.0f, 1.0f);
+            if (s) {
+                const float glow = (lit + lit0) / 2 * k;
+                m.quad(a0, o, q, q0, sdl(air, 0), sdl(air, 70 * glow));
+                m.quad(b0, in, q, q0, sdl(air, 0), sdl(air, 55 * glow));
+                m.line(q0.x, q0.y, q.x, q.y, 1.4f, sdl(air, 170 * lit0 * k), sdl(air, 170 * lit * k));
+            }
+            q0 = q, a0 = o, b0 = in, lit0 = lit;
+        }
+
+        const float turn = t * 0.022f, ct = std::cos(turn), st = std::sin(turn), ci = std::cos(kTilt), si = std::sin(kTilt);
+        for (size_t i = 0; i < dots.size(); ++i) {
+            const Dot& d = dots[i];
+            // Turn about its axis, then lean the axis over sideways and
+            // towards the viewer, which brings the middle latitudes into view.
+            const float x1 = d.x * ct + d.z * st, z1 = d.z * ct - d.x * st;
+            const float x2 = x1 * ci - d.y * si, y2 = d.y * ci + x1 * si;
+            const float y = y2 * 0.6f - z1 * 0.8f, z = z1 * 0.6f + y2 * 0.8f;
+            if (z < 0.02f) continue;
+            const float sx = cx + x2 * R, sy = cy + y * R;
+            if (sy > Gfx::H + 4 || sx < -4 || sx > Gfx::W + 4) continue;
+            const float day = std::clamp((x2 * lx + y * ly + z * lz) * 2.2f + 0.1f, 0.0f, 1.0f);
+            const float edge = std::min(1.0f, z * 4);
+            float a, s = 0.9f;
+            Color c;
+            if (d.land) {
+                c = land, a = 26 + 120 * day, s = 1.35f;
+                if (day < 0.3f && d.city > 0.72f) {
+                    const float on = 1 - day / 0.3f;
+                    c = mix(land, lamp, on), a += 130 * on * (0.5f + 0.5f * hash01((int)i, 142));
+                }
+            } else {
+                c = sea, a = 14 + 42 * day;
+            }
+            const SDL_Color sc = sdl(c, a * edge * k);
+            m.quad({sx - s, sy - s}, {sx + s, sy - s}, {sx + s, sy + s}, {sx - s, sy + s}, sc, sc);
+        }
+        m.draw(g);
+    }
+
+    // Ridges: mountain ranges one behind the other, sliding past sideways,
+    // the near ones faster, with a big striped sun setting behind them.
+    // Drawn far to near, each filled so it hides what is behind it.
+    static void ridges(Gfx& g, const Palette& p) {
+        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.6f : 1.0f;
+        const float W = Gfx::W, H = Gfx::H;
+        stars(g, p, H * 0.6f, false);
+        const Color sun = p.letters, sunTop = p.caps, wire = p.btn[2];
+        const float sx = W * 0.68f, sy = H * 0.47f, R = 150;
+        g.radial(sx, sy, R * 2.3f, withAlpha(sun, (uint8_t)(38 * k)), withAlpha(sun, 0));
+        Mesh m;
+        // The sun, in bands that thin out and part towards the bottom.
+        constexpr int kBands = 60;
+        for (int b = 0; b < kBands; ++b) {
+            const float v0 = b / (float)kBands, v1 = (b + 1) / (float)kBands;
+            if (v0 > 0.45f && std::fmod((v0 - 0.45f) * 11, 1.0f) < 0.15f + 0.6f * (v0 - 0.45f)) continue;
+            const float y0 = -R + 2 * R * v0, y1 = -R + 2 * R * v1;
+            const float w0 = std::sqrt(std::max(0.0f, R * R - y0 * y0)), w1 = std::sqrt(std::max(0.0f, R * R - y1 * y1));
+            m.quad({sx - w0, sy + y0}, {sx + w0, sy + y0}, {sx + w1, sy + y1}, {sx - w1, sy + y1},
+                   sdl(mix(sunTop, sun, v0), 72 * k), sdl(mix(sunTop, sun, v1), 72 * k));
+        }
+
+        constexpr int kRanges = 6;
+        constexpr float kStep = 8;
+        for (int r = 0; r < kRanges; ++r) {
+            const float d = r / (float)(kRanges - 1);  // 0 far .. 1 near
+            const float base = H * (0.60f + 0.36f * d), tall = 130 + 60 * d, wide = 150 + 190 * d;
+            const float scroll = t * (3 + 26 * d * d);
+            auto crest = [&](float x) {
+                const float u = x / wide, o = 40.0f * r;
+                // Peaks with sharp tops: folded noise, with smaller ones on it.
+                const float a = 1 - std::abs(2 * valueNoise(u, o) - 1), b = 1 - std::abs(2 * valueNoise(u * 2.7f, o + 9) - 1);
+                return base - tall * (0.65f * a * a + 0.25f * b + 0.10f * valueNoise(u * 9, o + 17));
+            };
+            const SDL_Color top = sdl(mix(p.bg, wire, 0.10f + 0.05f * (1 - d)), 255), body = sdl(p.bg, 255);
+            const SDL_Color line = sdl(mix(sun, wire, 0.35f + 0.65f * d), (60 + 95 * d) * k);
+            // Sample at fixed places on the range, so its peaks don't
+            // shimmer as it slides.
+            // Filled down to where the next range is sure to cover.
+            const float foot = r + 1 < kRanges ? base + H * 0.36f / (kRanges - 1) + 1 : H;
+            const float first = std::floor(scroll / kStep) * kStep;
+            float x0 = first - scroll, y0 = crest(first);
+            for (int i = 1; x0 < W; ++i) {
+                const float x1 = first + i * kStep - scroll, y1 = crest(first + i * kStep);
+                m.quad({x0, y0}, {x1, y1}, {x1, y1 + 90}, {x0, y0 + 90}, top, body);
+                if (std::min(y0, y1) + 90 < foot)
+                    m.quad({x0, y0 + 90}, {x1, y1 + 90}, {x1, std::max(foot, y1 + 90)}, {x0, std::max(foot, y0 + 90)}, body, body);
+                m.line(x0, y0, x1, y1, 1.6f, line, line);
+                x0 = x1, y0 = y1;
+            }
+        }
+        m.draw(g);
+    }
+
+    // Circuit: a circuit board's traces, running straight and turning at 45
+    // degrees without ever crossing, with pulses of light travelling along
+    // them from pad to pad; a pad lights up as a pulse reaches it.
+    static void circuit(Gfx& g, const Palette& p) {
+        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.65f : 1.0f;
+        constexpr int kCell = 32, kCols = Gfx::W / kCell + 2, kRows = Gfx::H / kCell + 2;
+        using Trace = std::vector<SDL_FPoint>;
+        // Routed once, on a lattice: each trace wanders from a free point,
+        // mostly straight on, until it is long enough or boxed in.
+        static const std::vector<Trace> traces = [] {
+            static constexpr int kDir[8][2] = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
+            std::vector<char> used(kCols * kRows), diagonal(kCols * kRows);
+            std::vector<Trace> out;
+            int roll = 0;
+            auto rnd = [&roll] { return hash01(++roll, 151); };
+            for (int tries = 0; tries < 900; ++tries) {
+                int x = (int)(rnd() * kCols), y = (int)(rnd() * kRows), dir = (int)(rnd() * 4) * 2;
+                if (used[y * kCols + x]) continue;
+                const int want = 6 + (int)(rnd() * 20);
+                std::vector<int> path{y * kCols + x};
+                used[path[0]] = 1;
+                while ((int)path.size() < want) {
+                    const int turn = rnd() < 0.5f ? 1 : 7, keep = rnd() < 0.8f;
+                    bool moved = false;
+                    for (int option : {keep ? 0 : turn, keep ? turn : 0, 8 - turn}) {
+                        const int nd = (dir + option) % 8, nx = x + kDir[nd][0], ny = y + kDir[nd][1];
+                        if (nx < 0 || ny < 0 || nx >= kCols || ny >= kRows || used[ny * kCols + nx]) continue;
+                        // Two diagonals through the same cell would cross.
+                        const int cell = std::min(y, ny) * kCols + std::min(x, nx);
+                        if (nd % 2) {
+                            if (diagonal[cell]) continue;
+                            diagonal[cell] = 1;
+                        }
+                        x = nx, y = ny, dir = nd, moved = true;
+                        used[y * kCols + x] = 1;
+                        path.push_back(y * kCols + x);
+                        break;
+                    }
+                    if (!moved) break;
+                }
+                if (path.size() < 4) continue;  // its points stay free of others: a gap
+                Trace tr;
+                for (int c : path) tr.push_back({(c % kCols) * (float)kCell - 8, (c / kCols) * (float)kCell - 8});
+                out.push_back(std::move(tr));
+            }
+            return out;
+        }();
+
+        const Color wire = p.btn[2];
+        const Color light[3] = {p.symbols, p.letters, p.caps};
+        Mesh m;
+        for (size_t i = 0; i < traces.size(); ++i) {
+            const Trace& tr = traces[i];
+            const int n = (int)tr.size() - 1;
+            const SDL_Color wc = sdl(wire, 42 * k);
+            for (int s = 0; s < n; ++s) m.line(tr[s].x, tr[s].y, tr[s + 1].x, tr[s + 1].y, 1.6f, wc, wc);
+
+            // A pulse every few seconds: `head` is how far along it is, in
+            // steps; its tail is still arriving for a while after it lands.
+            constexpr float kPace = 7, kTail = 4.5f;  // steps/s, steps
+            const float period = 5 + 7 * hash01((int)i, 152);
+            const float tt = t + period * hash01((int)i, 153);
+            const int trip = (int)(tt / period);
+            const float head = (tt - trip * period) * kPace;
+            const bool back = hash01((int)i * 31 + trip, 154) > 0.5f;
+            const Color c = light[(int)(hash01((int)i, 155) * 3)];
+            auto at = [&](float s) -> SDL_FPoint {
+                s = std::clamp(back ? n - s : s, 0.0f, (float)n);
+                const int e = std::min((int)s, n - 1);
+                const float f = s - e;
+                return {tr[e].x + (tr[e + 1].x - tr[e].x) * f, tr[e].y + (tr[e + 1].y - tr[e].y) * f};
+            };
+            auto glow = [&](float s) { return 200 * std::clamp(1 - (head - s) / kTail, 0.0f, 1.0f) * k; };
+            // Split at the corners, so the tail follows the bends.
+            for (float s = std::max(0.0f, head - kTail); s < std::min(head, (float)n);) {
+                const float e = std::min({std::floor(s) + 1, head, (float)n});
+                const SDL_FPoint a = at(s), b = at(e);
+                m.line(a.x, a.y, b.x, b.y, 2.2f, sdl(c, glow(s)), sdl(c, glow(e)));
+                s = e;
+            }
+            const SDL_FPoint h = at(head);
+            if (head < n) g.radial(h.x, h.y, 12, withAlpha(c, (uint8_t)(90 * k)), withAlpha(c, 0));
+
+            for (int e = 0; e < 2; ++e) {
+                const SDL_FPoint q = e ? tr[n] : tr[0];
+                const float since = head - ((e == 1) != back ? n : 0);  // steps since a pulse left or landed here
+                const float on = since < 0 ? 0.0f : std::max(0.0f, 1 - since / 7);
+                g.fillCircle(q.x, q.y, 4.5f, mix(p.bg, wire, 0.28f * k));
+                if (on > 0) {
+                    g.radial(q.x, q.y, 18, withAlpha(c, (uint8_t)(110 * on * k)), withAlpha(c, 0));
+                    g.fillCircle(q.x, q.y, 4.5f, withAlpha(c, (uint8_t)(200 * on * k)));
+                }
+            }
         }
         m.draw(g);
     }
