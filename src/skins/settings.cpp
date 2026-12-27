@@ -52,7 +52,7 @@ constexpr int kSkinCount = sizeof kSkins / sizeof *kSkins;
 // Current choices (defaults: flat, sunset, Space Mono) and where they are saved.
 int g_skin = 0, g_theme = 0, g_font = 0;
 constexpr const char* kBackgroundIds[] = {"none", "starfield", "asteroids", "galaxy", "constellations", "fireflies", "meteors",
-                                          "snow", "tunnel", "aurora", "orbits", "grid", "city", "waves"};
+                                          "snow", "grid", "city", "waves"};
 constexpr int kBackgroundCount = sizeof kBackgroundIds / sizeof *kBackgroundIds;
 static_assert(kBackgroundCount == (int)Background::Waves + 1, "one id per Background");
 Background g_background = Background::None;

@@ -22,9 +22,6 @@ public:
             case Background::Fireflies: fireflies(g, p); break;
             case Background::Meteors: meteors(g, p); break;
             case Background::Snow: snow(g, p); break;
-            case Background::Tunnel: tunnel(g, p); break;
-            case Background::Aurora: aurora(g, p); break;
-            case Background::Orbits: orbits(g, p); break;
             case Background::Grid: grid(g, p); break;
             case Background::City: city(g, p); break;
             case Background::Waves: waves(g, p); break;
@@ -45,46 +42,6 @@ private:
             g.fill({(int)sx, (int)sy, size, size}, withAlpha(c, (uint8_t)std::clamp(a, 0.0f, 255.0f)));
         }
     }
-
-    // Northern lights: three bands of curtains across the upper half,
-    // rippling sideways, with vertical rays sliding along them and colours
-    // drifting between the theme's symbol, accent, blue and violet; stars
-    // behind. Each band is a strip of quads bright at the curtain's lower
-    // edge, fading upwards, with a short soft fade below.
-    static void aurora(Gfx& g, const Palette& p) {
-        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.55f : 1.0f;
-        stars(g, p, Gfx::H * 0.75f, false);
-        const Color from[3] = {p.symbols, p.btn[2], p.letters}, to[3] = {p.letters, p.symbols, p.btn[5]};
-        std::vector<SDL_Vertex> v;
-        std::vector<int> idx;
-        for (int b = 0; b < 3; ++b) {
-            v.clear();
-            idx.clear();
-            const float base = 170 + b * 75;
-            constexpr float kStep = 8;
-            for (float x = -kStep; x <= Gfx::W + kStep; x += kStep) {
-                const float yb = base + 55 * std::sin(x * 0.0035f + t * 0.22f + b * 2.1f) +
-                                 22 * std::sin(x * 0.009f - t * 0.35f + b);
-                const float h = 120 + 70 * std::sin(x * 0.006f + t * 0.17f + b * 3.0f);
-                const float s1 = std::sin(x * 0.045f + t * 0.9f + b * 5.0f), s2 = std::sin(x * 0.013f - t * 0.4f + b);
-                const float ray = 0.35f + 0.65f * std::max(0.0f, s1 * s2 + 0.3f);
-                const float edge = std::clamp(std::min(x, Gfx::W - x) / 200.0f, 0.0f, 1.0f);  // fade at the sides
-                const float wave = 0.6f + 0.4f * std::sin(x * 0.002f - t * 0.12f + b * 1.3f);  // brighter patches
-                const Color c = mix(from[b], to[b], 0.5f + 0.5f * std::sin(x * 0.002f + t * 0.07f + b));
-                const uint8_t a = (uint8_t)std::clamp(115 * ray * edge * wave * k, 0.0f, 255.0f);
-                const SDL_Color lit{c.r, c.g, c.b, a}, clear{c.r, c.g, c.b, 0};
-                const int n = (int)v.size();
-                v.push_back({{x, yb - h}, clear, {0, 0}});  // top of the curtain
-                v.push_back({{x, yb}, lit, {0, 0}});        // its bright lower edge
-                v.push_back({{x, yb + 14}, clear, {0, 0}});  // soft fade below
-                if (n >= 3)
-                    for (int q : {-3, -2, 1, -3, 1, 0, -2, -1, 2, -2, 2, 1}) idx.push_back(n + q);
-            }
-            g.geometry(v.data(), (int)v.size(), idx.data(), (int)idx.size());
-        }
-    }
-
-    // Lines as thin quads collected into one geometry call.
 
     // Stars drifting slowly around their places, joined by faint lines while
     // they are close, so constellations form, stretch and break apart.
@@ -138,58 +95,6 @@ private:
         }
     }
 
-    // Orbits: a small planetary system seen at a slant, off to the right,
-    // over twinkling stars: faint tilted orbit rings around a glowing star,
-    // and a planet on each, the outer ones slower. Planets on the far side of
-    // their ring are dimmer and smaller, so the system reads as 3D.
-    static void orbits(Gfx& g, const Palette& p) {
-        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.6f : 1.0f;
-        const float cx = Gfx::W * 0.68f, cy = Gfx::H * 0.56f;
-        constexpr float kTilt = -0.22f, kFlat = 0.38f;  // ring rotation (rad) and height/width
-        const float ct = std::cos(kTilt), st = std::sin(kTilt);
-        auto at = [&](float a, float r) -> SDL_FPoint {  // angle a on a ring of radius r
-            const float x = std::cos(a) * r * 1.3f, y = std::sin(a) * r * kFlat;
-            return {cx + x * ct - y * st, cy + x * st + y * ct};
-        };
-        stars(g, p, Gfx::H, false);
-
-        const Color sun = mix(p.caps, p.text, 0.3f);
-        g.radial(cx, cy, 90, withAlpha(sun, (uint8_t)(50 * k)), withAlpha(sun, 0));
-        g.fillCircle(cx, cy, 9, withAlpha(sun, (uint8_t)(190 * k)));
-
-        constexpr int kRings = 7, kSeg = 120;
-        const Color ring = mix(p.muted, p.btn[2], 0.4f);
-        Mesh m;
-        for (int i = 0; i < kRings; ++i) {
-            const float r = 70 + i * 62 + 14 * hash01(i, 81);
-            for (int s = 0; s < kSeg; ++s) {
-                const float a0 = s * 6.2832f / kSeg, a1 = (s + 1) * 6.2832f / kSeg;
-                // Brighter on the near (lower) half of the ring.
-                const float near0 = 0.5f + 0.5f * std::sin(a0), near1 = 0.5f + 0.5f * std::sin(a1);
-                const SDL_FPoint p0 = at(a0, r), p1 = at(a1, r);
-                m.line(p0.x, p0.y, p1.x, p1.y, 1.0f, sdl(ring, (18 + 30 * near0) * k), sdl(ring, (18 + 30 * near1) * k));
-            }
-        }
-        m.draw(g);
-
-        for (int i = 0; i < kRings; ++i) {
-            const float r = 70 + i * 62 + 14 * hash01(i, 81);
-            const float speed = 0.9f * std::pow(70 / r, 1.5f);  // rad/s, Kepler-ish
-            const float a = 6.2832f * hash01(i, 82) + t * speed;
-            const float near = 0.5f + 0.5f * std::sin(a);
-            const SDL_FPoint q = at(a, r);
-            const float size = (2.5f + 4.5f * hash01(i, 83)) * (0.75f + 0.35f * near);
-            const Color c = p.btn[(i * 3 + 1) % 8];
-            g.radial(q.x, q.y, size * 3.5f, withAlpha(c, (uint8_t)((25 + 35 * near) * k)), withAlpha(c, 0));
-            g.fillCircle(q.x, q.y, size, withAlpha(c, (uint8_t)((110 + 110 * near) * k)));
-            if (hash01(i, 84) > 0.55f) {  // a moon
-                const float ma = a * 4 + t * 1.3f;
-                g.fillCircle(q.x + std::cos(ma) * (size + 9), q.y + std::sin(ma) * (size + 9) * 0.6f, 1.6f,
-                             withAlpha(p.light ? p.muted : p.text, (uint8_t)((80 + 90 * near) * k)));
-            }
-        }
-    }
-
     // Snow: flakes in three depths falling and swaying, the near ones bigger,
     // faster and brighter; each wraps from the bottom back to the top.
     static void snow(Gfx& g, const Palette& p) {
@@ -235,50 +140,6 @@ private:
             const Color c = mix(p.text, i % 2 ? p.btn[2] : p.caps, 0.35f);
             m.line(tx, ty, hx, hy, 2.0f, sdl(c, 0), sdl(c, 230 * fade));
             g.radial(hx, hy, 14, withAlpha(c, (uint8_t)(110 * fade)), withAlpha(c, 0));
-        }
-        m.draw(g);
-    }
-
-    // Tunnel: wireframe rings flying towards you down a tunnel that bends
-    // slowly, joined by lines along its length; far rings fade into the dark
-    // and the colour shifts from the theme's blue to its symbol colour.
-    static void tunnel(Gfx& g, const Palette& p) {
-        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.6f : 1.0f;
-        const float W = Gfx::W, H = Gfx::H;
-        constexpr int kRings = 18, kSides = 24;
-        constexpr float kGap = 1.0f, kNear = 0.6f, kSpeed = 1.4f;  // depth units
-        const float shift = std::fmod(t * kSpeed, kGap);
-        const float spin = t * 0.08f;
-        // The tunnel's centre line at depth z: bends that travel towards you.
-        auto centre = [&](float z) -> SDL_FPoint {
-            const float w = z + t * kSpeed;
-            return {W / 2 + 160 * std::sin(w * 0.18f + t * 0.1f) * (z / 18), H / 2 + 90 * std::cos(w * 0.13f) * (z / 18)};
-        };
-        SDL_FPoint pt[kRings][kSides];
-        float alpha[kRings];
-        for (int r = 0; r < kRings; ++r) {
-            const float z = kNear + r * kGap - shift + kGap;  // far rings have big r
-            const SDL_FPoint c = centre(z);
-            const float rad = 520 / z;
-            for (int s = 0; s < kSides; ++s) {
-                const float a = spin + s * 6.2832f / kSides;
-                pt[r][s] = {c.x + rad * std::cos(a) * 1.25f, c.y + rad * std::sin(a)};
-            }
-            const float d = 1 - (z - kNear) / (kRings * kGap);  // 1 near .. 0 far
-            const float in = std::min(1.0f, (z - kNear) / kGap);  // fade the nearest ring out as it passes
-            alpha[r] = (10 + 120 * d * d) * in * k;
-        }
-        Mesh m;
-        for (int r = kRings - 1; r >= 0; --r) {
-            const float d = alpha[r] / (130 * k);
-            const Color c = mix(p.btn[2], p.symbols, std::clamp(d, 0.0f, 1.0f));
-            const SDL_Color lc = sdl(c, alpha[r]);
-            for (int s = 0; s < kSides; ++s) {
-                const SDL_FPoint a = pt[r][s], b = pt[r][(s + 1) % kSides];
-                m.line(a.x, a.y, b.x, b.y, 1.0f + d, lc, lc);
-                if (r + 1 < kRings && s % 2 == 0)
-                    m.line(pt[r + 1][s].x, pt[r + 1][s].y, a.x, a.y, 1.0f, sdl(c, alpha[r + 1] * 0.7f), sdl(c, alpha[r] * 0.7f));
-            }
         }
         m.draw(g);
     }

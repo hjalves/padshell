@@ -113,8 +113,8 @@ colours. *standard* is libvterm's own palette, as in a classic xterm. Colours
 a program gives as RGB are shown as given.
 
 The backgrounds (*none*, *starfield*, *asteroids*, *galaxy*,
-*constellations*, *fireflies*, *meteors*, *snow*, *tunnel*, *aurora*,
-*orbits*, *grid*, *city* and *waves*) work with any theme, drawn in its colours, and stay dim behind the
+*constellations*, *fireflies*, *meteors*, *snow*, *grid*, *city* and
+*waves*) work with any theme, drawn in its colours, and stay dim behind the
 text. The **starfield** draws stars drifting slowly towards you (on the light
 *day* theme they are dark specks). **Asteroids** are wireframe rocks
 tumbling slowly towards you and past. **Galaxy** is a spiral galaxy seen at a
@@ -124,13 +124,7 @@ two come close, so figures form and come apart. **Fireflies** are warm
 points of light that wander on looping paths and glow and fade on their
 own rhythms. **Meteors** are still twinkling stars with a shooting star
 streaking across every few seconds. **Snow** falls in three depths, nearer
-flakes bigger and faster, swaying as they go. **Tunnel** flies you
-down a slowly bending wireframe tunnel, its far end fading into the dark. **Aurora**
-is northern lights across the upper half: three bands of curtains rippling
-sideways with rays sliding along them, over still twinkling stars.
-**Orbits** is a small planetary system seen at a slant: faint orbit rings
-around a glowing star, planets in the theme's colours circling it (the
-outer ones slower), dimmer on the far side of their rings.
+flakes bigger and faster, swaying as they go.
 The **grid** is a retro wireframe landscape: a
 flat grid road through a valley of random wireframe mountains, scrolling
 towards you, with mountains rising out of the horizon as they come. Near
