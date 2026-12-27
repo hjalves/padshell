@@ -112,11 +112,13 @@ darker set for the light *day* theme, and shows bold text in the bright
 colours. *standard* is libvterm's own palette, as in a classic xterm. Colours
 a program gives as RGB are shown as given.
 
-The backgrounds (*none*, *starfield*, *constellations*,
-*fireflies*, *meteors*, *snow*, *tunnel*, *aurora*, *orbits* and
-*grid*) work with any theme, drawn in its colours, and stay dim behind the
+The backgrounds (*none*, *starfield*, *asteroids*, *galaxy*,
+*constellations*, *fireflies*, *meteors*, *snow*, *tunnel*, *aurora*,
+*orbits*, *grid*, *city* and *waves*) work with any theme, drawn in its colours, and stay dim behind the
 text. The **starfield** draws stars drifting slowly towards you (on the light
-*day* theme they are dark specks).
+*day* theme they are dark specks). **Asteroids** are wireframe rocks
+tumbling slowly towards you and past. **Galaxy** is a spiral galaxy seen at a
+slant, turning very slowly around its glowing core.
 **Constellations** links slowly wandering stars with faint lines whenever
 two come close, so figures form and come apart. **Fireflies** are warm
 points of light that wander on looping paths and glow and fade on their
@@ -134,7 +136,9 @@ flat grid road through a valley of random wireframe mountains, scrolling
 towards you, with mountains rising out of the horizon as they come. Near
 peaks hide the ones behind them, and stars twinkle in a glowing sky. The
 wires use the theme's blue (the left button colour) and the sky its accent
-colour.
+colour. The **city** drives you down an avenue between wireframe towers with
+lit windows, with traffic both ways. **Waves** is a sea of points of light
+rolling under the stars, brighter on the crests.
 
 **Skin** is the whole visual design; the theme, font, background and
 margins apply to every skin.

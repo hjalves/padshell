@@ -16,6 +16,8 @@ public:
         switch (background()) {
             case Background::None: break;
             case Background::Starfield: starfield(g, p.light); break;
+            case Background::Asteroids: asteroids(g, p); break;
+            case Background::Galaxy: galaxy(g, p); break;
             case Background::Constellations: constellations(g, p); break;
             case Background::Fireflies: fireflies(g, p); break;
             case Background::Meteors: meteors(g, p); break;
@@ -24,6 +26,8 @@ public:
             case Background::Aurora: aurora(g, p); break;
             case Background::Orbits: orbits(g, p); break;
             case Background::Grid: grid(g, p); break;
+            case Background::City: city(g, p); break;
+            case Background::Waves: waves(g, p); break;
         }
     }
 
@@ -374,6 +378,265 @@ private:
         const SDL_Color cn = wireAt(zFarRow);
         for (int c = 0; c < 2 * kCols; ++c) line(rowA[c], rowA[c + 1], 1.6f, cn, cn);
         g.geometry(v.data(), (int)v.size(), idx.data(), (int)idx.size());
+    }
+
+    // The view of the landscapes (city, waves): the camera `camera`
+    // above the ground, looking at a horizon `hy`; the ground at depth 1 is the bottom
+    // edge of the screen.
+    struct View {
+        float hy, camera = 1;
+        SDL_FPoint at(float x, float y, float z) const {
+            const float d = (Gfx::H - hy) / z;
+            return {Gfx::W / 2.0f + x * 1.6f * d, hy + (camera - y) / camera * d};
+        }
+    };
+
+    // City: driving down an avenue through a wireframe city at night, towers
+    // on both sides with some of their windows lit, tail lights ahead and
+    // headlights coming the other way. Buildings are filled with the
+    // background and drawn far to near and outside in, so near ones hide
+    // what is behind them, all in one geometry call.
+    static void city(Gfx& g, const Palette& p) {
+        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.6f : 1.0f;
+        const float W = Gfx::W, H = Gfx::H;
+        const View view{std::round(H * 0.62f)};
+        const float hy = view.hy;
+        stars(g, p, hy - 40, true);
+        const Color sky = p.letters, wire = p.btn[2], lamp = mix(p.caps, p.text, 0.25f);
+        g.gradient({0, (int)hy - 240, (int)W, 240}, withAlpha(sky, 0), withAlpha(sky, 0), withAlpha(sky, (uint8_t)(50 * k)),
+                   withAlpha(sky, (uint8_t)(50 * k)));
+
+        constexpr int kRows = 16, kLots = 5;  // blocks deep, lots each side
+        constexpr float kBlock = 1.7f, kDepth = 1.2f, kLot = 1.5f, kWidth = 1.15f, kStreet = 0.95f;
+        constexpr float kSpeed = 0.9f, kNear = 0.25f, kFar = kRows * kBlock;
+        const int row0 = (int)(t * kSpeed / kBlock);
+        const float cam = t * kSpeed - row0 * kBlock;
+        const SDL_Color fill = sdl(p.bg, 255);
+        auto near = [&](float z) { return std::clamp(1 - z / kFar, 0.0f, 1.0f); };
+        Mesh m;
+
+        // The kerbs and the dashes down the middle of the avenue.
+        auto along = [&](float x, float z0, float z1, float w, Color c, float a) {
+            z0 = std::max(z0, kNear);
+            if (z1 <= z0) return;
+            const SDL_FPoint n = view.at(x, 0, z0), f = view.at(x, 0, z1);
+            m.line(f.x, f.y, n.x, n.y, w, sdl(c, a * near(z1) * k), sdl(c, a * near(z0) * k));
+        };
+        for (float x : {-kStreet + 0.12f, kStreet - 0.12f}) along(x, kNear, kFar, 1.4f, wire, 130);
+        for (int i = 0; i < kRows * 2; ++i) {
+            const float z = i * kBlock / 2 - cam;
+            along(0, z, z + 0.35f, 1.6f, p.muted, 130);
+        }
+
+        for (int i = kRows - 1; i >= 0; --i) {
+            const float z0 = i * kBlock - cam, z1 = z0 + kDepth, zn = std::max(z0, kNear);
+            if (z1 <= kNear) continue;
+            const float fade = near(zn), a = 165 * fade * std::sqrt(fade) * k;
+            const float rise = std::clamp((kFar - kBlock - z0) / 5, 0.0f, 1.0f);  // grow out of the horizon
+            for (int lot = kLots - 1; lot >= 0; --lot)
+                for (int side : {-1, 1}) {
+                    const int seed = (row0 + i) * 16 + lot * 2 + (side > 0);
+                    const float r = hash01(seed, 91), h = rise * (0.7f + 1.0f * r + 3.0f * r * r * r + 0.25f * lot);
+                    const float in = side * (kStreet + lot * kLot), out = in + side * kWidth;
+                    const SDL_Color edge = sdl(wire, a), dim = sdl(wire, a * 0.55f);
+                    const float zs[2] = {zn, z1};
+                    SDL_FPoint lo[2], hi[2];  // the wall along the avenue: near, far
+                    for (int e = 0; e < 2; ++e) lo[e] = view.at(in, 0, zs[e]), hi[e] = view.at(in, h, zs[e]);
+                    const SDL_FPoint lf = view.at(out, 0, zn), hf = view.at(out, h, zn), hb = view.at(out, h, z1);
+                    const bool front = z0 > kNear;  // still ahead of the camera
+                    if (h < view.camera) m.quad(hi[1], hb, hf, hi[0], fill, fill);  // its roof, seen from above
+                    m.quad(lo[0], hi[0], hi[1], lo[1], fill, fill);
+                    if (front) m.quad(lo[0], hi[0], hf, lf, fill, fill);
+
+                    // Lit windows, on the walls near enough to make them out,
+                    // dimmer again close by, where they are big.
+                    const float wa = 105 * std::clamp((9 - zn) / 5, 0.0f, 1.0f) * std::clamp(zn / 3.5f, 0.25f, 1.0f) * k;
+                    if (wa > 4 && lot < 3) {
+                        constexpr float kFloor = 0.26f;
+                        for (int f = 0; (f + 1) * kFloor < h - 0.05f; ++f) {
+                            const float y0 = 0.1f + f * kFloor, y1 = y0 + 0.11f;
+                            for (int c = 0; c < 4; ++c) {
+                                const int wseed = seed * 64 + f * 8 + c;
+                                const float zw0 = z0 + 0.12f + c * 0.26f, zw1 = zw0 + 0.14f;
+                                if (hash01(wseed, 92) > 0.66f && zw0 > kNear) {
+                                    const SDL_Color wc = sdl(lamp, wa * (0.35f + 0.65f * hash01(wseed, 93)));
+                                    m.quad(view.at(in, y0, zw0), view.at(in, y1, zw0), view.at(in, y1, zw1),
+                                           view.at(in, y0, zw1), wc, wc);
+                                }
+                                const float x0 = in + side * (0.12f + c * 0.26f), x1 = x0 + side * 0.14f;
+                                if (front && hash01(wseed, 94) > 0.66f) {
+                                    const SDL_Color wc = sdl(lamp, wa * (0.35f + 0.65f * hash01(wseed, 95)));
+                                    m.quad(view.at(x0, y0, z0), view.at(x0, y1, z0), view.at(x1, y1, z0), view.at(x1, y0, z0),
+                                           wc, wc);
+                                }
+                            }
+                        }
+                    }
+
+                    auto line = [&](SDL_FPoint u, SDL_FPoint v, SDL_Color c) { m.line(u.x, u.y, v.x, v.y, 1.4f, c, c); };
+                    line(hi[1], hi[0], edge);
+                    line(lo[1], lo[0], dim);
+                    line(lo[1], hi[1], dim);
+                    if (h < view.camera) line(hi[1], hb, dim), line(hb, hf, dim);
+                    if (front) {
+                        line(lo[0], hi[0], edge);
+                        line(hi[0], hf, edge);
+                        line(lf, hf, dim);
+                        line(lo[0], lf, dim);
+                    }
+                }
+        }
+        m.draw(g);
+
+        // Traffic, on the right: ahead going our way a little faster or
+        // slower (tail lights), on the left coming towards us (headlights).
+        for (int i = 0; i < 10; ++i) {
+            const bool ours = i % 2;
+            const float v = ours ? 0.5f * (hash01(i, 96) - 0.5f) : -(1.8f + 0.8f * hash01(i, 96));
+            float z = std::fmod(hash01(i, 97) * kFar + t * v, kFar);
+            if (z < 0) z += kFar;
+            if (z < 0.5f) continue;
+            const float a = std::min(1.0f, (z - 0.5f) / 0.5f) * std::min(1.0f, (kFar - z) / 4) * k;
+            const Color c = ours ? p.btn[1] : p.light ? p.muted : mix(lamp, p.text, 0.5f);
+            for (float dx : {-0.09f, 0.09f}) {
+                const SDL_FPoint q = view.at((ours ? 0.42f : -0.42f) + dx, 0.14f, z);
+                const float r = std::max(1.2f, 7 / z);
+                g.radial(q.x, q.y, r * 3, withAlpha(c, (uint8_t)(80 * a)), withAlpha(c, 0));
+                g.radial(q.x, q.y, r, withAlpha(c, (uint8_t)(210 * a)), withAlpha(c, (uint8_t)(60 * a)));
+            }
+        }
+    }
+
+    // Waves: a sea of points of light rolling under the stars. Swells from
+    // three directions lift the points; those on the crests are brighter and
+    // shade from the theme's blue to its symbol colour.
+    static void waves(Gfx& g, const Palette& p) {
+        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.75f : 1.0f;
+        const float W = Gfx::W, H = Gfx::H;
+        const View view{std::round(H * 0.42f)};
+        const float hy = view.hy;
+        stars(g, p, hy - 20, true);
+        const Color sky = p.letters, low = p.btn[2], high = mix(p.symbols, p.text, 0.25f);
+        g.gradient({0, (int)hy - 160, (int)W, 160}, withAlpha(sky, 0), withAlpha(sky, 0), withAlpha(sky, (uint8_t)(36 * k)),
+                   withAlpha(sky, (uint8_t)(36 * k)));
+
+        // Rows are spaced evenly in 1/z^0.6, closing up towards the horizon
+        // without merging; columns are even in the world.
+        constexpr int kRows = 60;
+        Mesh m;
+        for (int i = 0; i < kRows; ++i) {
+            const float u = (i + 0.5f) / kRows;  // 0 far .. 1 near
+            const float z = std::pow(0.08f + 1.07f * u, -1 / 0.6f);
+            const float gap = std::max(0.075f, 0.026f * z);  // no denser than the screen can show
+            const float half = (W / 2 + 20) * z / (1.6f * (H - hy));
+            const int n = (int)(half / gap);
+            for (int c = -n; c <= n; ++c) {
+                const float x = c * gap;
+                const float y = 0.13f * std::sin(x * 1.1f + z * 1.7f + t * 0.8f) + 0.08f * std::sin(x * 2.3f - z * 1.2f + t * 1.1f) +
+                                0.06f * std::sin(x * 0.6f + z * 3.4f + t * 1.5f);
+                const SDL_FPoint q = view.at(x, y, z);
+                // Far away the crests are closer than the points: even them out.
+                const float crest = std::clamp(0.5f + y / 0.44f * std::min(1.0f, 7 / z), 0.0f, 1.0f);
+                const float far = std::min(1.0f, 0.25f + u * 4);  // fade into the horizon
+                const float s = (0.8f + 1.0f * u) * (0.8f + 0.5f * crest);
+                const SDL_Color sc = sdl(mix(low, high, crest * crest), (28 + 170 * crest * crest) * far * k);
+                m.quad({q.x - s, q.y - s}, {q.x + s, q.y - s}, {q.x + s, q.y + s}, {q.x - s, q.y + s}, sc, sc);
+            }
+        }
+        m.draw(g);
+    }
+
+    // Asteroids: wireframe rocks tumbling slowly towards you through still
+    // stars. Each is an icosahedron with its corners pushed in and out,
+    // filled with the background so it hides what is behind it; it comes
+    // back as a new rock, somewhere else, once it has passed.
+    static void asteroids(Gfx& g, const Palette& p) {
+        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.6f : 1.0f;
+        stars(g, p, Gfx::H, false);
+        constexpr float A = 0.5257f, B = 0.8507f;
+        static constexpr float kCorner[12][3] = {{-A, B, 0}, {A, B, 0}, {-A, -B, 0}, {A, -B, 0}, {0, -A, B}, {0, A, B},
+                                                 {0, -A, -B}, {0, A, -B}, {B, 0, -A}, {B, 0, A}, {-B, 0, -A}, {-B, 0, A}};
+        static constexpr int kFace[20][3] = {{0, 11, 5}, {0, 5, 1}, {0, 1, 7}, {0, 7, 10}, {0, 10, 11}, {1, 5, 9}, {5, 11, 4},
+                                             {11, 10, 2}, {10, 7, 6}, {7, 1, 8}, {3, 9, 4}, {3, 4, 2}, {3, 2, 6}, {3, 6, 8},
+                                             {3, 8, 9}, {4, 9, 5}, {2, 4, 11}, {6, 2, 10}, {8, 6, 7}, {9, 8, 1}};
+        constexpr int kRocks = 22;
+        constexpr float kCycle = 38, kFar = 12, kNear = 0.7f, kFocal = 620;  // seconds from far to near; depths; px
+        struct Rock { float z; int seed; } rocks[kRocks];
+        for (int i = 0; i < kRocks; ++i) {
+            const float u = t / kCycle + (i + hash01(i, 101)) / kRocks;
+            rocks[i] = {kFar - (kFar - kNear) * (u - std::floor(u)), i + kRocks * (int)std::floor(u)};
+        }
+        std::sort(rocks, rocks + kRocks, [](const Rock& a, const Rock& b) { return a.z > b.z; });
+        Mesh m;
+        for (const Rock& r : rocks) {
+            // Somewhere around the line of sight, never on it: they pass by.
+            const float dir = 6.2832f * hash01(r.seed, 102), off = 0.8f + 2.6f * hash01(r.seed, 103);
+            const float x = std::cos(dir) * off * 1.5f, y = std::sin(dir) * off, size = 0.16f + 0.3f * hash01(r.seed, 104);
+            const float a = t * (0.15f + 0.35f * hash01(r.seed, 105)) + dir, b = t * (0.1f + 0.3f * hash01(r.seed, 106));
+            const float ca = std::cos(a), sa = std::sin(a), cb = std::cos(b), sb = std::sin(b);
+            SDL_FPoint q[12];
+            for (int c = 0; c < 12; ++c) {
+                const float bump = size * (0.72f + 0.5f * hash01(r.seed * 12 + c, 107));
+                const float px = kCorner[c][0] * bump, py = kCorner[c][1] * bump, pz = kCorner[c][2] * bump;
+                const float x1 = px * ca + pz * sa, z1 = pz * ca - px * sa;
+                const float y1 = py * cb - z1 * sb, z2 = z1 * cb + py * sb;
+                const float d = kFocal / std::max(0.2f, r.z + z2);
+                q[c] = {Gfx::W / 2.0f + (x + x1) * d, Gfx::H / 2.0f + (y + y1) * d};
+            }
+            const float near = 1 - r.z / kFar;
+            const float fade = std::min(1.0f, (kFar - r.z) / 2) * std::min(1.0f, (r.z - kNear) / 0.6f) * k;
+            const Color c = mix(p.btn[2], hash01(r.seed, 108) > 0.5f ? p.symbols : p.letters, 0.55f * hash01(r.seed, 109));
+            for (int pass = 0; pass < 2; ++pass)  // the filling, then the wires
+                for (const auto& f : kFace) {
+                    const SDL_FPoint u = q[f[0]], v = q[f[1]], w = q[f[2]];
+                    const float cross = (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x);
+                    if (cross >= 0) continue;  // facing away
+                    if (pass == 0) {
+                        const SDL_Color body = sdl(mix(p.bg, c, 0.07f), 255 * fade / k);
+                        m.quad(u, v, w, w, body, body);
+                        continue;
+                    }
+                    const SDL_Color wc = sdl(c, (45 + 95 * near) * fade);
+                    for (int e = 0; e < 3; ++e) {
+                        const SDL_FPoint s = q[f[e]], d = q[f[(e + 1) % 3]];
+                        m.line(s.x, s.y, d.x, d.y, 1.0f + 0.6f * near, wc, wc);
+                    }
+                }
+        }
+        m.draw(g);
+    }
+
+    // Galaxy: a spiral galaxy seen at a slant, turning very slowly: a glowing
+    // core and two arms of small stars, warm at the centre and shading to the
+    // theme's blue and accent colours outwards.
+    static void galaxy(Gfx& g, const Palette& p) {
+        const float t = SDL_GetTicks() / 1000.0f, k = p.light ? 0.7f : 1.0f;
+        const float cx = Gfx::W * 0.56f, cy = Gfx::H * 0.5f, R = 620;
+        constexpr float kTilt = -0.35f, kFlat = 0.42f;  // its angle on screen (rad) and height/width
+        const float ct = std::cos(kTilt), st = std::sin(kTilt), turn = t * 0.035f;
+        stars(g, p, Gfx::H, false);
+        const Color core = mix(p.caps, p.text, 0.4f);
+        g.radial(cx, cy, 210, withAlpha(core, (uint8_t)(34 * k)), withAlpha(core, 0));
+        g.radial(cx, cy, 80, withAlpha(core, (uint8_t)(80 * k)), withAlpha(core, 0));
+        // A normal-ish random number in -1..1, for scatter around the arms.
+        auto scatter = [](int i, int c) { return (hash01(i, c) + hash01(i, c + 1) + hash01(i, c + 2)) / 1.5f - 1; };
+        Mesh m;
+        for (int i = 0; i < 2400; ++i) {
+            const float u = hash01(i, 111), r = 0.03f + 0.97f * std::pow(u, 1.25f);  // 0 core .. 1 rim
+            const bool loose = i % 5 == 0;  // a few between the arms
+            float a = 2.7f * std::log(r) + (i % 2) * 3.1416f + scatter(i, 112) * (1.05f - 0.35f * r);
+            if (loose) a = 6.2832f * hash01(i, 115);
+            a -= turn;
+            const float x = std::cos(a) * r * R, y = std::sin(a) * r * R * kFlat + scatter(i, 116) * 26 * (1 - r);
+            const float sx = cx + x * ct - y * st, sy = cy + x * st + y * ct;
+            const float tw = 0.75f + 0.25f * std::sin(t * (0.5f + hash01(i, 119)) + 6.3f * hash01(i, 120));
+            const Color outer = hash01(i, 121) > 0.75f ? p.letters : p.btn[2];
+            const Color c = mix(core, mix(outer, p.text, 0.25f), std::min(1.0f, r * 2.2f));
+            const float big = hash01(i, 122), s = big > 0.95f ? 1.6f : big > 0.6f ? 1.15f : 0.9f;
+            const SDL_Color sc = sdl(c, (loose ? 80 : 115 + 90 * big) * (1.1f - 0.5f * r) * tw * k);
+            m.quad({sx - s, sy - s}, {sx + s, sy - s}, {sx + s, sy + s}, {sx - s, sy + s}, sc, sc);
+        }
+        m.draw(g);
     }
 
     // Smooth value noise in [0, 1): hashed lattice values, smoothstep-blended.
