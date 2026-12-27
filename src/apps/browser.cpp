@@ -5,6 +5,7 @@
 #include <cmath>
 #include <fstream>
 
+#include "../fsutil.h"
 #include "../shell.h"
 #include "fileutil.h"
 
@@ -32,6 +33,10 @@ BrowserApp::BrowserApp(std::string dataDir)
     : dataDir_(std::move(dataDir)),
       knownHosts_(dataDir_ + "known_hosts"),
       bookmarksPath_(dataDir_ + "bookmarks.gmi"),
+      // First run: a few starting points.
+      bookmarks_(gem::Bookmarks::parse("=> gemini://geminiprotocol.net/ Project Gemini\n"
+                                       "=> gemini://kennedy.gemi.dev/ Kennedy (search engine)\n"
+                                       "=> gemini://bbs.geminispace.org/ Gemini BBS\n")),
       ids_(dataDir_ + "identities/") {
     loadBookmarks();
     navigate("about:home", false);
@@ -40,87 +45,186 @@ BrowserApp::BrowserApp(std::string dataDir)
 // --- bookmarks ------------------------------------------------------------------
 
 void BrowserApp::loadBookmarks() {
-    std::ifstream in(bookmarksPath_);
-    if (!in) {  // first run: a few starting points
-        bookmarks_ = {{"gemini://geminiprotocol.net/", "Project Gemini"},
-                      {"gemini://kennedy.gemi.dev/", "Kennedy (search engine)"},
-                      {"gemini://bbs.geminispace.org/", "Gemini BBS"}};
-        return;
-    }
-    bookmarks_.clear();
-    for (const gem::Line& l : gem::parseGemtext(std::string(std::istreambuf_iterator<char>(in), {})))
-        if (l.kind == gem::Line::Link) bookmarks_.emplace_back(l.url, l.text);
+    std::ifstream in(bookmarksPath_, std::ios::binary);
+    if (!in) return;
+    gem::Bookmarks b = gem::Bookmarks::parse(std::string(std::istreambuf_iterator<char>(in), {}));
+    if (in.bad() || b == bookmarks_) return;
+    bookmarks_ = std::move(b);
+    undo_.reset();
 }
 
-void BrowserApp::saveBookmarks() {
-    std::ofstream out(bookmarksPath_, std::ios::trunc);
-    for (auto& [url, title] : bookmarks_) out << "=> " << url << ' ' << title << '\n';
-}
-
-bool BrowserApp::bookmarked(const std::string& url) const {
-    return std::any_of(bookmarks_.begin(), bookmarks_.end(), [&](auto& b) { return b.first == url; });
+void BrowserApp::saveBookmarks(Shell& shell) {
+    const std::string tmp = bookmarksPath_ + ".tmp";
+    std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+    out << bookmarks_.str();
+    out.close();
+    if (out && replaceFile(tmp, bookmarksPath_)) return;
+    std::remove(tmp.c_str());
+    shell.toast("couldn't save the bookmarks");
 }
 
 void BrowserApp::toggleBookmark(Shell& shell) {
-    // On the home page the selected bookmark is the target; elsewhere the page.
-    std::string url = page_.url, title;
-    if (page_.url == "about:home") {
-        const gem::Line* l = selectedLink();
-        if (!l || !bookmarked(l->url)) return;
-        url = l->url;
+    loadBookmarks();
+    if (undo_ && !bookmarked(page_.url) && undo_->find(page_.url) >= 0) return undoRemove(shell);  // just removed
+    if (bookmarked(page_.url)) {
+        gem::Bookmarks b = bookmarks_;
+        for (int n; (n = b.find(page_.url)) >= 0;) b.remove(n);  // in every group it's in
+        removeWithUndo(shell, b, "bookmark");
+        return;
     }
-    auto it = std::find_if(bookmarks_.begin(), bookmarks_.end(), [&](auto& b) { return b.first == url; });
-    if (it != bookmarks_.end()) {
-        bookmarks_.erase(it);
-        shell.toast("bookmark removed");
-    } else {
-        for (const gem::Line& l : page_.lines)  // the page's first heading makes a good title
-            if (l.kind == gem::Line::H1 && !l.text.empty()) {
-                title = l.text;
-                break;
-            }
-        bookmarks_.emplace_back(url, title.empty() ? url : title);
-        shell.toast("bookmarked");
-    }
-    saveBookmarks();
-    refreshHome();  // update the list in place
+    std::string title;
+    for (const gem::Line& l : page_.lines)  // the page's first heading makes a good title
+        if (l.kind == gem::Line::H1 && !l.text.empty()) {
+            title = l.text;
+            break;
+        }
+    bookmarks_.add(page_.url, title);
+    undo_.reset();
+    shell.toast("bookmarked");
+    saveBookmarks(shell);
+}
+
+void BrowserApp::removeWithUndo(Shell& shell, const gem::Bookmarks& changed, const std::string& what) {
+    undo_ = bookmarks_;
+    undoSel_ = page_.selected;
+    bookmarks_ = changed;
+    shell.toast(what + " removed: " + btnLabel(ZR) + " + " + btnLabel(North) + " to undo", 5000);
+    saveBookmarks(shell);
+    refreshHome();
+}
+
+void BrowserApp::undoRemove(Shell& shell) {
+    bookmarks_ = std::move(*undo_);
+    undo_.reset();
+    shell.toast("put back");
+    saveBookmarks(shell);
+    if (!atHome()) return;
+    page_.selected = undoSel_;
+    refreshHome();
+    revealPending_ = true;
 }
 
 void BrowserApp::refreshHome() {
     // The home page is generated from the bookmarks, so the copy kept in the
     // history can be out of date: rebuild it whenever it is shown again.
-    if (page_.url != "about:home") return;
+    if (!atHome()) return;
     page_.lines = gem::parseGemtext(homePage());
     int n = linkCount();
     page_.selected = n > 0 ? std::clamp(page_.selected, 0, n - 1) : -1;
 }
 
-std::string BrowserApp::bookmarkTarget() const {
-    // On the home page, the selected bookmark; elsewhere, the page if bookmarked.
-    std::string url = page_.url;
-    if (page_.url == "about:home") {
-        const gem::Line* l = selectedLink();
-        if (!l) return "";
-        url = l->url;
-    }
-    return bookmarked(url) ? url : "";
-}
-
-void BrowserApp::startRename() {
-    renameUrl_ = bookmarkTarget();
-    if (renameUrl_.empty()) return;
-    auto it = std::find_if(bookmarks_.begin(), bookmarks_.end(), [&](auto& b) { return b.first == renameUrl_; });
-    mode_ = Mode::Rename;
-    prompt_ = "Bookmark name:";
-    sensitive_ = false;
-    input_.set(it->second);
-}
-
 std::string BrowserApp::homePage() const {
     std::string s = "# padshell gemini\n\n## Bookmarks\n";
-    if (bookmarks_.empty()) s += "No bookmarks yet. Press + on a page to add one.\n";
-    for (auto& [url, title] : bookmarks_) s += "=> " + url + " " + title + "\n";
-    return s;
+    if (!bookmarks_.count())
+        s += "No bookmarks yet. Press " + std::string(btnLabel(ZR)) + " + " + btnLabel(North) + " on a page to add one.\n";
+    return s + bookmarks_.page();
+}
+
+// The selected bookmark's menu. (The home page's links are the bookmarks, in
+// the same order.)
+void BrowserApp::openBookmarkMenu() {
+    fetcher_.cancel();  // a page arriving would take the list away
+    loadBookmarks();
+    refreshHome();
+    if (page_.selected < 0) return;
+    target_ = page_.selected;
+    revealPending_ = true;
+    openMenu(Menu::Bookmark);
+}
+
+std::vector<std::string> BrowserApp::bookmarkItems() const {
+    std::vector<std::string> items = {"move", "rename", "remove", "put in a new group"};
+    if (bookmarks_.grouped(target_)) {
+        items.push_back("rename group " + bookmarks_.group(target_));
+        items.push_back("ungroup " + bookmarks_.group(target_));
+    }
+    return items;
+}
+
+void BrowserApp::updateBookmarkMenu(const Gamepad& pad, Shell& shell) {
+    const int n = (int)bookmarkItems().size();
+    if (pad.hit(Plus) || pad.hit(North) || pad.hit(backBtn())) {
+        menu_ = Menu::None;
+        return;
+    }
+    if (pad.rep(DUp)) menuSel_ = (menuSel_ + n - 1) % n;
+    if (pad.rep(DDown)) menuSel_ = (menuSel_ + 1) % n;
+    if (!pad.hit(confirmBtn())) return;
+    menu_ = Menu::None;
+    auto ask = [&](Mode mode, const std::string& prompt, const std::string& text) {
+        mode_ = mode;
+        prompt_ = prompt;
+        sensitive_ = false;
+        input_.set(text);
+    };
+    gem::Bookmarks b = bookmarks_;
+    switch (menuSel_) {
+        case 0: startMove(); break;
+        case 1: ask(Mode::Rename, "Bookmark name:", bookmarks_.name(target_)); break;
+        case 2:
+            b.remove(target_);
+            removeWithUndo(shell, b, "bookmark");
+            break;
+        case 3: ask(Mode::NewGroup, "Name for the group:", ""); break;
+        case 4: ask(Mode::RenameGroup, "Group name:", bookmarks_.group(target_)); break;
+        case 5:
+            b.removeGroup(target_);
+            removeWithUndo(shell, b, "group title");
+            break;
+    }
+}
+
+// The name typed for a bookmark or a group.
+void BrowserApp::submitBookmarkName(Shell& shell) {
+    std::string name = input_.text();
+    while (!name.empty() && name.back() == ' ') name.pop_back();
+    while (!name.empty() && name.front() == ' ') name.erase(0, 1);
+    if (mode_ != Mode::Rename && name.empty()) {  // stay in the field
+        shell.toast("a group needs a name");
+        return;
+    }
+    undo_.reset();
+    if (mode_ == Mode::Rename) {
+        bookmarks_.rename(target_, name);
+        shell.toast("bookmark renamed");
+    } else if (mode_ == Mode::RenameGroup) {
+        bookmarks_.renameGroup(target_, name);
+        shell.toast("group renamed");
+    } else {
+        page_.selected = bookmarks_.moveToGroup(target_, name);
+        shell.toast("moved to " + name);
+    }
+    mode_ = Mode::Page;
+    saveBookmarks(shell);
+    refreshHome();
+    revealPending_ = true;
+}
+
+void BrowserApp::startMove() {
+    moving_ = true;
+    beforeMove_ = bookmarks_;
+}
+
+void BrowserApp::updateMove(const Gamepad& pad, Shell& shell) {
+    if (pad.hit(backBtn())) {  // back where it was
+        moving_ = false;
+        bookmarks_ = beforeMove_;
+        page_.selected = target_;
+    } else if (pad.hit(confirmBtn())) {
+        moving_ = false;
+        if (bookmarks_ == beforeMove_) return;
+        undo_.reset();
+        const std::string group = bookmarks_.group(page_.selected);
+        shell.toast(group == beforeMove_.group(target_) ? "moved" : group.empty() ? "moved out of the group" : "moved to " + group);
+        saveBookmarks(shell);
+        return;
+    } else if (pad.rep(DUp) || pad.rep(DDown)) {
+        page_.selected = bookmarks_.move(page_.selected, pad.rep(DDown) ? 1 : -1);
+    } else {
+        return;
+    }
+    refreshHome();
+    revealPending_ = true;
 }
 
 // --- navigation -----------------------------------------------------------------
@@ -144,6 +248,7 @@ void BrowserApp::navigate(const std::string& target, bool push) {
     certHostPort_.clear();
     if (url.scheme == "about") {
         fetcher_.cancel();
+        loadBookmarks();
         Page p;
         p.url = "about:home";
         p.status = "home";
@@ -390,6 +495,10 @@ void BrowserApp::showError(const std::string& title, const std::string& detail, 
 }
 
 void BrowserApp::show(Page p) {
+    if (moving_) {  // a book opened from files, say: the bookmark goes back
+        moving_ = false;
+        bookmarks_ = beforeMove_;
+    }
     if (pushOnLoad_ && !page_.url.empty()) {
         back_.push_back(std::move(page_));
         if (back_.size() > kMaxHistory) back_.erase(back_.begin());
@@ -411,6 +520,7 @@ void BrowserApp::back() {
     page_ = std::move(back_.back());
     back_.pop_back();
     layout_ = BrowserLayout{};
+    if (atHome()) loadBookmarks();
     refreshHome();
     trimImages();
     reloadIfDropped();
@@ -422,6 +532,7 @@ void BrowserApp::forward() {
     page_ = std::move(forward_.back());
     forward_.pop_back();
     layout_ = BrowserLayout{};
+    if (atHome()) loadBookmarks();
     refreshHome();
     trimImages();
     reloadIfDropped();
@@ -474,6 +585,7 @@ void BrowserApp::reveal() {
     if (page_.selected < 0 || page_.selected >= (int)layout_.links.size()) return;
     auto [first, last] = layout_.links[page_.selected];
     if (first < 0) return;
+    if (moving_) first = std::max(0, first - 2);  // and the heading it may be under
     if (first < page_.scroll) page_.scroll = (float)first;
     else if (last >= page_.scroll + layout_.visible) page_.scroll = (float)std::min(first, last - layout_.visible + 1);
     scrollBy(0);
@@ -522,13 +634,8 @@ void BrowserApp::moveSelection(int dir) {
 
 std::vector<std::string> BrowserApp::menuItems() const {
     std::vector<std::string> items;
-    if (page_.url == "about:home") {
-        if (!bookmarkTarget().empty()) {
-            items.push_back("rename this bookmark");
-            items.push_back("remove this bookmark");
-        }
-    } else if (page_.url.rfind("gemini://", 0) == 0 && !bookmarked(page_.url)) {
-        // Renaming and removing happen on the home page's bookmark list.
+    if (page_.url.rfind("gemini://", 0) == 0 && !bookmarked(page_.url)) {
+        // The rest is in each bookmark's own menu, on the home page.
         items.push_back("bookmark this page");
     }
     if (page_.book) {
@@ -645,7 +752,7 @@ void BrowserApp::reloadPage() {
     startFetch(gem::Url::parse(page_.url));
 }
 
-// Sends the text field: the address, the Gemini input or the bookmark name.
+// Sends the text field: the address, the Gemini input, or a name.
 void BrowserApp::submitInput(Shell& shell) {
     input_.flush();
     if (mode_ == Mode::RenameIdentity) {
@@ -672,17 +779,8 @@ void BrowserApp::submitInput(Shell& shell) {
         reloadPage();
         return;
     }
-    if (mode_ == Mode::Rename) {
-        mode_ = Mode::Page;
-        auto it = std::find_if(bookmarks_.begin(), bookmarks_.end(), [&](auto& b) { return b.first == renameUrl_; });
-        if (it == bookmarks_.end()) return;
-        std::string name = input_.text();
-        while (!name.empty() && name.back() == ' ') name.pop_back();
-        while (!name.empty() && name.front() == ' ') name.erase(0, 1);
-        it->second = name.empty() ? renameUrl_ : name;
-        saveBookmarks();
-        refreshHome();
-        shell.toast("bookmark renamed");
+    if (mode_ == Mode::Rename || mode_ == Mode::NewGroup || mode_ == Mode::RenameGroup) {
+        submitBookmarkName(shell);
         return;
     }
     if (mode_ == Mode::Address) {
@@ -719,6 +817,10 @@ void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
         updateIdentityMenu(pad, shell);
         return;
     }
+    if (menu_ == Menu::Bookmark) {
+        updateBookmarkMenu(pad, shell);
+        return;
+    }
     const auto items = menuItems();
     const int n = (int)items.size();
     if (pad.hit(Plus) || pad.hit(backBtn())) {
@@ -731,8 +833,7 @@ void BrowserApp::updateMenu(const Gamepad& pad, Shell& shell) {
     const std::string choice = items[menuSel_];
     menu_ = Menu::None;
     if (choice == "identity") openIdentityMenu();
-    else if (choice == "bookmark this page" || choice == "remove this bookmark") toggleBookmark(shell);
-    else if (choice == "rename this bookmark") startRename();
+    else if (choice == "bookmark this page") toggleBookmark(shell);
     else if (choice == "bookmarks") navigate("about:home");
     else if (choice == "contents") navigate(page_.book->indexUrl());
     else if (choice == "about this book") {
@@ -797,6 +898,11 @@ void BrowserApp::update(const Gamepad& pad, Shell& shell) {
         return;
     }
 
+    if (moving_) {
+        updateMove(pad, shell);
+        return;
+    }
+
     if (pad.hit(Plus)) {
         openMenu(Menu::Page);
         return;
@@ -831,7 +937,10 @@ void BrowserApp::updateButtons(const Gamepad& pad, Shell& shell) {
         sensitive_ = false;
         input_.set(page_.url.rfind("gemini://", 0) == 0 ? page_.url : "gemini://");
     }
-    if (pad.hit(North)) reloadPage();
+    if (pad.hit(North)) {
+        if (atHome()) openBookmarkMenu();
+        else reloadPage();
+    }
     if (pad.rep(DDown)) moveSelection(1);
     if (pad.rep(DUp)) moveSelection(-1);
     // In a book, a press at the end or the top of a page turns it.
@@ -842,7 +951,7 @@ void BrowserApp::updateButtons(const Gamepad& pad, Shell& shell) {
 }
 
 // ZR chords on a page: D-pad up/down to the top or bottom, B home, Y up a
-// level, X bookmark (Nintendo labels).
+// level, X bookmark, or undo a removal (Nintendo labels).
 void BrowserApp::updateChord(const Gamepad& pad, Shell& shell) {
     if (pad.hit(DUp)) jumpTo(false);
     if (pad.hit(DDown)) jumpTo(true);
@@ -850,6 +959,10 @@ void BrowserApp::updateChord(const Gamepad& pad, Shell& shell) {
     const bool gemini = page_.url.rfind("gemini://", 0) == 0;
     if (gemini && pad.hit(West)) navigate(gem::parentUrl(page_.url));
     if (gemini && pad.hit(North)) toggleBookmark(shell);
+    if (atHome() && pad.hit(North)) {
+        loadBookmarks();
+        if (undo_) undoRemove(shell);
+    }
 }
 
 // The top or bottom of the page, selecting the first or last link there.
@@ -870,16 +983,20 @@ void BrowserApp::render(Gfx& g, Rect area) {
     v.url = mode_ == Mode::Input ? inputUrl_ : (fetcher_.busy() ? loadingUrl_ : pageLabel());
     v.loading = fetcher_.busy();
     const bool gemini = page_.url.rfind("gemini://", 0) == 0;
-    if (mode_ == Mode::Page && (held_ & ZR)) {
+    if (moving_) {
+        v.hints = {{{DUp, DDown}, "move"}, {{confirmBtn()}, "drop"}, {{backBtn()}, "cancel"}};
+    } else if (mode_ == Mode::Page && (held_ & ZR)) {
         v.hints = {{{ZR}, "+"}, {{DUp, DDown}, "top/bottom"}, {{backBtn()}, "home"}};
         if (gemini) {
             v.hints.push_back({{West}, "up a level"});
             v.hints.push_back({{North}, bookmarked(page_.url) ? "unbookmark" : "bookmark"});
         }
+        if (atHome() && undo_) v.hints.push_back({{North}, "undo remove"});
     } else {
         v.hints = {{{DUp, DDown}, "links"}, {{confirmBtn()}, "open"}, {{backBtn()}, v.loading ? "stop" : "back"},
                    {{West}, "address"}};
         if (gemini) v.hints.push_back({{North}, "reload"});
+        if (atHome() && page_.selected >= 0) v.hints.push_back({{North}, "edit"});
         if (page_.book) v.hints.insert(v.hints.begin() + 1, {{DLeft, DRight}, "pages"});
     }
     if (v.loading) {
@@ -891,10 +1008,16 @@ void BrowserApp::render(Gfx& g, Rect area) {
         v.status = "address";
     } else if (mode_ == Mode::Rename) {
         v.status = "rename bookmark";
+    } else if (mode_ == Mode::NewGroup) {
+        v.status = "new group";
+    } else if (mode_ == Mode::RenameGroup) {
+        v.status = "rename group";
     } else if (mode_ == Mode::NewIdentity) {
         v.status = "new identity";
     } else if (mode_ == Mode::RenameIdentity) {
         v.status = "rename identity";
+    } else if (moving_) {
+        v.status = "moving";
     } else {
         v.status = page_.status;
         // Which identity this page is shown to.
@@ -929,6 +1052,8 @@ void BrowserApp::render(Gfx& g, Rect area) {
         if (menu_ == Menu::Identity && menuSel_ < (int)ids_.names().size())
             extra = {{West, "rename"}, {North, "delete"}};
         skin.menu(g, identityTitle(), identityItems(), menuSel_, extra);
+    } else if (menu_ == Menu::Bookmark) {
+        skin.menu(g, bookmarks_.name(target_), bookmarkItems(), menuSel_);
     } else if (menu_ != Menu::None) {
         skin.menu(g, "gemini", menuItems(), menuSel_);
     }
@@ -954,7 +1079,14 @@ Help BrowserApp::help() const {
              {{ZR}, {DUp, DDown}, "top or bottom of the page"},
              {{ZR}, {backBtn()}, "home: your bookmarks"},
              {{ZR}, {West}, "up a level on the site"},
-             {{ZR}, {North}, "bookmark this page, or remove the bookmark"},
+             {{ZR}, {North}, "bookmark this page, or remove the bookmark (again to undo)"},
+         }},
+        {"Bookmarks, on the home page",
+         {
+             {{}, {North}, "the selected bookmark: move, rename, remove, put in a new group"},
+             {{}, {DUp, DDown}, "while moving: carry it, past a group's title to put it in that group"},
+             {{}, {confirmBtn()}, "while moving: drop it"},
+             {{ZR}, {North}, "undo the last removal"},
          }},
         {"Addresses, searches and other text",
          {

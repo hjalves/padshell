@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -6,6 +7,7 @@
 #include "../app.h"
 #include "../image.h"
 #include "../qr.h"
+#include "../gemini/bookmarks.h"
 #include "../gemini/client.h"
 #include "../gemini/gempub.h"
 #include "../gemini/gemtext.h"
@@ -16,7 +18,8 @@
 // A Gemini browser. D-pad up/down moves between links, the sticks scroll,
 // A opens, B goes back. Pages asking for input (status 10/11) and the
 // address bar use the multi-tap text input. Bookmarks live in
-// <dataDir>/bookmarks.gmi and are listed on the home page (about:home).
+// <dataDir>/bookmarks.gmi and are listed on the home page (about:home), where
+// X moves, renames, removes and groups them.
 // Gempub books open here too, from files or a site: their pages are gpub:
 // URLs, and D-pad left/right goes on to the previous or next one.
 class BrowserApp : public App {
@@ -44,8 +47,8 @@ private:
         std::string bookFile;                     // that book's file name
         bool fromFiles = false;  // where a book opened by another app starts: B goes back there
     };
-    enum class Mode { Page, Input, Address, Rename, NewIdentity, RenameIdentity };
-    enum class Menu { None, Page, Identity, IdentityDelete };
+    enum class Mode { Page, Input, Address, Rename, NewGroup, RenameGroup, NewIdentity, RenameIdentity };
+    enum class Menu { None, Page, Bookmark, Identity, IdentityDelete };
 
     // Navigation.
     static void setImage(Page& p, const std::string& data);
@@ -78,12 +81,21 @@ private:
     const gem::Line* selectedLink() const;
 
     // Bookmarks and the home page.
-    void loadBookmarks();
-    void saveBookmarks();
-    bool bookmarked(const std::string& url) const;
-    void toggleBookmark(Shell& shell);
-    std::string bookmarkTarget() const;  // the bookmark the menu acts on, or ""
-    void startRename();
+    void loadBookmarks();  // again, if the file changed (edited in files, say)
+    void saveBookmarks(Shell& shell);
+    bool atHome() const { return page_.url == "about:home"; }
+    bool bookmarked(const std::string& url) const { return bookmarks_.find(url) >= 0; }
+    void toggleBookmark(Shell& shell);  // the page's
+    void openBookmarkMenu();            // the selected bookmark's, on the home page
+    std::vector<std::string> bookmarkItems() const;
+    void updateBookmarkMenu(const Gamepad& pad, Shell& shell);
+    void submitBookmarkName(Shell& shell);
+    // Carrying a bookmark up and down the list.
+    void startMove();
+    void updateMove(const Gamepad& pad, Shell& shell);
+    // Changes the bookmarks in a way ZR + X can undo until the next change.
+    void removeWithUndo(Shell& shell, const gem::Bookmarks& changed, const std::string& what);
+    void undoRemove(Shell& shell);
     std::string homePage() const;
     void refreshHome();  // regenerate about:home if it is the current page
 
@@ -101,7 +113,13 @@ private:
     std::vector<std::string> menuItems() const;
 
     std::string dataDir_, knownHosts_, bookmarksPath_;
-    std::vector<std::pair<std::string, std::string>> bookmarks_;  // url, title
+    gem::Bookmarks bookmarks_;
+    int target_ = 0;       // the bookmark being renamed, moved or grouped
+    bool moving_ = false;  // carrying it
+    gem::Bookmarks beforeMove_;
+    // Before the last removal, while it can be undone.
+    std::optional<gem::Bookmarks> undo_;
+    int undoSel_ = 0;  // the selection to go back to on the home page
     gem::Identities ids_;
     std::string identityScope_;  // the scope the identity menu acts on
     std::string idTarget_;       // the identity being renamed or deleted
@@ -120,7 +138,7 @@ private:
 
     Mode mode_ = Mode::Page;
     TextInput input_;
-    std::string prompt_, inputUrl_, renameUrl_;
+    std::string prompt_, inputUrl_;
     bool sensitive_ = false;
 
     Menu menu_ = Menu::None;

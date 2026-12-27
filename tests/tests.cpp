@@ -24,6 +24,7 @@
 #include "../src/fall.h"
 #include "../src/fsutil.h"
 #include "../src/games.h"
+#include "../src/gemini/bookmarks.h"
 #include "../src/gemini/gempub.h"
 #include "../src/gemini/gemtext.h"
 #include "../src/gemini/identity.h"
@@ -967,6 +968,60 @@ static void testGemtext() {
     CHECK(lines[11].kind == L::Text && lines[11].text == "after");
 }
 
+static void testBookmarks() {
+    using B = gem::Bookmarks;
+    // Notes, titles and blocks written by hand survive every change.
+    const std::string file =
+        "# My links\na note\n\n=> gemini://a/ A\n=>gemini://b/\n\n## News\nabout news\n=> gemini://c/  C c\n\n### Empty\n"
+        "```\n## not a group\n=> gemini://no/ no\n```\n";
+    B b = B::parse(file);
+    CHECK(b.str() == file);
+    CHECK(b.count() == 3 && b.find("gemini://c/") == 2 && b.find("gemini://no/") == -1);
+    CHECK(b.name(1) == "gemini://b/" && b.name(2) == "C c");
+    CHECK(!b.grouped(0) && b.group(2) == "News");
+    CHECK(b.page() == "=> gemini://a/ A\n=> gemini://b/ gemini://b/\n\n### News\n=> gemini://c/ C c\n\n### Empty\n");
+
+    // New ones go after those in no group.
+    CHECK(b.add("gemini://n/", "New") == 2);
+    CHECK(!b.grouped(2) && b.group(3) == "News");
+    b.remove(2);
+    CHECK(b.str() == file);
+
+    // Moving: past a bookmark, past titles and into groups, and at the ends.
+    CHECK(b.move(0, -1) == 0 && b.str() == file);
+    CHECK(b.move(0, 1) == 1 && b.url(0) == "gemini://b/");
+    CHECK(b.move(1, 1) == 1 && b.group(1) == "News" && b.url(1) == "gemini://a/");
+    CHECK(b.move(1, 1) == 2 && b.group(2) == "News" && b.url(1) == "gemini://c/");
+    CHECK(b.move(2, 1) == 2 && b.group(2) == "Empty");
+    CHECK(b.move(2, 1) == 2 && b.group(2) == "Empty");
+    CHECK(b.move(2, -1) == 2 && b.group(2) == "News");
+    CHECK(b.move(2, -1) == 1 && b.group(1) == "News");
+    CHECK(b.move(1, -1) == 1 && !b.grouped(1));
+    CHECK(b.move(1, -1) == 0);
+    CHECK(b.str() == file);
+
+    // Groups: a new one at the end, an existing one, renamed and removed.
+    B g = B::parse("=> gemini://a/ A\n=> gemini://b/ B\n");
+    CHECK(g.moveToGroup(0, "One") == 1);
+    CHECK(g.str() == "=> gemini://b/ B\n\n## One\n=> gemini://a/ A\n");
+    CHECK(g.moveToGroup(0, "One") == 1 && g.group(0) == "One" && g.url(1) == "gemini://b/");
+    CHECK(g.add("gemini://n/", "") == 0 && g.name(0) == "gemini://n/" && !g.grouped(0));
+    g.renameGroup(1, "Two");
+    CHECK(g.group(2) == "Two");
+    g.removeGroup(1);
+    CHECK(g.count() == 3 && !g.grouped(2));
+    g.rename(1, "Other");
+    CHECK(g.name(1) == "Other" && B::parse(g.str()) == g);
+
+    // Nothing at all, Windows line ends, no last line end, an open block.
+    B e = B::parse("");
+    CHECK(e.count() == 0 && e.str().empty() && e.add("gemini://a/", "A") == 0);
+    CHECK(B::parse("## G\r\n=> gemini://a/ A").str() == "## G\n=> gemini://a/ A\n");
+    B o = B::parse("=> gemini://a/ A\n```\nopen");
+    o.moveToGroup(0, "G");
+    CHECK(B::parse(o.str()).group(0) == "G");
+}
+
 // Nintendo pads put A on the right: confirm/back, the ZR newline/backspace
 // commands and the on-screen labels all follow the active layout.
 static void testPadLayout() {
@@ -1837,6 +1892,7 @@ int main() {
     testLayout();
     testUrl();
     testGemtext();
+    testBookmarks();
     testGempub();
     testAnsi();
     testFileHelpers();

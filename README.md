@@ -447,12 +447,12 @@ best score for each speed and the speed are kept in `games.ini`
 | B | Back (stops loading while a page is loading) |
 | L / R | Back / forward |
 | Y | Type an address |
-| X | Reload the page |
+| X | Reload the page; on the home page, edit the selected bookmark |
 | ZR + D-pad up/down | Top / bottom of the page |
 | ZR + B | Home page, with bookmarks |
 | ZR + Y | Up a level (`/a/b.gmi` → `/a/` → `/`), then home |
-| ZR + X | Bookmark this page, or remove its bookmark |
-| + | Menu: bookmark this page (rename or remove on the home page), bookmarks, address, reload, identity, trust a changed certificate |
+| ZR + X | Bookmark this page, or remove its bookmark; again to undo |
+| + | Menu: bookmark this page, bookmarks, address, reload, identity, trust a changed certificate |
 
 * **Gemtext** is rendered: headings, links (→, with "↗ https" on links to
   other protocols, which can't be opened), list items, quotes and
@@ -474,12 +474,19 @@ best score for each speed and the speed are kept in `games.ini`
   lines, and only + sends. The field shows the request's size against the
   protocol's 1024-byte limit, and a longer request is not sent. Sensitive
   input (11) is masked and stays on one line.
-* **Bookmarks** are stored as gemtext in `bookmarks.gmi` in the data folder
-  and listed on the home page, named after the page's first heading.
-  + → *bookmark this page* adds one (offered only while the page isn't
-  bookmarked). On the home page, with a bookmark selected, + → *rename this
-  bookmark* edits its name with multi-tap and *remove this bookmark*
-  deletes it.
+* **Bookmarks** are listed on the home page, named after the page's first
+  heading. + → *bookmark this page* or ZR + X adds one. On the home page, X
+  opens the selected bookmark's menu: *move*, *rename*, *remove* and *put in
+  a new group*. While moving, D-pad up/down carries it, A drops it and B
+  puts it back. ZR + X undoes the last removal, until something else changes.
+* **Groups** are titles in the same list: a bookmark belongs to the title
+  above it, so carrying it past one puts it in that group. New bookmarks go
+  after the ones in no group, at the top. In a group, a bookmark's menu can
+  also rename the group or *ungroup* it (remove its title, keeping the
+  bookmarks).
+* **`bookmarks.gmi`** in the data folder holds them as gemtext, which can be
+  edited by hand: links are bookmarks and `##` or `###` headings are groups.
+  Anything else in it (notes, a `#` title) isn't shown but is kept.
 * **Certificates** use trust on first use: a host's certificate SHA-256
   is remembered in `known_hosts` on the first visit, and a later change is
   refused with an explanation until you choose *trust new certificate*.
