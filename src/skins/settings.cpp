@@ -45,9 +45,7 @@ constexpr int kFontCount = sizeof kFonts / sizeof *kFonts;
 struct SkinEntry { const char* id; Skin* (*make)(); };
 const SkinEntry kSkins[] = {{"flat", makeFlat},     {"hud", makeHud},   {"block", makeBlock},
                            {"window", makeWindow}, {"rail", makeRail},
-                           {"pebble", makePebble}, {"tui", makeTui},
-                           {"pixel", makePixel},   {"paper", makePaper}, {"deck", makeDeck},
-                           {"glow", makeGlow}};
+                           {"pebble", makePebble}, {"tui", makeTui}};
 constexpr int kSkinCount = sizeof kSkins / sizeof *kSkins;
 
 // Current choices (defaults: flat, sunset, Space Mono) and where they are saved.
@@ -272,7 +270,7 @@ void loadSettings(const std::string& path) {
         line[std::strcspn(line, "\r\n")] = 0;
         if (std::strncmp(line, "skin=", 5) == 0) {
             // "layout" is flat's old name. Skins that are gone (zen, calm,
-            // rail, swiss) match nothing and leave the default, flat.
+            // swiss, pixel, paper, deck, glow) match nothing and leave the default, flat.
             const char* id = std::strcmp(line + 5, "layout") == 0 ? "flat" : line + 5;
             for (int i = 0; i < kSkinCount; ++i)
                 if (std::strcmp(id, kSkins[i].id) == 0) g_skin = i;
