@@ -72,7 +72,9 @@ add_executable(padshell
   src/skins/flat.cpp
   src/skins/homescene.cpp
   src/skins/hud.cpp
+  src/skins/deck.cpp
   src/skins/page.cpp
+  src/skins/paper.cpp
   src/skins/pebble.cpp
   src/skins/rail.cpp
   src/skins/settings.cpp
