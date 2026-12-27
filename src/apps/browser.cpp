@@ -114,7 +114,7 @@ void BrowserApp::refreshHome() {
 }
 
 std::string BrowserApp::homePage() const {
-    std::string s = "# padshell gemini\n\n## Bookmarks\n";
+    std::string s = "## Bookmarks\n";
     if (!bookmarks_.count())
         s += "No bookmarks yet. Press " + std::string(btnLabel(ZR)) + " + " + btnLabel(North) + " on a page to add one.\n";
     return s + bookmarks_.page();
