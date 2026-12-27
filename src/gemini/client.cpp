@@ -1,6 +1,7 @@
 #include "client.h"
 #include "../stats.h"
 
+#include <fcntl.h>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
 #include <mbedtls/error.h>
@@ -11,12 +12,15 @@
 #include <mbedtls/x509_crt.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <pthread.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -29,6 +33,7 @@ namespace gem {
 namespace {
 
 constexpr int kTimeoutSec = 15;
+constexpr int kConnectSec = 5;  // for each of a host's addresses, within kTimeoutSec
 std::mutex g_knownHostsMutex;
 
 std::string hex(const unsigned char* p, size_t n) {
@@ -156,23 +161,46 @@ Response fetch(const Url& url, const std::string& knownHosts, std::atomic<int>* 
     Socket sock;
     sock.published = fdOut;
     std::string connectError = "Could not connect to " + url.hostPort() + ".";
-    for (addrinfo* a = res; a; a = a->ai_next) {
-        if (isCancelled(cancelled)) break;
+    // Non-blocking while connecting: a blocking connect() to an address that
+    // doesn't answer can't be interrupted on the Switch, and every later
+    // request waits for this thread.
+    const auto start = std::chrono::steady_clock::now();
+    auto elapsedMs = [&] {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+    };
+    for (addrinfo* a = res; a && !isCancelled(cancelled) && elapsedMs() < kTimeoutSec * 1000; a = a->ai_next) {
         int fd = ::socket(a->ai_family, a->ai_socktype, a->ai_protocol);
         if (fd < 0) continue;
+        const int flags = fcntl(fd, F_GETFL, 0);
+        fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+        bool ok = ::connect(fd, a->ai_addr, a->ai_addrlen) == 0;
+        if (!ok && (errno == EINPROGRESS || errno == EWOULDBLOCK || errno == EINTR)) {
+            const auto until = std::min<long long>(elapsedMs() + kConnectSec * 1000, kTimeoutSec * 1000);
+            while (!isCancelled(cancelled) && elapsedMs() < until) {
+                pollfd p{fd, POLLOUT, 0};
+                const int n = ::poll(&p, 1, 100);
+                if (n < 0 && errno != EINTR) break;
+                if (n <= 0) continue;
+                int err = 0;
+                socklen_t len = sizeof err;
+                ok = getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) == 0 && err == 0;
+                break;
+            }
+        }
+        if (!ok) {
+            ::close(fd);
+            continue;
+        }
+        fcntl(fd, F_SETFL, flags);  // blocking from here on: shutdown() interrupts a connected socket
         timeval tv{kTimeoutSec, 0};
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+        sock.fd = fd;
         if (fdOut) fdOut->store(fd);
-        if (::connect(fd, a->ai_addr, a->ai_addrlen) == 0) {
-            sock.fd = fd;
-            break;
-        }
-        if (fdOut) fdOut->store(-1);
-        ::close(fd);
+        break;
     }
     freeaddrinfo(res);
-    if (sock.fd < 0) return fail(Response::Error::Connect, connectError);
+    if (sock.fd < 0 || isCancelled(cancelled)) return fail(Response::Error::Connect, connectError);
 
     // TLS handshake. Certificates are checked by TOFU below, not by a CA.
     Tls tls;
