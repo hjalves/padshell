@@ -1,4 +1,5 @@
 #include "radio.h"
+#include "connect.h"
 #include "stats.h"
 
 #include <mpg123.h>
@@ -219,6 +220,7 @@ constexpr uint32_t kBytesPerSec = kRate * kChannels * 2;
 constexpr uint32_t kStartBuffer = kBytesPerSec;        // start playing after 1 s
 constexpr uint32_t kMaxBuffer = kBytesPerSec * 4;      // stop reading at 4 s ahead
 constexpr int kPollMs = 100;
+constexpr int kConnectSec = 5;  // then the next mirror
 constexpr int kIdleMs = 10000;                        // a silent stream is dropped
 }  // namespace
 
@@ -299,7 +301,7 @@ bool parseUrl(const std::string& url, Url& u) {
     return !u.host.empty();
 }
 
-int connectTo(const Url& u, std::string& err) {
+int connectTo(const Player::Shared& s, const Url& u, std::string& err) {
     addrinfo hints{}, *res = nullptr;
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
@@ -307,15 +309,7 @@ int connectTo(const Url& u, std::string& err) {
         err = "can't find " + u.host;
         return -1;
     }
-    int fd = ::socket(res->ai_family, res->ai_socktype, res->ai_protocol);
-    if (fd >= 0) {
-        timeval tv{5, 0};
-        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
-        if (::connect(fd, res->ai_addr, res->ai_addrlen) != 0) {
-            ::close(fd);
-            fd = -1;
-        }
-    }
+    const int fd = connectSocket(*res, kConnectSec, [&s] { return s.stop.load(); });
     freeaddrinfo(res);
     if (fd < 0) err = "can't connect to " + u.host;
     return fd;
@@ -341,8 +335,8 @@ std::string playOnce(Player::Shared& s, std::string url) {
         if (!parseUrl(url, u)) return "not an http:// address";
         s.set(State::Connecting);
         std::string err;
-        int fd = connectTo(u, err);
-        if (fd < 0) return err;
+        int fd = connectTo(s, u, err);
+        if (fd < 0) return s.stop ? "" : err;
         const std::string req = "GET " + u.path + " HTTP/1.0\r\nHost: " + u.host +
                                 "\r\nUser-Agent: padshell/" PADSHELL_VERSION "\r\nIcy-MetaData: 1\r\nAccept: */*\r\n\r\n";
         if (::send(fd, req.data(), req.size(), MSG_NOSIGNAL) != (ssize_t)req.size()) {

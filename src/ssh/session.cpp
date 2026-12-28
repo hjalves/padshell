@@ -1,4 +1,5 @@
 #include "session.h"
+#include "../connect.h"
 
 #include <libssh2.h>
 #include <libssh2_sftp.h>
@@ -148,7 +149,8 @@ void rememberKey(const std::string& file, const std::string& hp, const std::stri
     out << hp << ' ' << type << ' ' << fp << '\n';
 }
 
-int connectTcp(const Target& t, std::string& error) {
+int connectTcp(Session::Shared& s, std::string& error) {
+    const Target& t = s.target;
     addrinfo hints{}, *res = nullptr;
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
@@ -159,17 +161,11 @@ int connectTcp(const Target& t, std::string& error) {
         return -1;
     }
     int fd = -1;
-    for (addrinfo* a = res; a && fd < 0; a = a->ai_next) {
-        fd = ::socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-        if (fd < 0) continue;
-        timeval tv{kTimeoutSec, 0};
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
-        if (::connect(fd, a->ai_addr, a->ai_addrlen) != 0) {
-            ::close(fd);
-            fd = -1;
-        }
-    }
+    auto stopped = [&s] {
+        std::lock_guard<std::mutex> lock(s.m);
+        return s.stop;
+    };
+    for (addrinfo* a = res; a && fd < 0 && !stopped(); a = a->ai_next) fd = connectSocket(*a, kTimeoutSec, stopped);
     freeaddrinfo(res);
     if (fd < 0) error = "Could not connect to " + hostPort(t) + ".";
     return fd;
@@ -229,7 +225,7 @@ bool waitFor(Session::Shared& s, std::optional<T>& slot, T& out) {
 // failed (the state says why) or the app gave up.
 bool login(Session::Shared& s, Conn& c) {
     std::string error;
-    c.fd = connectTcp(s.target, error);
+    c.fd = connectTcp(s, error);
     if (c.fd < 0) return s.set(State::Closed, error), false;
 
     c.session = libssh2_session_init_ex(nullptr, nullptr, nullptr, &s);
@@ -653,7 +649,7 @@ void Session::close() {
         s_->stop = true;
     }
     s_->cv.notify_all();
-    pthread_join(thread_, nullptr);  // a blocking step ends within kTimeoutSec
+    pthread_join(thread_, nullptr);  // connecting stops at once, a later step within kTimeoutSec
     started_ = false;
 }
 

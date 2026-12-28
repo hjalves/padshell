@@ -759,6 +759,7 @@ src/
   platform.*        Switch and desktop differences: paths, init, controller mapping
   sheet.*           the contact sheet of every app in every skin (desktop only)
   fsutil.h          replacing a file with a new one written beside it
+  connect.h         a TCP connection that can be given up on (SSH, radio)
   overlay.*         the stats overlay (frame times, memory, caches, threads, network)
   stats.h           counters it reads, such as the network bytes received
   pad.h             logical gamepad state + edge/repeat tracking
